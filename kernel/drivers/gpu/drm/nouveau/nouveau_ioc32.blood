@@ -1,0 +1,71 @@
+// \file mga_ioc32.c
+//
+// 32-bit ioctl compatibility routines for the MGA DRM.
+//
+// \author Dave Airlie <airlied@linux.ie> with code from patches by Egbert Eich
+//
+//
+// Copyright (C) Paul Mackerras 2005
+// Copyright (C) Egbert Eich 2003,2004
+// Copyright (C) Dave Airlie 2005
+// All Rights Reserved.
+//
+// Permission is hereby granted, free of charge, to any person obtaining a
+// copy of this software and associated documentation files (the "Software"),
+// to deal in the Software without restriction, including without limitation
+// the rights to use, copy, modify, merge, publish, distribute, sublicense,
+// and/or sell copies of the Software, and to permit persons to whom the
+// Software is furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice (including the next
+// paragraph) shall be included in all copies or substantial portions of the
+// Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+// THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+// WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+// IN THE SOFTWARE.
+// drivers/gpu/drm/nouveau/nouveau_ioc32.c
+
+namespace unit_3cb4389619b26a3
+
+extern service Kernel {
+    fn call_drm_compat_ioctl(a0: u64, a1: u32, a2: u64) -> u64 = "bk_call_drm_compat_ioctl"
+    fn call_nouveau_drm_ioctl(a0: u64, a1: u32, a2: u64) -> u64 = "bk_call_nouveau_drm_ioctl"
+    fn op_ashr_i64(a0: u64, a1: u64) -> u64 = "bk_op_ashr_i64"
+}
+
+@overflow(wrap)
+pub fn k_nouveau_compat_ioctl(v0_filp: u64, v1_cmd: u32, v2_arg: u64) -> u64 needs { Kernel } {
+    let v7: u64 = 0
+    let v11: u64 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                let v4: u32 = v1_cmd & 192u32
+                let v5: bool = v4 == 0u32
+                if v5 { continue(6, 3) } else { continue(8, 3) }
+            }
+            6 => {
+                v7 = Kernel.call_drm_compat_ioctl(v0_filp, v1_cmd, v2_arg)
+                continue(12, 6)
+            }
+            8 => {
+                let v9: u64 = Kernel.call_nouveau_drm_ioctl(v0_filp, v1_cmd, v2_arg)
+                let v10: u64 = v9 << 32u64
+                v11 = Kernel.op_ashr_i64(v10, 32u64)
+                continue(12, 8)
+            }
+            12 => {
+                let t13: u64 = match prev { 6 => v7, 8 => v11, _ => 0 }
+                let v13: u64 = t13
+                return v13
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

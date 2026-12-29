@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+test "$(id -u)" = 0
+test -n "${FAKEROOTKEY:-}"
+temp=$1
+archive=$2
+kernel=$3
+tree="$temp/root"
+release=7.3.11-arch1-2
+mkdir "$tree"
+bsdtar -xf "$archive" --strip-components 1 -C "$tree"
+mkdir -p "$tree/usr/lib/modules/$release" "$tree/etc/systemd/system" "$tree/usr/local/bin"
+cp --reflink=auto -R "$kernel/kernel" "$kernel"/modules.builtin* "$kernel/modules.order" "$tree/usr/lib/modules/$release/"
+depmod -b "$tree" "$release"
+cp tests/bloodkernel.service "$tree/etc/systemd/system/"
+cp tests/arch.sh "$tree/usr/local/bin/bloodkernel-test"
+if [[ -n ${4:-} ]]; then
+    mkdir -p "$tree/usr/local/lib/bloodkernel"
+    (cd "$4" && sha256sum -c --quiet checksums)
+    rsync -a --files-from="$4/programs" "$4/" "$tree/usr/local/lib/bloodkernel/"
+    cp "$4"/{programs,checksums} "$tree/usr/local/lib/bloodkernel/"
+fi
+rm -f "$tree/etc/hostname" "$tree/etc/machine-id"
+echo bloodkernel >"$tree/etc/hostname"
+install -m 0444 /dev/null "$tree/etc/machine-id"
+truncate -s 2048M "$temp/arch.ext4"
+mkfs.ext4 -q -F -m 0 -L bkroot -d "$tree" "$temp/arch.ext4"

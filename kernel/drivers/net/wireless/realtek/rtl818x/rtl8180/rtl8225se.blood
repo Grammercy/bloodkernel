@@ -1,0 +1,1026 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Radio tuning for RTL8225 on RTL8187SE
+//
+// Copyright 2009 Larry Finger <Larry.Finger@lwfinger.net>
+// Copyright 2014 Andrea Merello <andrea.merello@gmail.com>
+//
+// Based on the r8180 and Realtek r8187se drivers, which are:
+// Copyright 2004-2005 Andrea Merello <andrea.merello@gmail.com>, et al.
+//
+// Also based on the rtl8187 driver, which is:
+// Copyright 2007 Michael Wu <flamingice@sourmilk.net>
+// Copyright 2007 Andrea Merello <andrea.merello@gmail.com>
+// drivers/net/wireless/realtek/rtl818x/rtl8180/rtl8225se.c
+
+namespace unit_9c3e502c02324c9
+
+extern service Kernel {
+    fn stack_i32(a0: u32) -> u64 = "bk_stack_i32"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn call_rtl8187se_three_wire_io(a0: u64, a1: u64, a2: bool) = "bk_call_rtl8187se_three_wire_io"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+    fn call_const_udelay(a0: u64) = "bk_call_const_udelay"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn addr_str_6() -> u64 = "bk_addr_str_6"
+    fn addr_str_5() -> u64 = "bk_addr_str_5"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn call_dev_info(a0: u64, a1: u64, a2: u64) = "bk_call_dev_info"
+    fn addr_rf_gain_table() -> u64 = "bk_addr_rf_gain_table"
+    fn offset_37_x_i32(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_37_x_i32"
+    fn call_msleep(a0: u32) = "bk_call_msleep"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn read_i8_2(a0: u64) -> u8 = "bk_read_i8_2"
+    fn read_i8_3(a0: u64) -> u8 = "bk_read_i8_3"
+    fn addr_str_8() -> u64 = "bk_addr_str_8"
+    fn call_dev_info_2(a0: u64, a1: u64) = "bk_call_dev_info_2"
+    fn addr_str_11() -> u64 = "bk_addr_str_11"
+    fn call_ioread8(a0: u64) -> u32 = "bk_call_ioread8"
+    fn call_iowrite8(a0: u8, a1: u64) = "bk_call_iowrite8"
+    fn call_rtl8180_write_phy(a0: u64, a1: u8, a2: u32) = "bk_call_rtl8180_write_phy"
+    fn addr_zebra_agc() -> u64 = "bk_addr_zebra_agc"
+    fn offset_128_x_i8(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_128_x_i8"
+    fn addr_ofdm_config() -> u64 = "bk_addr_ofdm_config"
+    fn offset_61_x_i8(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_61_x_i8"
+    fn call_usleep_range_state(a0: u64, a1: u64, a2: u32) = "bk_call_usleep_range_state"
+    fn call_rtl8180_set_anaparam(a0: u64, a1: u32) = "bk_call_rtl8180_set_anaparam"
+    fn call_rtl8180_set_anaparam2(a0: u64, a1: u32) = "bk_call_rtl8180_set_anaparam2"
+    fn call_ieee80211_freq_khz_to_channel(a0: u32) -> u32 = "bk_call_ieee80211_freq_khz_to_channel"
+    fn op_sext_i64(a0: u32) -> u64 = "bk_op_sext_i64"
+    fn read_i16(a0: u64) -> u16 = "bk_read_i16"
+    fn addr_cck_ofdm_gain_settings() -> u64 = "bk_addr_cck_ofdm_gain_settings"
+    fn offset_36_x_i8(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_36_x_i8"
+    fn addr_rtl8225se_chan() -> u64 = "bk_addr_rtl8225se_chan"
+    fn offset_14_x_i32(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_14_x_i32"
+    fn addr_rtl8225se_ops() -> u64 = "bk_addr_rtl8225se_ops"
+    fn addr_str_13() -> u64 = "bk_addr_str_13"
+    fn call_dev_err(a0: u64, a1: u64, a2: u32) = "bk_call_dev_err"
+    fn call_iowrite16(a0: u16, a1: u64) = "bk_call_iowrite16"
+    fn call_ioread16(a0: u64) -> u32 = "bk_call_ioread16"
+    fn write_i16(a0: u16, a1: u64) = "bk_write_i16"
+}
+
+pub const init_rtl8225se_rf_init_entry: (str, str, str, u32, str, str) = (".str", ".str.1", ".str.2", 272, ".str.3", ".str.4")
+pub const init_str: str = "RTL8225-SE version %s\x0A\x00"
+pub const init_str_1: str = "rtl8225se_rf_init\x00"
+pub const init_str_2: str = "drivers/net/wireless/realtek/rtl818x/rtl8180/rtl8225se.c\x00"
+pub const init_str_3: str = "\x016\x00"
+pub const init_str_4: str = "%s %s: \x00"
+pub const init_rtl8225se_rf_init_entry_ptr: str = "rtl8225se_rf_init._entry"
+pub const init_str_5: str = "D\x00"
+pub const init_str_6: str = "not-D\x00"
+pub const init_rtl8225se_rf_init_entry_7: (str, str, str, u32, str, str) = (".str.8", ".str.1", ".str.2", 333, ".str.3", ".str.4")
+pub const init_str_8: str = "Xtal cal\x0A\x00"
+pub const init_rtl8225se_rf_init_entry_ptr_9: str = "rtl8225se_rf_init._entry.7"
+pub const init_rtl8225se_rf_init_entry_10: (str, str, str, u32, str, str) = (".str.11", ".str.1", ".str.2", 336, ".str.3", ".str.4")
+pub const init_str_11: str = "NO Xtal cal\x0A\x00"
+pub const init_rtl8225se_rf_init_entry_ptr_12: str = "rtl8225se_rf_init._entry.10"
+pub fn init_rtl8225se_chan() -> Vec<u32> { [128, 256, 384, 512, 640, 768, 896, 1024, 1152, 1280, 1408, 1536, 1664, 1866] }
+pub const init_rtl8225se_ops: (str, str, str, str, u64) = (".str.19", "rtl8225se_rf_init", "rtl8225se_rf_stop", "rtl8225se_rf_set_channel", 0)
+pub const init_rtl8187se_three_wire_io_entry: (str, str, str, u32, str, str) = (".str.13", ".str.14", ".str.2", 91, ".str.15", ".str.4")
+pub const init_str_13: str = "rtl8225 (se) CmdReg: 0x%x RE/WE bits aren't clear\x0A\x00"
+pub const init_str_14: str = "rtl8187se_three_wire_io\x00"
+pub const init_str_15: str = "\x013\x00"
+pub const init_rtl8187se_three_wire_io_entry_ptr: str = "rtl8187se_three_wire_io._entry"
+pub const init_rtl8187se_three_wire_io_entry_16: (str, str, str, u32, str, str) = (".str.17", ".str.14", ".str.2", 109, ".str.15", ".str.4")
+pub const init_str_17: str = "rtl8225 (se) Unimplemented length\x0A\x00"
+pub const init_rtl8187se_three_wire_io_entry_ptr_18: str = "rtl8187se_three_wire_io._entry.16"
+pub fn init_rf_gain_table() -> Vec<u32> { [150, 118, 86, 54, 22, 502, 470, 438, 406, 374, 247, 215, 183, 151, 119, 87, 55, 251, 219, 187, 255, 227, 195, 163, 131, 99, 67, 35, 3, 483, 451, 419, 387, 355, 323, 291, 259] }
+pub const init_zebra_agc: str = "~~~~}|{zyxwvutsrqponmlkjihgfedcbHGFED)('&%$$#\x22!\x08\x07\x06\x05\x04\x03\x02\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x0F\x0F\x0F\x0F\x0F\x0F\x0F\x0F\x0F\x0F\x10\x11\x12\x13\x15\x16\x17\x17\x18\x18\x19\x1A\x1A\x1B\x1B\x1C\x1C\x1D\x1D\x1D\x1E\x1E\x1F\x1F\x1F    !!!\x22\x22\x22##$$$$%%%&&''////////"
+pub const init_ofdm_config: str = "100F0A0C14FAFF5000500000005C0000400040000000A826323306A56F55C8BB0AE12C4A868334004F246FC203408000C0C158F100C4903ED83C7B1010"
+pub const init_cck_ofdm_gain_settings: str = "\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0A\x0B\x0C\x0D\x0E\x0F\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1A\x1B\x1C\x1D\x1E\x1F !\x22#"
+pub const init_str_19: str = "rtl8225-se\x00"
+
+@overflow(wrap)
+pub fn k_rtl8225se_rf_init(v0_dev: u64) needs { Kernel } {
+    let v2: u64 = 0
+    let v3: u64 = 0
+    let v4: u64 = 0
+    let v5: u64 = 0
+    let v6: u64 = 0
+    let v7: u64 = 0
+    let v8: u64 = 0
+    let v9: u64 = 0
+    let v10: u64 = 0
+    let v11: u64 = 0
+    let v12: u64 = 0
+    let v13: u64 = 0
+    let v14: u64 = 0
+    let v15: u64 = 0
+    let v16: u64 = 0
+    let v17: u64 = 0
+    let v18: u64 = 0
+    let v19: u64 = 0
+    let v20: u64 = 0
+    let v21: u64 = 0
+    let v22: u64 = 0
+    let v23: u64 = 0
+    let v24: u64 = 0
+    let v25: u64 = 0
+    let v26: u64 = 0
+    let v27: u64 = 0
+    let v28: u64 = 0
+    let v29: u64 = 0
+    let v30: u64 = 0
+    let v31: u64 = 0
+    let v32: u64 = 0
+    let v33: u64 = 0
+    let v34: u64 = 0
+    let v35: u64 = 0
+    let v36: u64 = 0
+    let v37: u64 = 0
+    let v38: u64 = 0
+    let v39: u64 = 0
+    let v70_priv: u64 = 0
+    let v77: u64 = 0
+    let v92: u64 = 0
+    let v133: u64 = 0
+    let v142: u64 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2 = Kernel.stack_i32(1u32)
+                v3 = Kernel.stack_i32(1u32)
+                v4 = Kernel.stack_i32(1u32)
+                v5 = Kernel.stack_i32(1u32)
+                v6 = Kernel.stack_i32(1u32)
+                v7 = Kernel.stack_i32(1u32)
+                v8 = Kernel.stack_i32(1u32)
+                v9 = Kernel.stack_i32(1u32)
+                v10 = Kernel.stack_i32(1u32)
+                v11 = Kernel.stack_i32(1u32)
+                v12 = Kernel.stack_i32(1u32)
+                v13 = Kernel.stack_i32(1u32)
+                v14 = Kernel.stack_i32(1u32)
+                v15 = Kernel.stack_i32(1u32)
+                v16 = Kernel.stack_i32(1u32)
+                v17 = Kernel.stack_i32(1u32)
+                v18 = Kernel.stack_i32(1u32)
+                v19 = Kernel.stack_i32(1u32)
+                v20 = Kernel.stack_i32(1u32)
+                v21 = Kernel.stack_i32(1u32)
+                v22 = Kernel.stack_i32(1u32)
+                v23 = Kernel.stack_i32(1u32)
+                v24 = Kernel.stack_i32(1u32)
+                v25 = Kernel.stack_i32(1u32)
+                v26 = Kernel.stack_i32(1u32)
+                v27 = Kernel.stack_i32(1u32)
+                v28 = Kernel.stack_i32(1u32)
+                v29 = Kernel.stack_i32(1u32)
+                v30 = Kernel.stack_i32(1u32)
+                v31 = Kernel.stack_i32(1u32)
+                v32 = Kernel.stack_i32(1u32)
+                v33 = Kernel.stack_i32(1u32)
+                v34 = Kernel.stack_i32(1u32)
+                v35 = Kernel.stack_i32(1u32)
+                v36 = Kernel.stack_i32(1u32)
+                v37 = Kernel.stack_i32(1u32)
+                v38 = Kernel.stack_i32(1u32)
+                v39 = Kernel.stack_i32(1u32)
+                let v40: u64 = Kernel.stack_i32(1u32)
+                let v41: u64 = Kernel.stack_i32(1u32)
+                let v42: u64 = Kernel.stack_i32(1u32)
+                let v43: u64 = Kernel.stack_i32(1u32)
+                let v44: u64 = Kernel.stack_i32(1u32)
+                let v45: u64 = Kernel.stack_i32(1u32)
+                let v46: u64 = Kernel.stack_i32(1u32)
+                let v47: u64 = Kernel.stack_i32(1u32)
+                let v48: u64 = Kernel.stack_i32(1u32)
+                let v49: u64 = Kernel.stack_i32(1u32)
+                let v50: u64 = Kernel.stack_i32(1u32)
+                let v51: u64 = Kernel.stack_i32(1u32)
+                let v52: u64 = Kernel.stack_i32(1u32)
+                let v53: u64 = Kernel.stack_i32(1u32)
+                let v54: u64 = Kernel.stack_i32(1u32)
+                let v55: u64 = Kernel.stack_i32(1u32)
+                let v56: u64 = Kernel.stack_i32(1u32)
+                let v57: u64 = Kernel.stack_i32(1u32)
+                let v58: u64 = Kernel.stack_i32(1u32)
+                let v59: u64 = Kernel.stack_i32(1u32)
+                let v60: u64 = Kernel.stack_i32(1u32)
+                let v61: u64 = Kernel.stack_i32(1u32)
+                let v62: u64 = Kernel.stack_i32(1u32)
+                let v63: u64 = Kernel.stack_i32(1u32)
+                let v64: u64 = Kernel.stack_i32(1u32)
+                let v65: u64 = Kernel.stack_i32(1u32)
+                let v66: u64 = Kernel.stack_i32(1u32)
+                let v67: u64 = Kernel.stack_i32(1u32)
+                let v68: u64 = Kernel.stack_i32(1u32)
+                let v69: u64 = Kernel.offset_i8(v0_dev, 96u64)
+                v70_priv = Kernel.read_ptr(v69)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v68)
+                Kernel.write_i32(5104u32, v68)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v68, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v68)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v67)
+                Kernel.write_i32(8u32, v67)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v67, false)
+                let v71_rf23: u32 = Kernel.read_i32(v67)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v67)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v66)
+                Kernel.write_i32(9u32, v66)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v66, false)
+                let v72_rf24: u32 = Kernel.read_i32(v66)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v66)
+                Kernel.call_const_udelay(4295000u64)
+                let v73: bool = v71_rf23 != 2072u32
+                let v74: bool = v72_rf24 != 1804u32
+                let v75: bool = if v73 { true } else { v74 }
+                let v76: u64 = if v75 { Kernel.addr_str_6() } else { Kernel.addr_str_5() }
+                v77 = Kernel.offset_i8(v0_dev, 80u64)
+                let v78: u64 = Kernel.read_ptr(v77)
+                let v79: u64 = Kernel.offset_i8(v78, 376u64)
+                Kernel.call_dev_info(v79, Kernel.addr_str(), v76)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v65)
+                Kernel.write_i32(2544u32, v65)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v65, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v65)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v64)
+                Kernel.write_i32(28161u32, v64)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v64, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v63)
+                Kernel.write_i32(1234u32, v63)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v63, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v63)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v62)
+                Kernel.write_i32(32531u32, v62)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v62, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v62)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v61)
+                Kernel.write_i32(38740u32, v61)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v61, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v61)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v60)
+                Kernel.write_i32(50981u32, v60)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v60, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v60)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v59)
+                Kernel.write_i32(44646u32, v59)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v59, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v59)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v58)
+                Kernel.write_i32(3239u32, v58)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v58, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v58)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v57)
+                Kernel.write_i32(57800u32, v57)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v57, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v57)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v56)
+                Kernel.write_i32(12041u32, v56)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v56, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v56)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v55)
+                Kernel.write_i32(40202u32, v55)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v55, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v55)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v54)
+                Kernel.write_i32(7083u32, v54)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v54, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v54)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v53)
+                Kernel.write_i32(25612u32, v53)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v53, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v53)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v52)
+                Kernel.write_i32(36349u32, v52)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v52, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v52)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v51)
+                Kernel.write_i32(526u32, v51)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v51, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v51)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v50)
+                Kernel.write_i32(39183u32, v50)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v50, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v50)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v49)
+                Kernel.write_i32(5104u32, v49)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v49, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v49)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v48)
+                Kernel.write_i32(32867u32, v48)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v48, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v48)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v47)
+                Kernel.write_i32(14964u32, v47)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v47, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v47)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v46)
+                Kernel.write_i32(22965u32, v46)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v46, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v46)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v45)
+                Kernel.write_i32(2070u32, v45)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v45, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v45)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v44)
+                Kernel.write_i32(6663u32, v44)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v44, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v44)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v43)
+                Kernel.write_i32(26u32, v43)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v43, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v43)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v42)
+                Kernel.write_i32(16779u32, v42)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v42, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v42)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v41)
+                Kernel.write_i32(64492u32, v41)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v41, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v41)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v40)
+                Kernel.write_i32(141u32, v40)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v40, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v40)
+                Kernel.call_const_udelay(4295000u64)
+                if v75 { continue(81, 1) } else { continue(80, 1) }
+            }
+            80 => {
+                Kernel.call_llvm_lifetime_start_p0(4u64, v39)
+                Kernel.write_i32(32894u32, v39)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v39, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v39)
+                continue(82, 80)
+            }
+            81 => {
+                Kernel.call_llvm_lifetime_start_p0(4u64, v38)
+                Kernel.write_i32(32878u32, v38)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v38, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v38)
+                continue(82, 81)
+            }
+            82 => {
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v37)
+                Kernel.write_i32(44239u32, v37)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v37, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v37)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v36)
+                Kernel.write_i32(7536u32, v36)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v36, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v36)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v35)
+                Kernel.write_i32(57347u32, v35)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v35, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v35)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v34)
+                Kernel.write_i32(58628u32, v34)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v34, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v34)
+                Kernel.call_const_udelay(4295000u64)
+                continue(83, 82)
+            }
+            83 => {
+                let t84: u64 = match prev { 82 => 0u64, 83 => v92, _ => 0 }
+                let v84: u64 = t84
+                Kernel.call_llvm_lifetime_start_p0(4u64, v33)
+                let v85: u32 = v84.to_u32()
+                let v86: u32 = v85 << 4u32
+                let v87: u32 = v86 | 1u32
+                Kernel.write_i32(v87, v33)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v33, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v33)
+                Kernel.call_const_udelay(4295000u64)
+                let v88: u64 = Kernel.offset_37_x_i32(Kernel.addr_rf_gain_table(), 0u64, v84)
+                let v89: u32 = Kernel.read_i32(v88)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v32)
+                let v90: u32 = v89 << 4u32
+                let v91: u32 = v90 | 2u32
+                Kernel.write_i32(v91, v32)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v32, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v32)
+                Kernel.call_const_udelay(4295000u64)
+                v92 = v84 + 1u64
+                let v93: bool = v92 == 37u64
+                if v93 { continue(94, 83) } else { continue(83, 83) }
+            }
+            94 => {
+                Kernel.call_llvm_lifetime_start_p0(4u64, v31)
+                Kernel.write_i32(8245u32, v31)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v31, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v31)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v30)
+                Kernel.write_i32(8198u32, v30)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v30, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v30)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v29)
+                Kernel.write_i32(4976u32, v29)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v29, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v29)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v28)
+                Kernel.write_i32(141u32, v28)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v28, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v28)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v27)
+                Kernel.write_i32(880u32, v27)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v27, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v27)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v26)
+                Kernel.write_i32(5636u32, v26)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v26, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v26)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v25)
+                Kernel.write_i32(2055u32, v25)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v25, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v25)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v24)
+                Kernel.write_i32(35026u32, v24)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v24, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v24)
+                Kernel.call_msleep(221u32)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v23)
+                Kernel.write_i32(4976u32, v23)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v23, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v23)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v22)
+                Kernel.write_i32(7u32, v22)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v22, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v22)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v21)
+                Kernel.write_i32(6151u32, v21)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v21, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v21)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v20)
+                Kernel.write_i32(8711u32, v20)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v20, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v20)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v19)
+                Kernel.write_i32(15879u32, v19)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v19, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v19)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v18)
+                Kernel.write_i32(3094u32, v18)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v18, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v18)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v17)
+                Kernel.write_i32(26u32, v17)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v17, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v17)
+                Kernel.call_const_udelay(4295000u64)
+                let v95: u64 = Kernel.offset_i8(v70_priv, 2020u64)
+                let v96: u8 = Kernel.read_i8(v95)
+                let v97: bool = v96 == 0u8
+                if v97 { continue(111, 94) } else { continue(98, 94) }
+            }
+            98 => {
+                let v99: u64 = Kernel.offset_i8(v70_priv, 2019u64)
+                let v100: u8 = Kernel.read_i8_2(v99)
+                let v101: u8 = v100 << 4u8
+                let v102: u64 = Kernel.offset_i8(v70_priv, 2018u64)
+                let v103: u8 = Kernel.read_i8_3(v102)
+                let v104: u8 = v103 << 1u8
+                let v105_tmp: u8 = v104 | v101
+                let v106: u32 = v105_tmp.to_u32()
+                Kernel.call_llvm_lifetime_start_p0(4u64, v16)
+                let v107: u32 = v106 << 4u32
+                let v108: u32 = v107 | 15u32
+                Kernel.write_i32(v108, v16)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v16, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v16)
+                let v109: u64 = Kernel.read_ptr(v77)
+                let v110: u64 = Kernel.offset_i8(v109, 376u64)
+                Kernel.call_dev_info_2(v110, Kernel.addr_str_8())
+                continue(114, 98)
+            }
+            111 => {
+                let v112: u64 = Kernel.read_ptr(v77)
+                let v113: u64 = Kernel.offset_i8(v112, 376u64)
+                Kernel.call_dev_info_2(v113, Kernel.addr_str_11())
+                Kernel.call_llvm_lifetime_start_p0(4u64, v15)
+                Kernel.write_i32(44239u32, v15)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v15, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v15)
+                continue(114, 111)
+            }
+            114 => {
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v14)
+                Kernel.write_i32(3056u32, v14)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v14, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v14)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v13)
+                Kernel.write_i32(36349u32, v13)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v13, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v13)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v12)
+                Kernel.write_i32(1234u32, v12)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v12, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v12)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v11)
+                Kernel.write_i32(38740u32, v11)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v11, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v11)
+                Kernel.call_msleep(31u32)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v10)
+                Kernel.write_i32(6512u32, v10)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v10, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v10)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v9)
+                Kernel.write_i32(23221u32, v9)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v9, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v9)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v8)
+                Kernel.write_i32(2544u32, v8)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v8, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v8)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v7)
+                Kernel.write_i32(1u32, v7)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v7, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v7)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v6)
+                Kernel.write_i32(2u32, v6)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v6, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v6)
+                Kernel.call_const_udelay(4295000u64)
+                let v115: u64 = Kernel.read_ptr(v70_priv)
+                let v116: u64 = Kernel.offset_i8(v115, 590u64)
+                let v117: u32 = Kernel.call_ioread8(v116)
+                let v118: u8 = v117.to_u8()
+                let v119: u8 = v118 & 159u8
+                Kernel.call_iowrite8(v119, v116)
+                Kernel.call_rtl8180_write_phy(v0_dev, 0u8, 65736u32)
+                Kernel.call_rtl8180_write_phy(v0_dev, 6u8, 65564u32)
+                Kernel.call_rtl8180_write_phy(v0_dev, 16u8, 65656u32)
+                Kernel.call_rtl8180_write_phy(v0_dev, 46u8, 65744u32)
+                Kernel.call_rtl8180_write_phy(v0_dev, 47u8, 65542u32)
+                Kernel.call_rtl8180_write_phy(v0_dev, 1u8, 65606u32)
+                let v120: u64 = Kernel.read_ptr(v70_priv)
+                let v121: u64 = Kernel.offset_i8(v120, 157u64)
+                Kernel.call_iowrite8(16u8, v121)
+                let v122: u64 = Kernel.read_ptr(v70_priv)
+                let v123: u64 = Kernel.offset_i8(v122, 158u64)
+                Kernel.call_iowrite8(27u8, v123)
+                let v124: u64 = Kernel.read_ptr(v70_priv)
+                let v125: u64 = Kernel.offset_i8(v124, 159u64)
+                Kernel.call_iowrite8(3u8, v125)
+                Kernel.call_rtl8180_write_phy(v0_dev, 0u8, 18u32)
+                continue(126, 114)
+            }
+            126 => {
+                let t127: u64 = match prev { 114 => 0u64, 126 => v133, _ => 0 }
+                let v127: u64 = t127
+                let v128: u64 = Kernel.offset_128_x_i8(Kernel.addr_zebra_agc(), 0u64, v127)
+                let v129: u8 = Kernel.read_i8_2(v128)
+                let v130: u32 = v129.to_u32()
+                Kernel.call_rtl8180_write_phy(v0_dev, 15u8, v130)
+                let v131: u32 = v127.to_u32()
+                let v132: u32 = v131 | 128u32
+                Kernel.call_rtl8180_write_phy(v0_dev, 14u8, v132)
+                Kernel.call_rtl8180_write_phy(v0_dev, 14u8, 0u32)
+                v133 = v127 + 1u64
+                let v134: bool = v133 == 128u64
+                if v134 { continue(135, 126) } else { continue(126, 126) }
+            }
+            135 => {
+                Kernel.call_rtl8180_write_phy(v0_dev, 16u8, 0u32)
+                continue(136, 135)
+            }
+            136 => {
+                let t137: u64 = match prev { 135 => 0u64, 136 => v142, _ => 0 }
+                let v137: u64 = t137
+                let v138: u8 = v137.to_u8()
+                let v139: u64 = Kernel.offset_61_x_i8(Kernel.addr_ofdm_config(), 0u64, v137)
+                let v140: u8 = Kernel.read_i8_2(v139)
+                let v141: u32 = v140.to_u32()
+                Kernel.call_rtl8180_write_phy(v0_dev, v138, v141)
+                v142 = v137 + 1u64
+                let v143: bool = v142 == 60u64
+                if v143 { continue(144, 136) } else { continue(136, 136) }
+            }
+            144 => {
+                Kernel.call_llvm_lifetime_start_p0(4u64, v5)
+                Kernel.write_i32(2544u32, v5)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v5, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v5)
+                Kernel.call_const_udelay(2147500u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v4)
+                Kernel.write_i32(38692u32, v4)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v4, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v4)
+                Kernel.call_const_udelay(2147500u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v3)
+                Kernel.write_i32(2544u32, v3)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v3, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v3)
+                Kernel.call_const_udelay(2147500u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v2)
+                Kernel.write_i32(38692u32, v2)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v2, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v2)
+                Kernel.call_const_udelay(2147500u64)
+                Kernel.call_rtl8180_write_phy(v0_dev, 16u8, 64u32)
+                Kernel.call_rtl8180_write_phy(v0_dev, 18u8, 64u32)
+                Kernel.call_rtl8180_write_phy(v0_dev, 23u8, 70u32)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_rtl8180_write_phy(v0_dev, 36u8, 134u32)
+                Kernel.call_const_udelay(4295000u64)
+                Kernel.call_rtl8180_write_phy(v0_dev, 5u8, 251u32)
+                Kernel.call_const_udelay(4295000u64)
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_rtl8225se_rf_stop(v0_dev: u64) needs { Kernel } {
+    let v2: u64 = Kernel.stack_i32(1u32)
+    let v3: u64 = Kernel.stack_i32(1u32)
+    let v4: u64 = Kernel.offset_i8(v0_dev, 96u64)
+    let v5_priv: u64 = Kernel.read_ptr(v4)
+    Kernel.call_rtl8180_write_phy(v0_dev, 16u8, 0u32)
+    Kernel.call_rtl8180_write_phy(v0_dev, 18u8, 0u32)
+    Kernel.call_llvm_lifetime_start_p0(4u64, v3)
+    Kernel.write_i32(4u32, v3)
+    Kernel.call_rtl8187se_three_wire_io(v0_dev, v3, true)
+    Kernel.call_llvm_lifetime_end_p0(4u64, v3)
+    Kernel.call_llvm_lifetime_start_p0(4u64, v2)
+    Kernel.write_i32(0u32, v2)
+    Kernel.call_rtl8187se_three_wire_io(v0_dev, v2, true)
+    Kernel.call_llvm_lifetime_end_p0(4u64, v2)
+    Kernel.call_usleep_range_state(1000u64, 5000u64, 2u32)
+    Kernel.call_rtl8180_set_anaparam(v5_priv, 2953137644u32)
+    Kernel.call_rtl8180_set_anaparam2(v5_priv, 16712902u32)
+    return
+}
+
+@overflow(wrap)
+pub fn k_rtl8225se_rf_set_channel(v0_dev: u64, v1_conf: u64) needs { Kernel } {
+    let v3: u64 = 0
+    let v4: u64 = 0
+    let v5: u64 = 0
+    let v15: u64 = 0
+    let v33: u8 = 0
+    let v43: u32 = 0
+    let v49: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = Kernel.stack_i32(1u32)
+                v4 = Kernel.stack_i32(1u32)
+                v5 = Kernel.stack_i32(1u32)
+                let v6: u64 = Kernel.offset_i8(v1_conf, 24u64)
+                let v7: u64 = Kernel.read_ptr(v6)
+                let v8: u64 = Kernel.offset_i8(v7, 4u64)
+                let v9: u32 = Kernel.read_i32(v8)
+                let v10: u32 = v9 * 1000u32
+                let v11_chan: u32 = Kernel.call_ieee80211_freq_khz_to_channel(v10)
+                let v12: u64 = Kernel.offset_i8(v0_dev, 96u64)
+                let v13: u64 = Kernel.read_ptr(v12)
+                let v14: u32 = v11_chan + 4294967295u32
+                v15 = Kernel.op_sext_i64(v14)
+                let v16: u64 = v15 * 80u64
+                let v17: u64 = Kernel.offset_i8(v13, 570u64)
+                let v18: u64 = Kernel.offset_i8(v17, v16)
+                let v19: u16 = Kernel.read_i16(v18)
+                let v20: u16 = v19 & 252u16
+                let v21: bool = v20 > 35u16
+                let v22: u64 = Kernel.read_ptr(v13)
+                let v23: u64 = Kernel.offset_i8(v22, 157u64)
+                let v24: u16 = v19 & 255u16
+                let v25: u16 = if v21 { 35u16 } else { v24 }
+                let v26: u64 = v25.to_u64()
+                let v27: u64 = Kernel.offset_36_x_i8(Kernel.addr_cck_ofdm_gain_settings(), 0u64, v26)
+                let v28: u8 = Kernel.read_i8_2(v27)
+                Kernel.call_iowrite8(v28, v23)
+                Kernel.call_usleep_range_state(1000u64, 5000u64, 2u32)
+                let v29: u16 = Kernel.read_i16(v18)
+                let v30: u16 = v29 >> 8u16
+                let v31: u8 = v30.to_u8()
+                let v32: bool = v29 > 9215u16
+                v33 = if v32 { 35u8 } else { v31 }
+                let v34: u64 = Kernel.read_ptr(v13)
+                let v35: u64 = Kernel.offset_i8(v34, 158u64)
+                let v36: u64 = v33.to_u64()
+                let v37: u64 = Kernel.offset_36_x_i8(Kernel.addr_cck_ofdm_gain_settings(), 0u64, v36)
+                let v38: u8 = Kernel.read_i8_2(v37)
+                Kernel.call_iowrite8(v38, v35)
+                let v39: bool = v33 < 12u8
+                if v39 { continue(40, 2) } else { continue(41, 2) }
+            }
+            40 => {
+                Kernel.call_rtl8180_write_phy(v0_dev, 7u8, 92u32)
+                Kernel.call_rtl8180_write_phy(v0_dev, 9u8, 92u32)
+                continue(44, 40)
+            }
+            41 => {
+                let v42: bool = v33 < 18u8
+                v43 = if v42 { 84u32 } else { 80u32 }
+                continue(44, 41)
+            }
+            44 => {
+                let t45: u32 = match prev { 40 => 84u32, 41 => v43, _ => 0 }
+                let v45: u32 = t45
+                Kernel.call_rtl8180_write_phy(v0_dev, 7u8, v45)
+                Kernel.call_rtl8180_write_phy(v0_dev, 9u8, v45)
+                Kernel.call_usleep_range_state(1000u64, 5000u64, 2u32)
+                let v46: u64 = Kernel.offset_14_x_i32(Kernel.addr_rtl8225se_chan(), 0u64, v15)
+                let v47: u32 = Kernel.read_i32(v46)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v5)
+                let v48: u32 = v47 << 4u32
+                v49 = v48 | 7u32
+                Kernel.write_i32(v49, v5)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v5, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v5)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v4)
+                Kernel.write_i32(7u32, v4)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v4, false)
+                let v50: u32 = Kernel.read_i32(v4)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v4)
+                let v51: u32 = v50 & 3968u32
+                let v52: bool = v51 == v47
+                if v52 { continue(54, 44) } else { continue(53, 44) }
+            }
+            53 => {
+                Kernel.call_llvm_lifetime_start_p0(4u64, v3)
+                Kernel.write_i32(v49, v3)
+                Kernel.call_rtl8187se_three_wire_io(v0_dev, v3, true)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v3)
+                continue(54, 53)
+            }
+            54 => {
+                Kernel.call_usleep_range_state(10000u64, 20000u64, 2u32)
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_rtl8187se_detect_rf(v0_dev: u64) -> u64 needs { Kernel } {
+    return Kernel.addr_rtl8225se_ops()
+}
+
+@overflow(wrap)
+pub fn k_rtl8187se_three_wire_io(v0_dev: u64, v1_data: u64, v2: bool) needs { Kernel } {
+    let v5_priv: u64 = 0
+    let v32: u32 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                let v4: u64 = Kernel.offset_i8(v0_dev, 96u64)
+                v5_priv = Kernel.read_ptr(v4)
+                let v6: u64 = Kernel.read_ptr(v5_priv)
+                let v7: u64 = Kernel.offset_i8(v6, 637u64)
+                let v8: u32 = Kernel.call_ioread8(v7)
+                let v9: u32 = v8 & 3u32
+                let v10: bool = v9 == 0u32
+                if v10 { continue(40, 3) } else { continue(11, 3) }
+            }
+            11 => {
+                Kernel.call_const_udelay(42950u64)
+                let v12: u64 = Kernel.read_ptr(v5_priv)
+                let v13: u64 = Kernel.offset_i8(v12, 637u64)
+                let v14: u32 = Kernel.call_ioread8(v13)
+                let v15: u32 = v14 & 3u32
+                let v16: bool = v15 == 0u32
+                if v16 { continue(40, 11) } else { continue(17, 11) }
+            }
+            17 => {
+                Kernel.call_const_udelay(42950u64)
+                let v18: u64 = Kernel.read_ptr(v5_priv)
+                let v19: u64 = Kernel.offset_i8(v18, 637u64)
+                let v20: u32 = Kernel.call_ioread8(v19)
+                let v21: u32 = v20 & 3u32
+                let v22: bool = v21 == 0u32
+                if v22 { continue(40, 17) } else { continue(23, 17) }
+            }
+            23 => {
+                Kernel.call_const_udelay(42950u64)
+                let v24: u64 = Kernel.read_ptr(v5_priv)
+                let v25: u64 = Kernel.offset_i8(v24, 637u64)
+                let v26: u32 = Kernel.call_ioread8(v25)
+                let v27: u32 = v26 & 3u32
+                let v28: bool = v27 == 0u32
+                if v28 { continue(40, 23) } else { continue(29, 23) }
+            }
+            29 => {
+                Kernel.call_const_udelay(42950u64)
+                let v30: u64 = Kernel.read_ptr(v5_priv)
+                let v31: u64 = Kernel.offset_i8(v30, 637u64)
+                v32 = Kernel.call_ioread8(v31)
+                let v33: u32 = v32 & 3u32
+                let v34: bool = v33 == 0u32
+                if v34 { continue(40, 29) } else { continue(35, 29) }
+            }
+            35 => {
+                Kernel.call_const_udelay(42950u64)
+                let v36: u64 = Kernel.offset_i8(v0_dev, 80u64)
+                let v37: u64 = Kernel.read_ptr(v36)
+                let v38: u64 = Kernel.offset_i8(v37, 376u64)
+                let v39: u32 = v32 & 255u32
+                Kernel.call_dev_err(v38, Kernel.addr_str_13(), v39)
+                continue(40, 35)
+            }
+            40 => {
+                let v41: u64 = Kernel.read_ptr(v5_priv)
+                let v42: u64 = Kernel.offset_i8(v41, 8u64)
+                let v43: u32 = Kernel.call_ioread8(v42)
+                let v44: u8 = v43.to_u8()
+                let v45_tmp: u8 = v44 | 2u8
+                let v46: u64 = Kernel.read_ptr(v5_priv)
+                let v47: u64 = Kernel.offset_i8(v46, 8u64)
+                Kernel.call_iowrite8(v45_tmp, v47)
+                let v48: u64 = Kernel.read_ptr(v5_priv)
+                let v49: u64 = Kernel.offset_i8(v48, 132u64)
+                let v50: u32 = Kernel.call_ioread8(v49)
+                let v51: u8 = v50.to_u8()
+                let v52_tmp: u8 = v51 & 247u8
+                let v53: u64 = Kernel.read_ptr(v5_priv)
+                let v54: u64 = Kernel.offset_i8(v53, 132u64)
+                Kernel.call_iowrite8(v52_tmp, v54)
+                let v55: u64 = Kernel.read_ptr(v5_priv)
+                let v56: u64 = Kernel.offset_i8(v55, 628u64)
+                let v57: u16 = Kernel.read_i16(v1_data)
+                Kernel.call_iowrite16(v57, v56)
+                let v58_tmp: u8 = if v2 { 2u8 } else { 1u8 }
+                let v59: u64 = Kernel.read_ptr(v5_priv)
+                let v60: u64 = Kernel.offset_i8(v59, 637u64)
+                Kernel.call_iowrite8(v58_tmp, v60)
+                let v61: u64 = Kernel.read_ptr(v5_priv)
+                let v62: u64 = Kernel.offset_i8(v61, 637u64)
+                let v63: u32 = Kernel.call_ioread8(v62)
+                let v64: u32 = v63 & 3u32
+                let v65: bool = v64 == 0u32
+                if v65 { continue(91, 40) } else { continue(66, 40) }
+            }
+            66 => {
+                Kernel.call_const_udelay(42950u64)
+                let v67: u64 = Kernel.read_ptr(v5_priv)
+                let v68: u64 = Kernel.offset_i8(v67, 637u64)
+                let v69: u32 = Kernel.call_ioread8(v68)
+                let v70: u32 = v69 & 3u32
+                let v71: bool = v70 == 0u32
+                if v71 { continue(91, 66) } else { continue(72, 66) }
+            }
+            72 => {
+                Kernel.call_const_udelay(42950u64)
+                let v73: u64 = Kernel.read_ptr(v5_priv)
+                let v74: u64 = Kernel.offset_i8(v73, 637u64)
+                let v75: u32 = Kernel.call_ioread8(v74)
+                let v76: u32 = v75 & 3u32
+                let v77: bool = v76 == 0u32
+                if v77 { continue(91, 72) } else { continue(78, 72) }
+            }
+            78 => {
+                Kernel.call_const_udelay(42950u64)
+                let v79: u64 = Kernel.read_ptr(v5_priv)
+                let v80: u64 = Kernel.offset_i8(v79, 637u64)
+                let v81: u32 = Kernel.call_ioread8(v80)
+                let v82: u32 = v81 & 3u32
+                let v83: bool = v82 == 0u32
+                if v83 { continue(91, 78) } else { continue(84, 78) }
+            }
+            84 => {
+                Kernel.call_const_udelay(42950u64)
+                let v85: u64 = Kernel.read_ptr(v5_priv)
+                let v86: u64 = Kernel.offset_i8(v85, 637u64)
+                let v87: u32 = Kernel.call_ioread8(v86)
+                let v88: u32 = v87 & 3u32
+                let v89: bool = v88 == 0u32
+                if v89 { continue(91, 84) } else { continue(90, 84) }
+            }
+            90 => {
+                Kernel.call_const_udelay(42950u64)
+                continue(91, 90)
+            }
+            91 => {
+                let v92: u64 = Kernel.read_ptr(v5_priv)
+                let v93: u64 = Kernel.offset_i8(v92, 637u64)
+                Kernel.call_iowrite8(0u8, v93)
+                if v2 { continue(100, 91) } else { continue(94, 91) }
+            }
+            94 => {
+                let v95: u64 = Kernel.read_ptr(v5_priv)
+                let v96: u64 = Kernel.offset_i8(v95, 866u64)
+                let v97: u32 = Kernel.call_ioread16(v96)
+                let v98: u16 = v97.to_u16()
+                let v99: u16 = v98 & 4095u16
+                Kernel.write_i16(v99, v1_data)
+                continue(100, 94)
+            }
+            100 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+

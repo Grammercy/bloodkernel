@@ -1,0 +1,654 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// portwell-ec.c: Portwell embedded controller driver.
+//
+// Tested on:
+//  - Portwell NANO-6064
+//
+// This driver supports Portwell boards with an ITE embedded controller (EC).
+// The EC is accessed through I/O ports and provides:
+//  - Temperature and voltage readings (hwmon)
+//  - 8 GPIO pins for control and monitoring
+//  - Hardware watchdog with 1-15300 second timeout range
+//
+// It integrates with the Linux hwmon, GPIO and Watchdog subsystems.
+//
+// (C) Copyright 2025 Portwell, Inc.
+// Author: Yen-Chi Huang (jesse.huang@portwell.com.tw)
+// drivers/platform/x86/portwell-ec.c
+
+namespace unit_e388219475496551
+
+pub const text_asm_inb_1_w_0_b: str = "inb $${1:w}, $${0:b}"
+pub const text_asm_outb_0_b_1_w: str = "outb $${0:b}, $${1:w}"
+
+extern service Kernel {
+    fn stack_struct_platform_device_info(a0: u32) -> u64 = "bk_stack_struct_platform_device_info"
+    fn addr_mod_device_table_kmod_portwell_ec_dmi_pwec_dmi_table() -> u64 = "bk_addr_mod_device_table_kmod_portwell_ec_dmi_pwec_dmi_table"
+    fn call_dmi_first_match(a0: u64) -> u64 = "bk_call_dmi_first_match"
+    fn const_null() -> u64 = "bk_const_null"
+    fn addr_force() -> u64 = "bk_addr_force"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn op_trunc_i1(a0: u8) -> bool = "bk_op_trunc_i1"
+    fn addr_str_1() -> u64 = "bk_addr_str_1"
+    fn call_printk(a0: u64) -> u32 = "bk_call_printk"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn addr_pwec_board_info_default() -> u64 = "bk_addr_pwec_board_info_default"
+    fn addr_pwec_driver() -> u64 = "bk_addr_pwec_driver"
+    fn addr_this_module() -> u64 = "bk_addr_this_module"
+    fn addr_str_4() -> u64 = "bk_addr_str_4"
+    fn call_platform_driver_register(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_platform_driver_register"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn offset_i8_2(a0: u64, a1: u64) -> u64 = "bk_offset_i8_2"
+    fn call_llvm_memset_p0_i64(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64"
+    fn addr_str_5() -> u64 = "bk_addr_str_5"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn call_llvm_memset_p0_i64_2(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64_2"
+    fn write_i64(a0: u64, a1: u64) = "bk_write_i64"
+    fn call_platform_device_register_full(a0: u64) -> u64 = "bk_call_platform_device_register_full"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+    fn addr_pwec_dev() -> u64 = "bk_addr_pwec_dev"
+    fn const_inttoptr_i64_4096_to_ptr() -> u64 = "bk_const_inttoptr_i64_4096_to_ptr"
+    fn op_icmp_i1(a0: u64, a1: u64) -> bool = "bk_op_icmp_i1"
+    fn call_platform_driver_unregister(a0: u64) = "bk_call_platform_driver_unregister"
+    fn op_ptrtoint_i64(a0: u64) -> u64 = "bk_op_ptrtoint_i64"
+    fn call_platform_device_unregister(a0: u64) = "bk_call_platform_device_unregister"
+    fn call_platform_driver_unregister_2(a0: u64) = "bk_call_platform_driver_unregister_2"
+    fn stack_4_x_i8(a0: u32) -> u64 = "bk_stack_4_x_i8"
+    fn addr_ioport_resource() -> u64 = "bk_addr_ioport_resource"
+    fn call_devm_request_region(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 = "bk_call_devm_request_region"
+    fn addr_str_7() -> u64 = "bk_addr_str_7"
+    fn call_dev_err(a0: u64, a1: u64) = "bk_call_dev_err"
+    fn asm_inb_1_w_0_b(a0: u16) -> u8 = "bk_asm_inb_1_w_0_b"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+    fn addr_str_14() -> u64 = "bk_addr_str_14"
+    fn call_bcmp(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_bcmp"
+    fn addr_pwec_gpio_chip() -> u64 = "bk_addr_pwec_gpio_chip"
+    fn call_devm_gpiochip_add_data_with_key(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u32 = "bk_call_devm_gpiochip_add_data_with_key"
+    fn addr_str_12() -> u64 = "bk_addr_str_12"
+    fn addr_pwec_chip_info() -> u64 = "bk_addr_pwec_chip_info"
+    fn call_devm_hwmon_device_register_with_info(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 = "bk_call_devm_hwmon_device_register_with_info"
+    fn op_icmp_i1_2(a0: u64, a1: u64) -> bool = "bk_op_icmp_i1_2"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_ec_wdt() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_ec_wdt"
+    fn addr_ec_wdt_dev() -> u64 = "bk_addr_ec_wdt_dev"
+    fn call_devm_watchdog_register_device(a0: u64, a1: u64) -> u32 = "bk_call_devm_watchdog_register_device"
+    fn op_zext_i32(a0: bool) -> u32 = "bk_op_zext_i32"
+    fn asm_outb_0_b_1_w(a0: u8, a1: u16) = "bk_asm_outb_0_b_1_w"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn op_sext_i64(a0: u32) -> u64 = "bk_op_sext_i64"
+    fn addr_pwec_master_data() -> u64 = "bk_addr_pwec_master_data"
+    fn offset_3_x_struct_pwec_sensor_prop(a0: u64, a1: u64, a2: u64, a3: u32) -> u64 = "bk_offset_3_x_struct_pwec_sensor_prop"
+    fn read_i8_2(a0: u64) -> u8 = "bk_read_i8_2"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_pwec_m() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_pwec_m"
+    fn offset_5_x_struct_pwec_sensor_prop(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_5_x_struct_pwec_sensor_prop"
+    fn offset_3_x_struct_pwec_sensor_prop_2(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_3_x_struct_pwec_sensor_prop_2"
+    fn write_i32_2(a0: u32, a1: u64) = "bk_write_i32_2"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_ec_wdt_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_ec_wdt_2"
+    fn read_volatile_i64(a0: u64) -> u64 = "bk_read_volatile_i64"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_ec_wdt_3() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_ec_wdt_3"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_param_str_force: str = "force\x00"
+pub const init_force: u8 = 0
+pub const init_param_force: (str, str, str, u16, u8, u8, Fill, str) = ("__param_str_force", "__this_module", "param_ops_bool", 292, 255, 0, Fill.zero, "force")
+pub const init_unique_id_modinfo_362: str = "parmtype=force:bool\x00"
+pub const init_unique_id_modinfo_363: str = "parm=force:Force loading EC driver without checking DMI boardname\x00"
+pub const init_mod_device_table_kmod_portwell_ec_dmi_pwec_dmi_table: (u64, str, u8, str, Fill, Fill, Fill, str, Fill) = (0, ".str", 14, "NANO-6064\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, Fill.zero, "pwec_board_info_nano", Fill.zero)
+pub const init_unique_id_addressable_init_module_364: str = "init_module"
+pub const init_unique_id_addressable_cleanup_module_365: str = "cleanup_module"
+pub const init_unique_id_modinfo_366: str = "author=Yen-Chi Huang <jesse.huang@portwell.com.tw>\x00"
+pub const init_unique_id_modinfo_367: str = "description=Portwell EC Driver\x00"
+pub const init_unique_id_modinfo_368: str = "license=GPL\x00"
+pub const init_str: str = "NANO-6064 series\x00"
+pub fn init_pwec_board_info_nano() -> Vec<u32> { [3, 31] }
+pub fn init_pwec_board_info_default() -> Vec<u32> { [7, 31] }
+pub const init_pwec_init_entry: (str, str, str, u32, u64, u64) = (".str.1", ".str.2", ".str.3", 430, 0, 0)
+pub const init_str_1: str = "\x014portwell_ec: force load portwell-ec without DMI check\x2C using full display config\x0A\x00"
+pub const init_str_2: str = "pwec_init\x00"
+pub const init_str_3: str = "drivers/platform/x86/portwell-ec.c\x00"
+pub const init_pwec_init_entry_ptr: str = "pwec_init._entry"
+pub const init_str_4: str = "portwell_ec\x00"
+pub const init_str_5: str = "portwell-ec\x00"
+pub const init_pwec_dev: u64 = 0
+pub const init_pwec_dev_pm_ops: (u64, u64, str, str, str, str, str, str, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64) = (0, 0, "pwec_suspend", "pwec_resume", "pwec_suspend", "pwec_resume", "pwec_suspend", "pwec_resume", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+pub const init_pwec_driver: (str, u64, u64, u64, u64, str, u64, u64, u64, u8, Fill, u32, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, str, u64, u64, Fill, u64, u8, u8, Fill) = ("pwec_probe", 0, 0, 0, 0, ".str.5", 0, 0, 0, 0, Fill.zero, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "pwec_dev_pm_ops", 0, 0, Fill.zero, 0, 0, 0, Fill.zero)
+pub const init_pwec_probe_entry: (str, str, str, u32, str, str) = (".str.7", ".str.8", ".str.3", 365, ".str.9", ".str.10")
+pub const init_str_7: str = "failed to get IO region\x0A\x00"
+pub const init_str_8: str = "pwec_probe\x00"
+pub const init_str_9: str = "\x013\x00"
+pub const init_str_10: str = "%s %s: \x00"
+pub const init_pwec_probe_entry_ptr: str = "pwec_probe._entry"
+pub const init_pwec_probe_entry_11: (str, str, str, u32, str, str) = (".str.12", ".str.8", ".str.3", 375, ".str.9", ".str.10")
+pub const init_str_12: str = "failed to register Portwell EC GPIO\x0A\x00"
+pub const init_pwec_probe_entry_ptr_13: str = "pwec_probe._entry.11"
+pub fn init_pwec_chip_info() -> Vec<str> { ["pwec_hwmon_ops", "pwec_hwmon_info"] }
+pub const init_str_14: str = "PWG\x00"
+pub const init_str_15: str = "portwell-ec-gpio\x00"
+pub const init_pwec_gpio_chip: (str, u64, u64, u64, u64, u64, u64, str, str, str, str, u64, str, u64, u64, u64, u64, u64, u64, u64, u64, u32, u16, u16, u64, u8, Fill, Fill) = (".str.15", 0, 0, 0, 0, 0, 0, "pwec_gpio_get_direction", "pwec_gpio_direction_input", "pwec_gpio_direction_output", "pwec_gpio_get", 0, "pwec_gpio_set", 0, 0, 0, 0, 0, 0, 0, 0, 4294967295, 8, 0, 0, 0, Fill.zero, Fill.zero)
+pub const init_pwec_hwmon_info: (str, str, u64) = (".compoundliteral.27", ".compoundliteral.29", 0)
+pub const init_pwec_hwmon_ops: (u16, Fill, str, str, str, u64) = (0, Fill.zero, "pwec_hwmon_is_visible", "pwec_hwmon_read", "pwec_hwmon_read_string", 0)
+pub const init_str_18: str = "CPU Temperature\x00"
+pub const init_str_19: str = "System Temperature\x00"
+pub const init_str_20: str = "Aux Temperature\x00"
+pub const init_str_21: str = "Vcore\x00"
+pub const init_str_22: str = "3.3V\x00"
+pub const init_str_23: str = "5V\x00"
+pub const init_str_24: str = "12V\x00"
+pub const init_str_25: str = "VDIMM\x00"
+pub const init_pwec_master_data: (str, u8, Fill, u32, str, u8, Fill, u32, str, u8, Fill, u32, str, u8, Fill, u32, str, u8, Fill, u32, str, u8, Fill, u32, str, u8, Fill, u32, str, u8, Fill, u32) = (".str.18", 0, Fill.zero, 0, ".str.19", 2, Fill.zero, 0, ".str.20", 4, Fill.zero, 0, ".str.21", 32, Fill.zero, 3000, ".str.22", 34, Fill.zero, 6000, ".str.23", 36, Fill.zero, 9600, ".str.24", 48, Fill.zero, 19800, ".str.25", 50, Fill.zero, 3000)
+pub fn init_compoundliteral() -> Vec<u32> { [2097154, 2097154, 2097154, 0] }
+pub const init_compoundliteral_27: (u32, Fill, str) = (1, Fill.zero, ".compoundliteral")
+pub fn init_compoundliteral_28() -> Vec<u32> { [1026, 1026, 1026, 1026, 1026, 0] }
+pub const init_compoundliteral_29: (u32, Fill, str) = (2, Fill.zero, ".compoundliteral.28")
+pub const init_compoundliteral_30: (u32, u32, str) = (33152, 0, "Portwell EC watchdog\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00")
+pub const init_pwec_wdt_ops: (str, str, str, str, u64, str, u64, str, u64, u64) = ("__this_module", "pwec_wdt_start", "pwec_wdt_stop", "pwec_wdt_trigger", 0, "pwec_wdt_set_timeout", 0, "pwec_wdt_get_timeleft", 0, 0)
+pub const init_ec_wdt_dev: (u32, Fill, u64, u64, str, str, u64, u32, u32, u32, u32, u32, u32, u32, Fill, Fill, Fill, Fill, u64, u64, u64, Fill) = (0, Fill.zero, 0, 0, ".compoundliteral.30", "pwec_wdt_ops", 0, 0, 60, 0, 1, 15300, 0, 0, Fill.zero, Fill.zero, Fill.zero, Fill.zero, 0, 0, 0, Fill.zero)
+
+@overflow(wrap)
+pub fn k_init_module() -> u32 needs { Kernel } {
+    let v1: u64 = 0
+    let v2_match: u64 = 0
+    let v11_hwmon_data: u64 = 0
+    let v13_hwmon_data: u64 = 0
+    let v14_ret: u32 = 0
+    let v28: u32 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                v1 = Kernel.stack_struct_platform_device_info(1u32)
+                v2_match = Kernel.call_dmi_first_match(Kernel.addr_mod_device_table_kmod_portwell_ec_dmi_pwec_dmi_table())
+                let v3: bool = v2_match == Kernel.const_null()
+                if v3 { continue(4, 0) } else { continue(9, 0) }
+            }
+            4 => {
+                let v5: u8 = Kernel.read_i8(Kernel.addr_force())
+                let v6: bool = Kernel.op_trunc_i1(v5)
+                if v6 { continue(7, 4) } else { continue(29, 4) }
+            }
+            7 => {
+                let v8: u32 = Kernel.call_printk(Kernel.addr_str_1())
+                continue(12, 7)
+            }
+            9 => {
+                let v10: u64 = Kernel.offset_i8(v2_match, 336u64)
+                v11_hwmon_data = Kernel.read_ptr(v10)
+                continue(12, 9)
+            }
+            12 => {
+                let t13: u64 = match prev { 9 => v11_hwmon_data, 7 => Kernel.addr_pwec_board_info_default(), _ => 0 }
+                v13_hwmon_data = t13
+                v14_ret = Kernel.call_platform_driver_register(Kernel.addr_pwec_driver(), Kernel.addr_this_module(), Kernel.addr_str_4())
+                let v15: bool = v14_ret == 0u32
+                if v15 { continue(16, 12) } else { continue(29, 12) }
+            }
+            16 => {
+                Kernel.call_llvm_lifetime_start_p0(96u64, v1)
+                let v17: u64 = Kernel.offset_i8_2(v1, 24u64)
+                Kernel.call_llvm_memset_p0_i64(v1, 0u8, 24u64, false)
+                Kernel.write_ptr(Kernel.addr_str_5(), v17)
+                let v18: u64 = Kernel.offset_i8_2(v1, 32u64)
+                Kernel.write_i32(4294967295u32, v18)
+                let v19: u64 = Kernel.offset_i8_2(v1, 36u64)
+                let v20: u64 = Kernel.offset_i8_2(v1, 56u64)
+                Kernel.call_llvm_memset_p0_i64_2(v19, 0u8, 20u64, false)
+                Kernel.write_ptr(v13_hwmon_data, v20)
+                let v21: u64 = Kernel.offset_i8_2(v1, 64u64)
+                Kernel.write_i64(8u64, v21)
+                let v22: u64 = Kernel.offset_i8_2(v1, 72u64)
+                Kernel.call_llvm_memset_p0_i64(v22, 0u8, 24u64, false)
+                let v23: u64 = Kernel.call_platform_device_register_full(v1)
+                Kernel.call_llvm_lifetime_end_p0(96u64, v1)
+                Kernel.write_ptr(v23, Kernel.addr_pwec_dev())
+                let v24: bool = Kernel.op_icmp_i1(v23, Kernel.const_inttoptr_i64_4096_to_ptr())
+                if v24 { continue(25, 16) } else { continue(29, 16) }
+            }
+            25 => {
+                Kernel.call_platform_driver_unregister(Kernel.addr_pwec_driver())
+                let v26: u64 = Kernel.read_ptr(Kernel.addr_pwec_dev())
+                let v27: u64 = Kernel.op_ptrtoint_i64(v26)
+                v28 = v27.to_u32()
+                continue(29, 25)
+            }
+            29 => {
+                let t30: u32 = match prev { 25 => v28, 4 => 4294967277u32, 12 => v14_ret, 16 => 0u32, _ => 0 }
+                let v30: u32 = t30
+                return v30
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_cleanup_module() needs { Kernel } {
+    let v1: u64 = Kernel.read_ptr(Kernel.addr_pwec_dev())
+    Kernel.call_platform_device_unregister(v1)
+    Kernel.call_platform_driver_unregister_2(Kernel.addr_pwec_driver())
+    return
+}
+
+@overflow(wrap)
+pub fn k_pwec_probe(v0_pdev: u64) -> u32 needs { Kernel } {
+    let v2: u64 = 0
+    let v3: u64 = 0
+    let v5_drvdata: u64 = 0
+    let v7: u64 = 0
+    let v10: u64 = 0
+    let v26_ret: u32 = 0
+    let v33_ret: u32 = 0
+    let v37: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2 = Kernel.stack_4_x_i8(1u32)
+                v3 = Kernel.offset_i8(v0_pdev, 16u64)
+                let v4: u64 = Kernel.offset_i8(v0_pdev, 128u64)
+                v5_drvdata = Kernel.read_ptr(v4)
+                let v6: u64 = Kernel.offset_i8(v0_pdev, 96u64)
+                v7 = Kernel.read_ptr(v6)
+                let v8: bool = v7 == Kernel.const_null()
+                if v8 { continue(9, 1) } else { continue(11, 1) }
+            }
+            9 => {
+                v10 = Kernel.read_ptr(v3)
+                continue(11, 9)
+            }
+            11 => {
+                let t12: u64 = match prev { 9 => v10, 1 => v7, _ => 0 }
+                let v12: u64 = t12
+                let v13: u64 = Kernel.call_devm_request_region(v3, Kernel.addr_ioport_resource(), 58112u64, 256u64, v12)
+                let v14: bool = v13 == Kernel.const_null()
+                if v14 { continue(15, 11) } else { continue(16, 11) }
+            }
+            15 => {
+                Kernel.call_dev_err(v3, Kernel.addr_str_7())
+                continue(38, 15)
+            }
+            16 => {
+                Kernel.call_llvm_lifetime_start_p0(4u64, v2)
+                let v17: u8 = Kernel.asm_inb_1_w_0_b(58189u16)
+                Kernel.write_i8(v17, v2)
+                let v18: u8 = Kernel.asm_inb_1_w_0_b(58190u16)
+                let v19: u64 = Kernel.offset_i8_2(v2, 1u64)
+                Kernel.write_i8(v18, v19)
+                let v20: u8 = Kernel.asm_inb_1_w_0_b(58191u16)
+                let v21: u64 = Kernel.offset_i8_2(v2, 2u64)
+                Kernel.write_i8(v20, v21)
+                let v22: u64 = Kernel.offset_i8_2(v2, 3u64)
+                Kernel.write_i8(0u8, v22)
+                let v23: u32 = Kernel.call_bcmp(Kernel.addr_str_14(), v2, 4u64)
+                let v24: bool = v23 == 0u32
+                Kernel.call_llvm_lifetime_end_p0(4u64, v2)
+                if v24 { continue(25, 16) } else { continue(38, 16) }
+            }
+            25 => {
+                v26_ret = Kernel.call_devm_gpiochip_add_data_with_key(v3, Kernel.addr_pwec_gpio_chip(), Kernel.const_null(), Kernel.const_null(), Kernel.const_null())
+                let v27: bool = v26_ret.to_i32() < 0u32.to_i32()
+                if v27 { continue(28, 25) } else { continue(29, 25) }
+            }
+            28 => {
+                Kernel.call_dev_err(v3, Kernel.addr_str_12())
+                continue(38, 28)
+            }
+            29 => {
+                let v30_hwmon_dev: u64 = Kernel.call_devm_hwmon_device_register_with_info(v3, Kernel.addr_str_4(), v5_drvdata, Kernel.addr_pwec_chip_info(), Kernel.const_null())
+                let v31: bool = Kernel.op_icmp_i1_2(v30_hwmon_dev, Kernel.const_inttoptr_i64_4096_to_ptr())
+                let v32: u64 = Kernel.op_ptrtoint_i64(v30_hwmon_dev)
+                v33_ret = v32.to_u32()
+                let v34: bool = v33_ret == 0u32
+                let v35: bool = v31 || v34
+                if v35 { continue(36, 29) } else { continue(38, 29) }
+            }
+            36 => {
+                Kernel.write_ptr(v3, Kernel.const_getelementptr_inbounds_nuw_i8_ptr_ec_wdt())
+                v37 = Kernel.call_devm_watchdog_register_device(v3, Kernel.addr_ec_wdt_dev())
+                continue(38, 36)
+            }
+            38 => {
+                let t39: u32 = match prev { 28 => v26_ret, 36 => v37, 15 => 4294967280u32, 16 => 4294967277u32, 29 => v33_ret, _ => 0 }
+                let v39: u32 = t39
+                return v39
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_pwec_gpio_get_direction(v0: u64, v1_offset: u32) -> u32 needs { Kernel } {
+    let v3: u8 = Kernel.asm_inb_1_w_0_b(58155u16)
+    let v4: u64 = v1_offset.to_u64()
+    let v5: u64 = 1u64 << v4
+    let v6: u8 = v5.to_u8()
+    let v7_direction: u8 = v3 & v6
+    let v8: bool = v7_direction != 0u8
+    let v9: u32 = Kernel.op_zext_i32(v8)
+    return v9
+}
+
+@overflow(wrap)
+pub fn k_pwec_gpio_direction_input(v0: u64, v1: u32) -> u32 {
+    return 4294967201u32
+}
+
+@overflow(wrap)
+pub fn k_pwec_gpio_direction_output(v0: u64, v1: u32, v2: u32) -> u32 {
+    return 4294967201u32
+}
+
+@overflow(wrap)
+pub fn k_pwec_gpio_get(v0: u64, v1_offset: u32) -> u32 needs { Kernel } {
+    let v3: u8 = Kernel.asm_inb_1_w_0_b(58156u16)
+    let v4: u64 = v3.to_u64()
+    let v5: u64 = v1_offset.to_u64()
+    let v6: u64 = v4 >> v5
+    let v7: u32 = v6.to_u32()
+    let v8: u32 = v7 & 1u32
+    return v8
+}
+
+@overflow(wrap)
+pub fn k_pwec_gpio_set(v0: u64, v1_offset: u32, v2_val: u32) -> u32 needs { Kernel } {
+    let v4_tmp: u8 = Kernel.asm_inb_1_w_0_b(58156u16)
+    let v5: bool = v2_val == 0u32
+    let v6: u64 = v1_offset.to_u64()
+    let v7: u64 = 1u64 << v6
+    let v8: u8 = v7.to_u8()
+    let v9: u8 = v4_tmp | v8
+    let v10: u8 = v8 ^ 255u8
+    let v11: u8 = v4_tmp & v10
+    let v12_tmp: u8 = if v5 { v11 } else { v9 }
+    Kernel.asm_outb_0_b_1_w(v12_tmp, 58156u16)
+    return 0u32
+}
+
+@overflow(wrap)
+pub fn k_pwec_hwmon_is_visible(v0: u64, v1_type: u32, v2: u32, v3_channel: u32) -> u16 needs { Kernel } {
+    let v12: u16 = 0
+    let v21: u16 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                match v1_type {
+                    1 => continue(5, 4)
+                    2 => continue(13, 4)
+                    _ => continue(22, 4)
+                }
+            }
+            5 => {
+                let v6: u32 = Kernel.read_i32(v0)
+                let v7: u64 = v6.to_u64()
+                let v8: u64 = v3_channel.to_u64()
+                let v9: u64 = 1u64 << v8
+                let v10: u64 = v9 & v7
+                let v11: bool = v10 == 0u64
+                v12 = if v11 { 0u16 } else { 292u16 }
+                continue(22, 5)
+            }
+            13 => {
+                let v14: u64 = Kernel.offset_i8(v0, 4u64)
+                let v15: u32 = Kernel.read_i32(v14)
+                let v16: u64 = v15.to_u64()
+                let v17: u64 = v3_channel.to_u64()
+                let v18: u64 = 1u64 << v17
+                let v19: u64 = v18 & v16
+                let v20: bool = v19 == 0u64
+                v21 = if v20 { 0u16 } else { 292u16 }
+                continue(22, 13)
+            }
+            22 => {
+                let t23: u16 = match prev { 5 => v12, 13 => v21, 4 => 0u16, _ => 0 }
+                let v23: u16 = t23
+                return v23
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_pwec_hwmon_read(v0: u64, v1_type: u32, v2: u32, v3_channel: u32, v4_val: u64) -> u32 needs { Kernel } {
+    let v14: u64 = 0
+    let v17: u64 = 0
+    let v22: u16 = 0
+    let v24: u16 = 0
+    let v26: u8 = 0
+    let v27: u8 = 0
+    let v39: u64 = 0
+    loop (pc: u32 = 5, prev: u32 = 5) {
+        match pc {
+            5 => {
+                match v1_type {
+                    1 => continue(6, 5)
+                    2 => continue(15, 5)
+                    _ => continue(42, 5)
+                }
+            }
+            6 => {
+                let v7: u64 = Kernel.op_sext_i64(v3_channel)
+                let v8: u64 = Kernel.offset_3_x_struct_pwec_sensor_prop(Kernel.addr_pwec_master_data(), 0u64, v7, 1u32)
+                let v9: u8 = Kernel.read_i8_2(v8)
+                let v10: u16 = v9.to_u16()
+                let v11: u16 = v10 | 58112u16
+                let v12: u8 = Kernel.asm_inb_1_w_0_b(v11)
+                let v13: u64 = v12.to_u64()
+                v14 = v13 * 1000u64
+                continue(40, 6)
+            }
+            15 => {
+                let v16: u64 = Kernel.op_sext_i64(v3_channel)
+                v17 = Kernel.offset_5_x_struct_pwec_sensor_prop(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pwec_m(), 0u64, v16)
+                let v18: u64 = Kernel.offset_i8(v17, 8u64)
+                let v19: u8 = Kernel.read_i8_2(v18)
+                let v20: u8 = v19 + 1u8
+                let v21: u16 = v20.to_u16()
+                v22 = v21 | 58112u16
+                let v23: u16 = v19.to_u16()
+                v24 = v23 | 58112u16
+                continue(25, 15)
+            }
+            25 => {
+                v26 = Kernel.asm_inb_1_w_0_b(v22)
+                v27 = Kernel.asm_inb_1_w_0_b(v24)
+                let v28: u8 = Kernel.asm_inb_1_w_0_b(v22)
+                let v29: bool = v28 == v26
+                if v29 { continue(30, 25) } else { continue(25, 25) }
+            }
+            30 => {
+                let v31: u32 = v26.to_u32()
+                let v32: u32 = v31 << 8u32
+                let v33: u32 = v27.to_u32()
+                let v34_tmp16: u32 = v32 | v33
+                let v35: u64 = Kernel.offset_i8(v17, 12u64)
+                let v36: u32 = Kernel.read_i32(v35)
+                let v37: u32 = v36 * v34_tmp16
+                let v38: u32 = v37 / 1023u32
+                v39 = v38.to_u64()
+                continue(40, 30)
+            }
+            40 => {
+                let t41: u64 = match prev { 30 => v39, 6 => v14, _ => 0 }
+                let v41: u64 = t41
+                Kernel.write_i64(v41, v4_val)
+                continue(42, 40)
+            }
+            42 => {
+                let t43: u32 = match prev { 5 => 4294967201u32, 40 => 0u32, _ => 0 }
+                let v43: u32 = t43
+                return v43
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_pwec_hwmon_read_string(v0: u64, v1_type: u32, v2: u32, v3_channel: u32, v4_str: u64) -> u32 needs { Kernel } {
+    let v8: u64 = 0
+    let v11: u64 = 0
+    loop (pc: u32 = 5, prev: u32 = 5) {
+        match pc {
+            5 => {
+                match v1_type {
+                    1 => continue(6, 5)
+                    2 => continue(9, 5)
+                    _ => continue(15, 5)
+                }
+            }
+            6 => {
+                let v7: u64 = Kernel.op_sext_i64(v3_channel)
+                v8 = Kernel.offset_3_x_struct_pwec_sensor_prop_2(Kernel.addr_pwec_master_data(), 0u64, v7)
+                continue(12, 6)
+            }
+            9 => {
+                let v10: u64 = Kernel.op_sext_i64(v3_channel)
+                v11 = Kernel.offset_5_x_struct_pwec_sensor_prop(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pwec_m(), 0u64, v10)
+                continue(12, 9)
+            }
+            12 => {
+                let t13: u64 = match prev { 9 => v11, 6 => v8, _ => 0 }
+                let v13: u64 = t13
+                let v14: u64 = Kernel.read_ptr(v13)
+                Kernel.write_ptr(v14, v4_str)
+                continue(15, 12)
+            }
+            15 => {
+                let t16: u32 = match prev { 5 => 4294967201u32, 12 => 0u32, _ => 0 }
+                let v16: u32 = t16
+                return v16
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_pwec_wdt_start(v0_wdd: u64) -> u32 needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_wdd, 52u64)
+    let v3: u32 = Kernel.read_i32(v2)
+    let v4: u32 = v3 / 60u32
+    let v5: u8 = v4.to_u8()
+    Kernel.asm_outb_0_b_1_w(v5, 58119u16)
+    let v6: u32 = v3 % 60u32
+    let v7: u8 = v6.to_u8()
+    Kernel.asm_outb_0_b_1_w(v7, 58120u16)
+    Kernel.asm_outb_0_b_1_w(1u8, 58118u16)
+    return 0u32
+}
+
+@overflow(wrap)
+pub fn k_pwec_wdt_stop(v0: u64) -> u32 needs { Kernel } {
+    Kernel.asm_outb_0_b_1_w(0u8, 58118u16)
+    return 0u32
+}
+
+@overflow(wrap)
+pub fn k_pwec_wdt_trigger(v0_wdd: u64) -> u32 needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_wdd, 52u64)
+    let v3: u32 = Kernel.read_i32(v2)
+    let v4: u32 = v3 / 60u32
+    let v5: u8 = v4.to_u8()
+    Kernel.asm_outb_0_b_1_w(v5, 58119u16)
+    let v6: u32 = v3 % 60u32
+    let v7: u8 = v6.to_u8()
+    Kernel.asm_outb_0_b_1_w(v7, 58120u16)
+    Kernel.asm_outb_0_b_1_w(1u8, 58118u16)
+    return 0u32
+}
+
+@overflow(wrap)
+pub fn k_pwec_wdt_set_timeout(v0_wdd: u64, v1_timeout: u32) -> u32 needs { Kernel } {
+    let v3: u64 = Kernel.offset_i8(v0_wdd, 52u64)
+    Kernel.write_i32_2(v1_timeout, v3)
+    let v4: u32 = v1_timeout / 60u32
+    let v5: u8 = v4.to_u8()
+    Kernel.asm_outb_0_b_1_w(v5, 58119u16)
+    let v6: u32 = v1_timeout % 60u32
+    let v7: u8 = v6.to_u8()
+    Kernel.asm_outb_0_b_1_w(v7, 58120u16)
+    return 0u32
+}
+
+@overflow(wrap)
+pub fn k_pwec_wdt_get_timeleft(v0: u64) -> u32 needs { Kernel } {
+    let v3_old_min: u8 = 0
+    let v4_sec: u8 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                continue(2, 1)
+            }
+            2 => {
+                v3_old_min = Kernel.asm_inb_1_w_0_b(58119u16)
+                v4_sec = Kernel.asm_inb_1_w_0_b(58120u16)
+                let v5_min: u8 = Kernel.asm_inb_1_w_0_b(58119u16)
+                let v6: bool = v5_min == v3_old_min
+                if v6 { continue(7, 2) } else { continue(2, 2) }
+            }
+            7 => {
+                let v8: u32 = v3_old_min.to_u32()
+                let v9: u32 = v8 * 60u32
+                let v10: u32 = v4_sec.to_u32()
+                let v11: u32 = v9 + v10
+                return v11
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_pwec_suspend(v0: u64) -> u32 needs { Kernel } {
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.read_volatile_i64(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_ec_wdt_2())
+                let v3: u64 = v2 & 1u64
+                let v4: bool = v3 == 0u64
+                if v4 { continue(6, 1) } else { continue(5, 1) }
+            }
+            5 => {
+                Kernel.asm_outb_0_b_1_w(0u8, 58118u16)
+                continue(6, 5)
+            }
+            6 => {
+                return 0u32
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_pwec_resume(v0: u64) -> u32 needs { Kernel } {
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.read_volatile_i64(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_ec_wdt_2())
+                let v3: u64 = v2 & 1u64
+                let v4: bool = v3 == 0u64
+                if v4 { continue(11, 1) } else { continue(5, 1) }
+            }
+            5 => {
+                let v6: u32 = Kernel.read_i32(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_ec_wdt_3())
+                let v7: u32 = v6 / 60u32
+                let v8: u8 = v7.to_u8()
+                Kernel.asm_outb_0_b_1_w(v8, 58119u16)
+                let v9: u32 = v6 % 60u32
+                let v10: u8 = v9.to_u8()
+                Kernel.asm_outb_0_b_1_w(v10, 58120u16)
+                Kernel.asm_outb_0_b_1_w(1u8, 58118u16)
+                continue(11, 5)
+            }
+            11 => {
+                return 0u32
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

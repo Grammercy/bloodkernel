@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2007 Intel Corporation
+//
+// Authers: Jesse Barnes <jesse.barnes@intel.com>
+// drivers/gpu/drm/gma500/psb_intel_modes.c
+
+namespace unit_e5a05b8b4d47793f
+
+extern service Kernel {
+    fn call_drm_get_edid(a0: u64, a1: u64) -> u64 = "bk_call_drm_get_edid"
+    fn const_null() -> u64 = "bk_const_null"
+    fn call_drm_connector_update_edid_property(a0: u64, a1: u64) -> u32 = "bk_call_drm_connector_update_edid_property"
+    fn call_drm_add_edid_modes(a0: u64, a1: u64) -> u32 = "bk_call_drm_add_edid_modes"
+    fn call_kfree(a0: u64) = "bk_call_kfree"
+}
+
+@overflow(wrap)
+pub fn k_psb_intel_ddc_get_modes(v0_connector: u64, v1_adapter: u64) -> u32 needs { Kernel } {
+    let v3_edid: u64 = 0
+    let v7_ret: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3_edid = Kernel.call_drm_get_edid(v0_connector, v1_adapter)
+                let v4: bool = v3_edid == Kernel.const_null()
+                if v4 { continue(8, 2) } else { continue(5, 2) }
+            }
+            5 => {
+                let v6: u32 = Kernel.call_drm_connector_update_edid_property(v0_connector, v3_edid)
+                v7_ret = Kernel.call_drm_add_edid_modes(v0_connector, v3_edid)
+                Kernel.call_kfree(v3_edid)
+                continue(8, 5)
+            }
+            8 => {
+                let t9: u32 = match prev { 5 => v7_ret, 2 => 0u32, _ => 0 }
+                let v9_ret: u32 = t9
+                return v9_ret
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

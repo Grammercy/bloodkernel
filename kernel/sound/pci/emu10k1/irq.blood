@@ -1,0 +1,614 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//  Copyright (c) by Jaroslav Kysela <perex@perex.cz>
+//                   Creative Labs, Inc.
+//  Routines for IRQ control of EMU10K1 chips
+// sound/pci/emu10k1/irq.c
+
+namespace unit_94897bd562193c36
+
+pub const text_asm_inl_1_w_0: str = "inl $${1:w}, $$0"
+pub const text_asm_outl_0_1_w: str = "outl $$0, $${1:w}"
+pub const text_asm_outl_0_1_w_2: str = "outl $$0, $${1:w}"
+
+extern service Kernel {
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn asm_inl_1_w_0(a0: u16) -> u32 = "bk_asm_inl_1_w_0"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn addr_str_9() -> u64 = "bk_addr_str_9"
+    fn call_dev_err(a0: u64, a1: u64) = "bk_call_dev_err"
+    fn call_snd_emu10k1_intr_disable(a0: u64, a1: u32) = "bk_call_snd_emu10k1_intr_disable"
+    fn const_null() -> u64 = "bk_const_null"
+    fn call_indirect(a0: u64, a1: u64, a2: u32) = "bk_call_indirect"
+    fn call_snd_emu10k1_ptr_read(a0: u64, a1: u32, a2: u32) -> u32 = "bk_call_snd_emu10k1_ptr_read"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn call_indirect_2(a0: u64, a1: u64, a2: u64) = "bk_call_indirect_2"
+    fn call_snd_emu10k1_voice_intr_ack(a0: u64, a1: u32) = "bk_call_snd_emu10k1_voice_intr_ack"
+    fn call_snd_emu10k1_voice_intr_disable(a0: u64, a1: u32) = "bk_call_snd_emu10k1_voice_intr_disable"
+    fn call_snd_emu10k1_voice_half_loop_intr_ack(a0: u64, a1: u32) = "bk_call_snd_emu10k1_voice_half_loop_intr_ack"
+    fn call_snd_emu10k1_voice_half_loop_intr_disable(a0: u64, a1: u32) = "bk_call_snd_emu10k1_voice_half_loop_intr_disable"
+    fn call_snd_timer_interrupt(a0: u64, a1: u64) = "bk_call_snd_timer_interrupt"
+    fn call_indirect_3(a0: u64, a1: u64) = "bk_call_indirect_3"
+    fn asm_outl_0_1_w(a0: u32, a1: u16) = "bk_asm_outl_0_1_w"
+    fn addr_str_13() -> u64 = "bk_addr_str_13"
+    fn call_dev_err_2(a0: u64, a1: u64, a2: u32) = "bk_call_dev_err_2"
+    fn asm_outl_0_1_w_2(a0: u32, a1: u16) = "bk_asm_outl_0_1_w_2"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn addr_str_6() -> u64 = "bk_addr_str_6"
+    fn call_dev_info(a0: u64, a1: u64) = "bk_call_dev_info"
+}
+
+pub const init_snd_emu10k1_interrupt_entry: (str, str, str, u32, str, str) = (".str", ".str.1", ".str.2", 23, ".str.3", ".str.4")
+pub const init_str: str = "Suspected sound card removal\x0A\x00"
+pub const init_str_1: str = "snd_emu10k1_interrupt\x00"
+pub const init_str_2: str = "sound/pci/emu10k1/irq.c\x00"
+pub const init_str_3: str = "\x016\x00"
+pub const init_str_4: str = "%s %s: \x00"
+pub const init_snd_emu10k1_interrupt_entry_ptr: str = "snd_emu10k1_interrupt._entry"
+pub const init_snd_emu10k1_interrupt_entry_5: (str, str, str, u32, str, str) = (".str.6", ".str.1", ".str.2", 27, ".str.3", ".str.4")
+pub const init_str_6: str = "emu10k1 irq routine failure\x0A\x00"
+pub const init_snd_emu10k1_interrupt_entry_ptr_7: str = "snd_emu10k1_interrupt._entry.5"
+pub const init_snd_emu10k1_interrupt_entry_8: (str, str, str, u32, str, str) = (".str.9", ".str.1", ".str.2", 32, ".str.10", ".str.4")
+pub const init_str_9: str = "interrupt: PCI error\x0A\x00"
+pub const init_str_10: str = "\x013\x00"
+pub const init_snd_emu10k1_interrupt_entry_ptr_11: str = "snd_emu10k1_interrupt._entry.8"
+pub const init_snd_emu10k1_interrupt_entry_12: (str, str, str, u32, str, str) = (".str.13", ".str.1", ".str.2", 156, ".str.10", ".str.4")
+pub const init_str_13: str = "unhandled interrupt: 0x%08x\x0A\x00"
+pub const init_snd_emu10k1_interrupt_entry_ptr_14: str = "snd_emu10k1_interrupt._entry.12"
+
+@overflow(wrap)
+pub fn k_snd_emu10k1_interrupt(v0_irq: u32, v1: u64) -> u32 needs { Kernel } {
+    let v3: u64 = 0
+    let v4: u64 = 0
+    let v5: u64 = 0
+    let v6_pvoice: u64 = 0
+    let v7: u64 = 0
+    let v8: u64 = 0
+    let v9: u64 = 0
+    let v10: u64 = 0
+    let v11: u64 = 0
+    let v12: u64 = 0
+    let v13: u64 = 0
+    let v14: u64 = 0
+    let v15: u64 = 0
+    let v16: u64 = 0
+    let v18: u32 = 0
+    let v19_timeout: u32 = 0
+    let v23: u32 = 0
+    let v25_timeout: u32 = 0
+    let v34_status: u32 = 0
+    let v36_status: u32 = 0
+    let v40: u64 = 0
+    let v45_status: u32 = 0
+    let v47_status: u32 = 0
+    let v51_voice_max: u32 = 0
+    let v52_val: u32 = 0
+    let v54_val: u32 = 0
+    let v55_voice: u32 = 0
+    let v56_pvoice: u64 = 0
+    let v59_val: u32 = 0
+    let v61_val: u32 = 0
+    let v70: u64 = 0
+    let v75_val: u32 = 0
+    let v76_pvoice: u64 = 0
+    let v77_voice: u32 = 0
+    let v80_val: u32 = 0
+    let v82_val: u32 = 0
+    let v83_voice: u32 = 0
+    let v84_pvoice: u64 = 0
+    let v87_val: u32 = 0
+    let v89_val: u32 = 0
+    let v98: u64 = 0
+    let v103_val: u32 = 0
+    let v104_pvoice: u64 = 0
+    let v105_voice: u32 = 0
+    let v108_status: u32 = 0
+    let v110_status: u32 = 0
+    let v114: u64 = 0
+    let v119_status: u32 = 0
+    let v121_status: u32 = 0
+    let v125: u64 = 0
+    let v130_status: u32 = 0
+    let v132_status: u32 = 0
+    let v136: u64 = 0
+    let v141_status: u32 = 0
+    let v143_status: u32 = 0
+    let v147: u64 = 0
+    let v152_status: u32 = 0
+    let v154_status: u32 = 0
+    let v158: u64 = 0
+    let v163_status: u32 = 0
+    let v165_status: u32 = 0
+    let v169: u64 = 0
+    let v176_status: u32 = 0
+    let v178_status: u32 = 0
+    let v182: u64 = 0
+    let v187_status: u32 = 0
+    let v189_status: u32 = 0
+    let v193: u64 = 0
+    let v198_status: u32 = 0
+    let v200_status: u32 = 0
+    let v203: u64 = 0
+    let v211_status: u32 = 0
+    let v213_status: u32 = 0
+    let v217: u64 = 0
+    let v222_status: u32 = 0
+    let v224_status: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = Kernel.offset_i8(v1, 8u64)
+                v4 = Kernel.offset_i8(v1, 1808u64)
+                v5 = Kernel.offset_i8(v1, 6728u64)
+                v6_pvoice = Kernel.offset_i8(v1, 1904u64)
+                v7 = Kernel.offset_i8(v1, 6736u64)
+                v8 = Kernel.offset_i8(v1, 6744u64)
+                v9 = Kernel.offset_i8(v1, 6752u64)
+                v10 = Kernel.offset_i8(v1, 6896u64)
+                v11 = Kernel.offset_i8(v1, 6976u64)
+                v12 = Kernel.offset_i8(v1, 6816u64)
+                v13 = Kernel.offset_i8(v1, 6760u64)
+                v14 = Kernel.offset_i8(v1, 6768u64)
+                v15 = Kernel.offset_i8(v1, 6784u64)
+                v16 = Kernel.offset_i8(v1, 6776u64)
+                continue(17, 2)
+            }
+            17 => {
+                let t18: u32 = match prev { 2 => 0u32, 230 => 1u32, _ => 0 }
+                let t19: u32 = match prev { 2 => 0u32, 230 => v25_timeout, _ => 0 }
+                v18 = t18
+                v19_timeout = t19
+                let v20: u64 = Kernel.read_i64(v3)
+                let v21: u16 = v20.to_u16()
+                let v22: u16 = v21 + 8u16
+                v23 = Kernel.asm_inl_1_w_0(v22)
+                match v23 {
+                    0 => continue(239, 17)
+                    4294967295 => continue(234, 17)
+                    _ => continue(24, 17)
+                }
+            }
+            24 => {
+                v25_timeout = v19_timeout + 1u32
+                let v26: bool = v25_timeout == 1000u32
+                if v26 { continue(234, 24) } else { continue(27, 24) }
+            }
+            27 => {
+                let v28: u32 = v23 & 2097152u32
+                let v29: bool = v28 == 0u32
+                if v29 { continue(35, 27) } else { continue(30, 27) }
+            }
+            30 => {
+                let v31: u64 = Kernel.read_ptr(v4)
+                let v32: u64 = Kernel.offset_i8(v31, 520u64)
+                let v33: u64 = Kernel.read_ptr(v32)
+                Kernel.call_dev_err(v33, Kernel.addr_str_9())
+                Kernel.call_snd_emu10k1_intr_disable(v1, 2048u32)
+                v34_status = v23 & 4292870143u32
+                continue(35, 30)
+            }
+            35 => {
+                let t36: u32 = match prev { 30 => v34_status, 27 => v23, _ => 0 }
+                v36_status = t36
+                let v37: u32 = v36_status & 1835008u32
+                let v38: bool = v37 == 0u32
+                if v38 { continue(46, 35) } else { continue(39, 35) }
+            }
+            39 => {
+                v40 = Kernel.read_ptr(v5)
+                let v41: bool = v40 == Kernel.const_null()
+                if v41 { continue(43, 39) } else { continue(42, 39) }
+            }
+            42 => {
+                Kernel.call_indirect(v40, v1, v36_status)
+                continue(44, 42)
+            }
+            43 => {
+                Kernel.call_snd_emu10k1_intr_disable(v1, 1792u32)
+                continue(44, 43)
+            }
+            44 => {
+                v45_status = v36_status & 4293132287u32
+                continue(46, 44)
+            }
+            46 => {
+                let t47: u32 = match prev { 44 => v45_status, 35 => v36_status, _ => 0 }
+                v47_status = t47
+                let v48: u32 = v47_status & 64u32
+                let v49: bool = v48 == 0u32
+                if v49 { continue(109, 46) } else { continue(50, 46) }
+            }
+            50 => {
+                v51_voice_max = v47_status & 63u32
+                v52_val = Kernel.call_snd_emu10k1_ptr_read(v1, 90u32, 0u32)
+                continue(53, 50)
+            }
+            53 => {
+                let t54: u32 = match prev { 50 => v52_val, 74 => v75_val, _ => 0 }
+                let t55: u32 = match prev { 50 => 0u32, 74 => v77_voice, _ => 0 }
+                let t56: u64 = match prev { 50 => v6_pvoice, 74 => v76_pvoice, _ => 0 }
+                v54_val = t54
+                v55_voice = t55
+                v56_pvoice = t56
+                let v57: bool = v55_voice == 32u32
+                if v57 { continue(58, 53) } else { continue(60, 53) }
+            }
+            58 => {
+                v59_val = Kernel.call_snd_emu10k1_ptr_read(v1, 91u32, 0u32)
+                continue(60, 58)
+            }
+            60 => {
+                let t61: u32 = match prev { 58 => v59_val, 53 => v54_val, _ => 0 }
+                v61_val = t61
+                let v62: u32 = v61_val & 1u32
+                let v63: bool = v62 == 0u32
+                if v63 { continue(74, 60) } else { continue(64, 60) }
+            }
+            64 => {
+                let v65: u64 = Kernel.offset_i8(v56_pvoice, 1u64)
+                let v66: u8 = Kernel.read_i8(v65)
+                let v67: bool = v66 == 0u8
+                if v67 { continue(73, 64) } else { continue(68, 64) }
+            }
+            68 => {
+                let v69: u64 = Kernel.offset_i8(v56_pvoice, 8u64)
+                v70 = Kernel.read_ptr(v69)
+                let v71: bool = v70 == Kernel.const_null()
+                if v71 { continue(73, 68) } else { continue(72, 68) }
+            }
+            72 => {
+                Kernel.call_indirect_2(v70, v1, v56_pvoice)
+                Kernel.call_snd_emu10k1_voice_intr_ack(v1, v55_voice)
+                continue(74, 72)
+            }
+            73 => {
+                Kernel.call_snd_emu10k1_voice_intr_disable(v1, v55_voice)
+                continue(74, 73)
+            }
+            74 => {
+                v75_val = v61_val >> 1u32
+                v76_pvoice = Kernel.offset_i8(v56_pvoice, 24u64)
+                v77_voice = v55_voice + 1u32
+                let v78: bool = v55_voice == v51_voice_max
+                if v78 { continue(79, 74) } else { continue(53, 74) }
+            }
+            79 => {
+                v80_val = Kernel.call_snd_emu10k1_ptr_read(v1, 104u32, 0u32)
+                continue(81, 79)
+            }
+            81 => {
+                let t82: u32 = match prev { 79 => v80_val, 102 => v103_val, _ => 0 }
+                let t83: u32 = match prev { 79 => 0u32, 102 => v105_voice, _ => 0 }
+                let t84: u64 = match prev { 79 => v6_pvoice, 102 => v104_pvoice, _ => 0 }
+                v82_val = t82
+                v83_voice = t83
+                v84_pvoice = t84
+                let v85: bool = v83_voice == 32u32
+                if v85 { continue(86, 81) } else { continue(88, 81) }
+            }
+            86 => {
+                v87_val = Kernel.call_snd_emu10k1_ptr_read(v1, 105u32, 0u32)
+                continue(88, 86)
+            }
+            88 => {
+                let t89: u32 = match prev { 86 => v87_val, 81 => v82_val, _ => 0 }
+                v89_val = t89
+                let v90: u32 = v89_val & 1u32
+                let v91: bool = v90 == 0u32
+                if v91 { continue(102, 88) } else { continue(92, 88) }
+            }
+            92 => {
+                let v93: u64 = Kernel.offset_i8(v84_pvoice, 1u64)
+                let v94: u8 = Kernel.read_i8(v93)
+                let v95: bool = v94 == 0u8
+                if v95 { continue(101, 92) } else { continue(96, 92) }
+            }
+            96 => {
+                let v97: u64 = Kernel.offset_i8(v84_pvoice, 8u64)
+                v98 = Kernel.read_ptr(v97)
+                let v99: bool = v98 == Kernel.const_null()
+                if v99 { continue(101, 96) } else { continue(100, 96) }
+            }
+            100 => {
+                Kernel.call_indirect_2(v98, v1, v84_pvoice)
+                Kernel.call_snd_emu10k1_voice_half_loop_intr_ack(v1, v83_voice)
+                continue(102, 100)
+            }
+            101 => {
+                Kernel.call_snd_emu10k1_voice_half_loop_intr_disable(v1, v83_voice)
+                continue(102, 101)
+            }
+            102 => {
+                v103_val = v89_val >> 1u32
+                v104_pvoice = Kernel.offset_i8(v84_pvoice, 24u64)
+                v105_voice = v83_voice + 1u32
+                let v106: bool = v83_voice == v51_voice_max
+                if v106 { continue(107, 102) } else { continue(81, 102) }
+            }
+            107 => {
+                v108_status = v47_status & 4294967168u32
+                continue(109, 107)
+            }
+            109 => {
+                let t110: u32 = match prev { 107 => v108_status, 46 => v47_status, _ => 0 }
+                v110_status = t110
+                let v111: u32 = v110_status & 49152u32
+                let v112: bool = v111 == 0u32
+                if v112 { continue(120, 109) } else { continue(113, 109) }
+            }
+            113 => {
+                v114 = Kernel.read_ptr(v7)
+                let v115: bool = v114 == Kernel.const_null()
+                if v115 { continue(117, 113) } else { continue(116, 113) }
+            }
+            116 => {
+                Kernel.call_indirect(v114, v1, v110_status)
+                continue(118, 116)
+            }
+            117 => {
+                Kernel.call_snd_emu10k1_intr_disable(v1, 64u32)
+                continue(118, 117)
+            }
+            118 => {
+                v119_status = v110_status & 4294918143u32
+                continue(120, 118)
+            }
+            120 => {
+                let t121: u32 = match prev { 118 => v119_status, 109 => v110_status, _ => 0 }
+                v121_status = t121
+                let v122: u32 = v121_status & 196608u32
+                let v123: bool = v122 == 0u32
+                if v123 { continue(131, 120) } else { continue(124, 120) }
+            }
+            124 => {
+                v125 = Kernel.read_ptr(v8)
+                let v126: bool = v125 == Kernel.const_null()
+                if v126 { continue(128, 124) } else { continue(127, 124) }
+            }
+            127 => {
+                Kernel.call_indirect(v125, v1, v121_status)
+                continue(129, 127)
+            }
+            128 => {
+                Kernel.call_snd_emu10k1_intr_disable(v1, 128u32)
+                continue(129, 128)
+            }
+            129 => {
+                v130_status = v121_status & 4294770687u32
+                continue(131, 129)
+            }
+            131 => {
+                let t132: u32 = match prev { 129 => v130_status, 120 => v121_status, _ => 0 }
+                v132_status = t132
+                let v133: u32 = v132_status & 12288u32
+                let v134: bool = v133 == 0u32
+                if v134 { continue(142, 131) } else { continue(135, 131) }
+            }
+            135 => {
+                v136 = Kernel.read_ptr(v9)
+                let v137: bool = v136 == Kernel.const_null()
+                if v137 { continue(139, 135) } else { continue(138, 135) }
+            }
+            138 => {
+                Kernel.call_indirect(v136, v1, v132_status)
+                continue(140, 138)
+            }
+            139 => {
+                Kernel.call_snd_emu10k1_intr_disable(v1, 32u32)
+                continue(140, 139)
+            }
+            140 => {
+                v141_status = v132_status & 4294955007u32
+                continue(142, 140)
+            }
+            142 => {
+                let t143: u32 = match prev { 140 => v141_status, 131 => v132_status, _ => 0 }
+                v143_status = t143
+                let v144: u32 = v143_status & 384u32
+                let v145: bool = v144 == 0u32
+                if v145 { continue(153, 142) } else { continue(146, 142) }
+            }
+            146 => {
+                v147 = Kernel.read_ptr(v10)
+                let v148: bool = v147 == Kernel.const_null()
+                if v148 { continue(150, 146) } else { continue(149, 146) }
+            }
+            149 => {
+                Kernel.call_indirect(v147, v1, v143_status)
+                continue(151, 149)
+            }
+            150 => {
+                Kernel.call_snd_emu10k1_intr_disable(v1, 3u32)
+                continue(151, 150)
+            }
+            151 => {
+                v152_status = v143_status & 4294966911u32
+                continue(153, 151)
+            }
+            153 => {
+                let t154: u32 = match prev { 151 => v152_status, 142 => v143_status, _ => 0 }
+                v154_status = t154
+                let v155: u32 = v154_status & 402653184u32
+                let v156: bool = v155 == 0u32
+                if v156 { continue(164, 153) } else { continue(157, 153) }
+            }
+            157 => {
+                v158 = Kernel.read_ptr(v11)
+                let v159: bool = v158 == Kernel.const_null()
+                if v159 { continue(161, 157) } else { continue(160, 157) }
+            }
+            160 => {
+                Kernel.call_indirect(v158, v1, v154_status)
+                continue(162, 160)
+            }
+            161 => {
+                Kernel.call_snd_emu10k1_intr_disable(v1, 196608u32)
+                continue(162, 161)
+            }
+            162 => {
+                v163_status = v154_status & 3892314111u32
+                continue(164, 162)
+            }
+            164 => {
+                let t165: u32 = match prev { 162 => v163_status, 153 => v154_status, _ => 0 }
+                v165_status = t165
+                let v166: u32 = v165_status & 512u32
+                let v167: bool = v166 == 0u32
+                if v167 { continue(177, 164) } else { continue(168, 164) }
+            }
+            168 => {
+                v169 = Kernel.read_ptr(v12)
+                let v170: bool = v169 == Kernel.const_null()
+                if v170 { continue(174, 168) } else { continue(171, 168) }
+            }
+            171 => {
+                let v172: u64 = Kernel.offset_i8(v169, 184u64)
+                let v173: u64 = Kernel.read_i64(v172)
+                Kernel.call_snd_timer_interrupt(v169, v173)
+                continue(175, 171)
+            }
+            174 => {
+                Kernel.call_snd_emu10k1_intr_disable(v1, 4u32)
+                continue(175, 174)
+            }
+            175 => {
+                v176_status = v165_status & 4294966783u32
+                continue(177, 175)
+            }
+            177 => {
+                let t178: u32 = match prev { 175 => v176_status, 164 => v165_status, _ => 0 }
+                v178_status = t178
+                let v179: u32 = v178_status & 3072u32
+                let v180: bool = v179 == 0u32
+                if v180 { continue(188, 177) } else { continue(181, 177) }
+            }
+            181 => {
+                v182 = Kernel.read_ptr(v13)
+                let v183: bool = v182 == Kernel.const_null()
+                if v183 { continue(185, 181) } else { continue(184, 181) }
+            }
+            184 => {
+                Kernel.call_indirect(v182, v1, v178_status)
+                continue(186, 184)
+            }
+            185 => {
+                Kernel.call_snd_emu10k1_intr_disable(v1, 24u32)
+                continue(186, 185)
+            }
+            186 => {
+                v187_status = v178_status & 4294964223u32
+                continue(188, 186)
+            }
+            188 => {
+                let t189: u32 = match prev { 186 => v187_status, 177 => v178_status, _ => 0 }
+                v189_status = t189
+                let v190: u32 = v189_status & 8388608u32
+                let v191: bool = v190 == 0u32
+                if v191 { continue(199, 188) } else { continue(192, 188) }
+            }
+            192 => {
+                v193 = Kernel.read_ptr(v14)
+                let v194: bool = v193 == Kernel.const_null()
+                if v194 { continue(196, 192) } else { continue(195, 192) }
+            }
+            195 => {
+                Kernel.call_indirect_3(v193, v1)
+                continue(197, 195)
+            }
+            196 => {
+                Kernel.call_snd_emu10k1_intr_disable(v1, 4096u32)
+                continue(197, 196)
+            }
+            197 => {
+                v198_status = v189_status & 4286578687u32
+                continue(199, 197)
+            }
+            199 => {
+                let t200: u32 = match prev { 197 => v198_status, 188 => v189_status, _ => 0 }
+                v200_status = t200
+                let v201: bool = v200_status.to_i32() > 4294967295u32.to_i32()
+                if v201 { continue(212, 199) } else { continue(202, 199) }
+            }
+            202 => {
+                v203 = Kernel.read_ptr(v15)
+                let v204: bool = v203 == Kernel.const_null()
+                if v204 { continue(206, 202) } else { continue(205, 202) }
+            }
+            205 => {
+                Kernel.call_indirect_3(v203, v1)
+                continue(210, 205)
+            }
+            206 => {
+                let v207: u64 = Kernel.read_i64(v3)
+                let v208: u16 = v207.to_u16()
+                let v209: u16 = v208 + 44u16
+                Kernel.asm_outl_0_1_w(0u32, v209)
+                continue(210, 206)
+            }
+            210 => {
+                v211_status = v200_status & 2147483647u32
+                continue(212, 210)
+            }
+            212 => {
+                let t213: u32 = match prev { 210 => v211_status, 199 => v200_status, _ => 0 }
+                v213_status = t213
+                let v214: u32 = v213_status & 536870912u32
+                let v215: bool = v214 == 0u32
+                if v215 { continue(223, 212) } else { continue(216, 212) }
+            }
+            216 => {
+                v217 = Kernel.read_ptr(v16)
+                let v218: bool = v217 == Kernel.const_null()
+                if v218 { continue(220, 216) } else { continue(219, 216) }
+            }
+            219 => {
+                Kernel.call_indirect_3(v217, v1)
+                continue(221, 219)
+            }
+            220 => {
+                Kernel.call_snd_emu10k1_intr_disable(v1, 262144u32)
+                continue(221, 220)
+            }
+            221 => {
+                v222_status = v213_status & 1610612735u32
+                continue(223, 221)
+            }
+            223 => {
+                let t224: u32 = match prev { 221 => v222_status, 212 => v213_status, _ => 0 }
+                v224_status = t224
+                let v225: bool = v224_status == 0u32
+                if v225 { continue(230, 223) } else { continue(226, 223) }
+            }
+            226 => {
+                let v227: u64 = Kernel.read_ptr(v4)
+                let v228: u64 = Kernel.offset_i8(v227, 520u64)
+                let v229: u64 = Kernel.read_ptr(v228)
+                Kernel.call_dev_err_2(v229, Kernel.addr_str_13(), v224_status)
+                continue(230, 226)
+            }
+            230 => {
+                let v231: u64 = Kernel.read_i64(v3)
+                let v232: u16 = v231.to_u16()
+                let v233: u16 = v232 + 8u16
+                Kernel.asm_outl_0_1_w_2(v23, v233)
+                continue(17, 230)
+            }
+            234 => {
+                let t235: u64 = match prev { 17 => Kernel.addr_str(), 24 => Kernel.addr_str_6(), _ => 0 }
+                let v235: u64 = t235
+                let v236: u64 = Kernel.read_ptr(v4)
+                let v237: u64 = Kernel.offset_i8(v236, 520u64)
+                let v238: u64 = Kernel.read_ptr(v237)
+                Kernel.call_dev_info(v238, v235)
+                continue(239, 234)
+            }
+            239 => {
+                let t240: u32 = match prev { 234 => 1u32, 17 => v18, _ => 0 }
+                let v240: u32 = t240
+                return v240
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

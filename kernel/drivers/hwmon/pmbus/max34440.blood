@@ -1,0 +1,693 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Hardware monitoring driver for Maxim MAX34440/MAX34441
+//
+// Copyright (c) 2011 Ericsson AB.
+// Copyright (c) 2012 Guenter Roeck
+// drivers/hwmon/pmbus/max34440.c
+
+namespace unit_b6aaa5a70d315f7b
+
+extern service Kernel {
+    fn addr_this_module() -> u64 = "bk_addr_this_module"
+    fn addr_max34440_driver() -> u64 = "bk_addr_max34440_driver"
+    fn call_i2c_register_driver(a0: u64, a1: u64) -> u32 = "bk_call_i2c_register_driver"
+    fn call_i2c_del_driver(a0: u64) = "bk_call_i2c_del_driver"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn call_devm_kmalloc(a0: u64, a1: u64, a2: u32) -> u64 = "bk_call_devm_kmalloc"
+    fn const_null() -> u64 = "bk_const_null"
+    fn call_i2c_get_match_data(a0: u64) -> u64 = "bk_call_i2c_get_match_data"
+    fn op_ptrtoint_i64(a0: u64) -> u64 = "bk_op_ptrtoint_i64"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn op_ashr_i64(a0: u64, a1: u64) -> u64 = "bk_op_ashr_i64"
+    fn addr_max34440_info() -> u64 = "bk_addr_max34440_info"
+    fn offset_10_x_struct_pmbus_driver_info(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_10_x_struct_pmbus_driver_info"
+    fn call_llvm_memcpy_p0_p0_i64(a0: u64, a1: u64, a2: u64, a3: bool) = "bk_call_llvm_memcpy_p0_p0_i64"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+    fn write_i8_2(a0: u8, a1: u64) = "bk_write_i8_2"
+    fn call_i2c_smbus_read_word_data(a0: u64, a1: u8) -> u32 = "bk_call_i2c_smbus_read_word_data"
+    fn write_i32_2(a0: u32, a1: u64) = "bk_write_i32_2"
+    fn call_i2c_smbus_write_byte_data(a0: u64, a1: u8, a2: u8) -> u32 = "bk_call_i2c_smbus_write_byte_data"
+    fn call_usleep_range_state(a0: u64, a1: u64, a2: u32) = "bk_call_usleep_range_state"
+    fn offset_32_x_i32(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_32_x_i32"
+    fn call_pmbus_do_probe(a0: u64, a1: u64) -> u32 = "bk_call_pmbus_do_probe"
+    fn call_pmbus_get_driver_info(a0: u64) -> u64 = "bk_call_pmbus_get_driver_info"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn call_pmbus_read_word_data(a0: u64, a1: u32, a2: u32, a3: u8) -> u32 = "bk_call_pmbus_read_word_data"
+    fn read_i8_2(a0: u64) -> u8 = "bk_read_i8_2"
+    fn call_pmbus_write_word_data(a0: u64, a1: u32, a2: u8, a3: u16) -> u32 = "bk_call_pmbus_write_word_data"
+    fn call_pmbus_set_page(a0: u64, a1: u32, a2: u32) -> u32 = "bk_call_pmbus_set_page"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_unique_id_addressable_init_module_522: str = "init_module"
+pub const init_unique_id_addressable_cleanup_module_523: str = "cleanup_module"
+pub const init_unique_id_modinfo_524: str = "author=Guenter Roeck\x00"
+pub const init_unique_id_modinfo_525: str = "description=PMBus driver for Maxim MAX34440/MAX34441\x00"
+pub const init_unique_id_modinfo_526: str = "license=GPL\x00"
+pub const init_unique_id_modinfo_527: str = "import_ns=PMBUS\x00"
+pub const init_mod_device_table_kmod_max34440_i2c_max34440_id: (str, Fill, u64, str, Fill, u64, str, Fill, u64, str, Fill, u64, str, Fill, u64, str, Fill, u64, str, Fill, u64, str, Fill, u64, str, Fill, u64, str, Fill, u64, Fill) = ("adpm12160\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, 0, "adpm12200\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, 1, "adpm12250\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, 2, "max34440\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, 3, "max34441\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, 4, "max34446\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, 5, "max34451\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, 6, "max34452\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, 7, "max34460\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, 8, "max34461\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, 9, Fill.zero)
+pub const init_str: str = "max34440\x00"
+pub fn init_max34440_driver() -> (u32, Fill, str, u64, u64, u64, u64, str, u64, u64, u64, u8, Fill, u32, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, Fill, str, u64, u64, Fill, u32) { (0, Fill.zero, "max34440_probe", 0, 0, 0, 0, ".str", 0, 0, 0, 0, Fill.zero, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero, "__mod_device_table__kmod_max34440__i2c__max34440_id", 0, 0, Fill.zero, 0) }
+pub const init_max34440_driver_at_33: Fill = Fill.zero
+pub fn init_max34440_info() -> (u32, Fill, u32, u32, u32, u32, u32, u32, u32, u32, Fill, u32, u32, u32, u32, u32, u32, u32, u32, Fill, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32) { (19, Fill.zero, 2, 2, 2, 2, 0, 2, 0, 0, Fill.zero, 125, 125, 250, 250, 0, 1, 0, 0, Fill.zero, 0, 0, 4294967295, 4294967295, 0, 2, 0, 0, 0, 0, 4100, 0, 8208) }
+pub fn init_max34440_info_at_33() -> (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill, Fill, Fill, str, str, str, str, u64, u64, u32, Fill, u64, u64, u32, u32, u32, u8, u8) { (8208, 8208, 8208, 8208, 16385, 16392, 0, 0, 0, 0, 0, 0, 0, 33280, Fill.zero, Fill.zero, Fill.zero, "max34451_read_byte_data", "max34440_read_word_data", "max34451_write_byte_data", "max34440_write_word_data", 0, 0, 0, Fill.zero, 0, 0, 0, 0, 0, 0, 0) }
+pub fn init_max34440_info_at_65() -> (Fill, u32, Fill, u32, u32, u32, u32, u32, u32, u32, u32, Fill, u32, u32, u32, u32, u32, u32, u32, u32, Fill, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32) { (Fill.zero, 19, Fill.zero, 2, 2, 2, 2, 0, 2, 0, 0, Fill.zero, 125, 125, 250, 250, 0, 1, 0, 0, Fill.zero, 0, 0, 4294967295, 4294967295, 0, 2, 0, 0, 0, 0, 4100) }
+pub fn init_max34440_info_at_97() -> (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill, Fill, Fill, str, str, str, str, u64, u64, u32, Fill, u64, u64, u32, u32, u32) { (0, 8192, 8208, 8208, 8208, 8208, 16385, 16392, 0, 0, 0, 16, 0, 0, 0, 33280, Fill.zero, Fill.zero, Fill.zero, "max34451_read_byte_data", "max34440_read_word_data", "max34451_write_byte_data", "max34440_write_word_data", 0, 0, 0, Fill.zero, 0, 0, 0, 0, 0) }
+pub fn init_max34440_info_at_129() -> (u8, u8, Fill, u32, Fill, u32, u32, u32, u32, u32, u32, u32, u32, Fill, u32, u32, u32, u32, u32, u32, u32, u32, Fill, u32, u32, u32, u32, u32, u32, u32, u32, u32) { (0, 0, Fill.zero, 19, Fill.zero, 2, 2, 2, 2, 0, 2, 0, 0, Fill.zero, 125, 125, 250, 250, 0, 1, 0, 0, Fill.zero, 0, 0, 4294967295, 4294967295, 0, 2, 0, 0, 0) }
+pub fn init_max34440_info_at_161() -> (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill, Fill, Fill, str, str, str, str, u64, u64, u32, Fill, u64, u64, u32) { (0, 4100, 0, 8192, 8208, 8208, 0, 0, 16385, 16392, 0, 0, 0, 16, 0, 0, 0, 33280, Fill.zero, Fill.zero, Fill.zero, "max34451_read_byte_data", "max34440_read_word_data", "max34451_write_byte_data", "max34440_write_word_data", 0, 0, 0, Fill.zero, 0, 0, 0) }
+pub fn init_max34440_info_at_193() -> (u32, u32, u8, u8, Fill, u32, Fill, u32, u32, u32, u32, u32, u32, u32, u32, Fill, u32, u32, u32, u32, u32, u32, u32, u32, Fill, u32, u32, u32, u32, u32, u32, u32) { (0, 0, 0, 0, Fill.zero, 14, Fill.zero, 2, 2, 0, 2, 0, 2, 0, 0, Fill.zero, 1, 1, 0, 1, 0, 1, 0, 0, Fill.zero, 3, 3, 0, 3, 0, 2, 0) }
+pub fn init_max34440_info_at_225() -> (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill, Fill, Fill, str, str, u64, str, u64, u64, u32, Fill, u64, u64, u32, u32, u32, u8) { (0, 12308, 12308, 12308, 12308, 12308, 12308, 33280, 33280, 33280, 33280, 33280, 33280, 33280, 33280, Fill.zero, Fill.zero, Fill.zero, "max34440_read_byte_data", "max34440_read_word_data", 0, "max34440_write_word_data", 0, 0, 0, Fill.zero, 0, 0, 0, 0, 50, 0) }
+pub fn init_max34440_info_at_257() -> (u8, Fill, u32, Fill, u32, u32, u32, u32, u32, u32, u32, u32, Fill, u32, u32, u32, u32, u32, u32, u32, u32, Fill, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32) { (0, Fill.zero, 12, Fill.zero, 2, 2, 0, 2, 0, 2, 2, 0, Fill.zero, 1, 1, 0, 1, 0, 1, 1, 0, Fill.zero, 3, 3, 0, 3, 0, 2, 0, 0, 12308, 12308) }
+pub fn init_max34440_info_at_289() -> (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill, Fill, Fill, str, str, u64, str, u64, u64, u32, Fill, u64, u64, u32, u32, u32, u8, u8, Fill, u32, Fill, u32) { (12308, 12308, 12308, 65664, 33280, 33280, 33280, 33280, 33280, 33280, Fill.zero, Fill.zero, Fill.zero, "max34440_read_byte_data", "max34440_read_word_data", 0, "max34440_write_word_data", 0, 0, 0, Fill.zero, 0, 0, 0, 0, 50, 0, 0, Fill.zero, 7, Fill.zero, 2) }
+pub fn init_max34440_info_at_321() -> (u32, u32, u32, u32, u32, u32, u32, Fill, u32, u32, u32, u32, u32, u32, u32, u32, Fill, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32) { (2, 0, 2, 2, 2, 0, 0, Fill.zero, 1, 1, 0, 1, 1, 1, 0, 0, Fill.zero, 3, 3, 0, 3, 3, 2, 0, 0, 12372, 12308, 12372, 12308, 33280, 33280, 33280) }
+pub fn init_max34440_info_at_353() -> (Fill, Fill, Fill, str, str, u64, str, u64, u64, u32, Fill, u64, u64, u32, u32, u32, u8, u8, Fill, u32, Fill, u32, u32, u32, u32, u32, u32, u32, u32, Fill, u32, u32) { (Fill.zero, Fill.zero, Fill.zero, "max34440_read_byte_data", "max34440_read_word_data", 0, "max34440_write_word_data", 0, 0, 0, Fill.zero, 0, 0, 0, 0, 50, 0, 0, Fill.zero, 21, Fill.zero, 0, 2, 0, 2, 0, 2, 0, 0, Fill.zero, 0, 1) }
+pub fn init_max34440_info_at_385() -> (u32, u32, u32, u32, u32, u32, Fill, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32) { (0, 1, 0, 1, 0, 0, Fill.zero, 0, 3, 0, 2, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 33280) }
+pub fn init_max34440_info_at_417() -> (u32, u32, u32, u32, Fill, Fill, Fill, str, str, str, str, u64, u64, u32, Fill, u64, u64, u32, u32, u32, u8, u8, Fill, u32, Fill, u32, u32, u32, u32, u32, u32, u32) { (33280, 33280, 33280, 33280, Fill.zero, Fill.zero, Fill.zero, "max34451_read_byte_data", "max34440_read_word_data", "max34451_write_byte_data", "max34440_write_word_data", 0, 0, 0, Fill.zero, 0, 0, 0, 0, 50, 0, 0, Fill.zero, 21, Fill.zero, 0, 2, 0, 2, 0, 2, 0) }
+pub fn init_max34440_info_at_449() -> (u32, Fill, u32, u32, u32, u32, u32, u32, u32, u32, Fill, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32) { (0, Fill.zero, 0, 1, 0, 1, 0, 1, 0, 0, Fill.zero, 0, 3, 0, 2, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) }
+pub fn init_max34440_info_at_481() -> (u32, u32, u32, u32, u32, u32, u32, u32, Fill, Fill, Fill, str, str, str, str, u64, u64, u32, Fill, u64, u64, u32, u32, u32, u8, u8, Fill, u32, Fill, u32, u32, u32) { (0, 0, 0, 33280, 33280, 33280, 33280, 33280, Fill.zero, Fill.zero, Fill.zero, "max34451_read_byte_data", "max34440_read_word_data", "max34451_write_byte_data", "max34440_write_word_data", 0, 0, 0, Fill.zero, 0, 0, 0, 0, 50, 0, 0, Fill.zero, 18, Fill.zero, 0, 2, 0) }
+pub fn init_max34440_info_at_513() -> (u32, u32, u32, u32, u32, Fill, u32, u32, u32, u32, u32, u32, u32, u32, Fill, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32) { (0, 0, 2, 0, 0, Fill.zero, 0, 1, 0, 0, 0, 1, 0, 0, Fill.zero, 0, 3, 0, 0, 0, 2, 0, 0, 4100, 4100, 4100, 4100, 4100, 4100, 4100, 4100, 4100) }
+pub fn init_max34440_info_at_545() -> (u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill, Fill, Fill, u64, str, u64, str, u64, u64, u32, Fill, u64, u64, u32, u32, u32, u8, u8, Fill, u32, Fill, u32, u32, u32) { (4100, 4100, 4100, 0, 33280, 33280, 33280, 33280, 33280, Fill.zero, Fill.zero, Fill.zero, 0, "max34440_read_word_data", 0, "max34440_write_word_data", 0, 0, 0, Fill.zero, 0, 0, 0, 0, 50, 0, 0, Fill.zero, 23, Fill.zero, 0, 2, 0) }
+pub fn init_max34440_info_at_578() -> (u32, u32, u32, u32, u32, Fill, u32, u32, u32, u32, u32, u32, u32, u32, Fill, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32) { (0, 0, 2, 0, 0, Fill.zero, 0, 1, 0, 0, 0, 1, 0, 0, Fill.zero, 0, 3, 0, 0, 0, 2, 0, 0, 4100, 4100, 4100, 4100, 4100, 4100, 4100, 4100, 4100) }
+pub fn init_max34440_info_at_610() -> (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill, Fill, Fill, u64, str, u64, str, u64, u64, u32, Fill, u64, u64, u32, u32, u32, u8, u8, Fill) { (4100, 4100, 4100, 4100, 4100, 4100, 4100, 0, 33280, 33280, 33280, 33280, 33280, Fill.zero, Fill.zero, Fill.zero, 0, "max34440_read_word_data", 0, "max34440_write_word_data", 0, 0, 0, Fill.zero, 0, 0, 0, 0, 50, 0, 0, Fill.zero) }
+
+@overflow(wrap)
+pub fn k_init_module() -> u32 needs { Kernel } {
+    let v1: u32 = Kernel.call_i2c_register_driver(Kernel.addr_this_module(), Kernel.addr_max34440_driver())
+    return v1
+}
+
+@overflow(wrap)
+pub fn k_cleanup_module() needs { Kernel } {
+    Kernel.call_i2c_del_driver(Kernel.addr_max34440_driver())
+    return
+}
+
+@overflow(wrap)
+pub fn k_max34440_probe(v0_client: u64) -> u32 needs { Kernel } {
+    let v3_data: u64 = 0
+    let v8: u32 = 0
+    let v9: u64 = 0
+    let v13: u64 = 0
+    let v14: u64 = 0
+    let v16: u32 = 0
+    let v44: u32 = 0
+    let v45: u32 = 0
+    let v46: u32 = 0
+    let v47: u32 = 0
+    let v48: u64 = 0
+    let v50: u64 = 0
+    let v52: u32 = 0
+    let v55: u32 = 0
+    let v66: u64 = 0
+    let v70: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.offset_i8(v0_client, 32u64)
+                v3_data = Kernel.call_devm_kmalloc(v2, 592u64, 3520u32)
+                let v4: bool = v3_data == Kernel.const_null()
+                if v4 { continue(71, 1) } else { continue(5, 1) }
+            }
+            5 => {
+                let v6: u64 = Kernel.call_i2c_get_match_data(v0_client)
+                let v7: u64 = Kernel.op_ptrtoint_i64(v6)
+                v8 = v7.to_u32()
+                Kernel.write_i32(v8, v3_data)
+                v9 = Kernel.offset_i8(v3_data, 8u64)
+                let v10: u64 = v7 << 32u64
+                let v11: u64 = Kernel.op_ashr_i64(v10, 32u64)
+                let v12: u64 = Kernel.offset_10_x_struct_pmbus_driver_info(Kernel.addr_max34440_info(), 0u64, v11)
+                Kernel.call_llvm_memcpy_p0_p0_i64(v9, v12, 576u64, false)
+                v13 = Kernel.offset_i8(v3_data, 585u64)
+                Kernel.write_i8(74u8, v13)
+                v14 = Kernel.offset_i8(v3_data, 584u64)
+                Kernel.write_i8_2(70u8, v14)
+                match v8 {
+                    6 => continue(15, 5)
+                    7 => continue(15, 5)
+                    0 => continue(68, 5)
+                    1 => continue(68, 5)
+                    2 => continue(68, 5)
+                    _ => continue(69, 5)
+                }
+            }
+            15 => {
+                v16 = Kernel.call_i2c_smbus_read_word_data(v0_client, 155u8)
+                let v17: bool = v16.to_i32() < 0u32.to_i32()
+                if v17 { continue(71, 15) } else { continue(18, 15) }
+            }
+            18 => {
+                let v19: bool = v8 == 6u32
+                let v20: u32 = v16 + 4294967278u32
+                let v21: bool = v20 < 238u32
+                let v22: bool = v21 && v19
+                if v22 { continue(23, 18) } else { continue(43, 18) }
+            }
+            23 => {
+                let v24: u64 = Kernel.offset_i8(v3_data, 44u64)
+                Kernel.write_i32_2(2u32, v24)
+                let v25: u64 = Kernel.offset_i8(v3_data, 52u64)
+                Kernel.write_i32_2(2u32, v25)
+                let v26: u64 = Kernel.offset_i8(v3_data, 236u64)
+                Kernel.write_i32_2(0u32, v26)
+                let v27: u64 = Kernel.offset_i8(v3_data, 244u64)
+                Kernel.write_i32_2(0u32, v27)
+                let v28: bool = v16 > 19u32
+                if v28 { continue(29, 23) } else { continue(34, 23) }
+            }
+            29 => {
+                let v30: u64 = Kernel.offset_i8(v3_data, 208u64)
+                Kernel.write_i32_2(125u32, v30)
+                let v31: u64 = Kernel.offset_i8(v3_data, 272u64)
+                Kernel.write_i32_2(0u32, v31)
+                let v32: u64 = Kernel.offset_i8(v3_data, 216u64)
+                Kernel.write_i32_2(250u32, v32)
+                let v33: u64 = Kernel.offset_i8(v3_data, 280u64)
+                Kernel.write_i32_2(4294967295u32, v33)
+                continue(34, 29)
+            }
+            34 => {
+                let t35: u32 = match prev { 29 => 125u32, 23 => 1u32, _ => 0 }
+                let t36: u32 = match prev { 29 => 0u32, 23 => 3u32, _ => 0 }
+                let t37: u32 = match prev { 29 => 250u32, 23 => 1u32, _ => 0 }
+                let t38: u32 = match prev { 29 => 4294967295u32, 23 => 2u32, _ => 0 }
+                let v35: u32 = t35
+                let v36: u32 = t36
+                let v37: u32 = t37
+                let v38: u32 = t38
+                let v39: u64 = Kernel.offset_i8(v3_data, 204u64)
+                Kernel.write_i32_2(v35, v39)
+                let v40: u64 = Kernel.offset_i8(v3_data, 268u64)
+                Kernel.write_i32_2(v36, v40)
+                let v41: u64 = Kernel.offset_i8(v3_data, 212u64)
+                Kernel.write_i32_2(v37, v41)
+                let v42: u64 = Kernel.offset_i8(v3_data, 276u64)
+                Kernel.write_i32_2(v38, v42)
+                Kernel.write_i8(70u8, v13)
+                Kernel.write_i8_2(74u8, v14)
+                continue(43, 34)
+            }
+            43 => {
+                let t44: u32 = match prev { 34 => 20485u32, 18 => 4100u32, _ => 0 }
+                let t45: u32 = match prev { 34 => 5u32, 18 => 4u32, _ => 0 }
+                let t46: u32 = match prev { 34 => 24600u32, 18 => 8208u32, _ => 0 }
+                let t47: u32 = match prev { 34 => 24u32, 18 => 16u32, _ => 0 }
+                v44 = t44
+                v45 = t45
+                v46 = t46
+                v47 = t47
+                v48 = Kernel.offset_i8(v3_data, 300u64)
+                continue(49, 43)
+            }
+            49 => {
+                let t50: u64 = match prev { 43 => 0u64, 65 => v66, _ => 0 }
+                v50 = t50
+                let v51: u8 = v50.to_u8()
+                v52 = Kernel.call_i2c_smbus_write_byte_data(v0_client, 0u8, v51)
+                Kernel.call_usleep_range_state(50u64, 62u64, 2u32)
+                let v53: bool = v52.to_i32() < 0u32.to_i32()
+                if v53 { continue(71, 49) } else { continue(54, 49) }
+            }
+            54 => {
+                v55 = Kernel.call_i2c_smbus_read_word_data(v0_client, 228u8)
+                let v56: bool = v55.to_i32() < 0u32.to_i32()
+                if v56 { continue(71, 54) } else { continue(57, 54) }
+            }
+            57 => {
+                let v58: u32 = v55 & 63u32
+                match v58 {
+                    16 => continue(62, 57)
+                    32 => continue(62, 57)
+                    33 => continue(59, 57)
+                    34 => continue(60, 57)
+                    35 => continue(61, 57)
+                    _ => continue(65, 57)
+                }
+            }
+            59 => {
+                continue(62, 59)
+            }
+            60 => {
+                continue(62, 60)
+            }
+            61 => {
+                continue(62, 61)
+            }
+            62 => {
+                let t63: u32 = match prev { 61 => v47, 60 => v46, 59 => v45, 57 => v44, _ => 0 }
+                let v63: u32 = t63
+                let v64: u64 = Kernel.offset_32_x_i32(v48, 0u64, v50)
+                Kernel.write_i32_2(v63, v64)
+                continue(65, 62)
+            }
+            65 => {
+                v66 = v50 + 1u64
+                let v67: bool = v66 == 16u64
+                if v67 { continue(69, 65) } else { continue(49, 65) }
+            }
+            68 => {
+                Kernel.write_i8(70u8, v13)
+                Kernel.write_i8_2(74u8, v14)
+                continue(69, 68)
+            }
+            69 => {
+                v70 = Kernel.call_pmbus_do_probe(v0_client, v9)
+                continue(71, 69)
+            }
+            71 => {
+                let t72: u32 = match prev { 69 => v70, 1 => 4294967284u32, 15 => v16, 54 => v55, 49 => v52, _ => 0 }
+                let v72: u32 = t72
+                return v72
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_max34451_read_byte_data(v0_client: u64, v1: u32, v2_reg: u32) -> u32 needs { Kernel } {
+    let v4_info: u64 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                v4_info = Kernel.call_pmbus_get_driver_info(v0_client)
+                match v2_reg {
+                    120 => continue(5, 3)
+                    127 => continue(5, 3)
+                    _ => continue(9, 3)
+                }
+            }
+            5 => {
+                let v6_data: u64 = Kernel.offset_i8(v4_info, 18446744073709551608u64)
+                let v7: u32 = Kernel.read_i32(v6_data)
+                match v7 {
+                    6 => continue(9, 5)
+                    7 => continue(9, 5)
+                    0 => continue(9, 5)
+                    1 => continue(9, 5)
+                    2 => continue(9, 5)
+                    _ => continue(8, 5)
+                }
+            }
+            8 => {
+                continue(9, 8)
+            }
+            9 => {
+                let t10: u32 = match prev { 8 => 4294967235u32, 5 => 4294967290u32, 3 => 4294967235u32, _ => 0 }
+                let v10: u32 = t10
+                return v10
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_max34440_read_word_data(v0_client: u64, v1_page: u32, v2_phase: u32, v3_reg: u32) -> u32 needs { Kernel } {
+    let v5_info: u64 = 0
+    let v6_data: u64 = 0
+    let v10_ret: u32 = 0
+    let v14_ret: u32 = 0
+    let v20: u32 = 0
+    let v22_ret: u32 = 0
+    let v24_ret: u32 = 0
+    let v28_ret: u32 = 0
+    let v30_ret: u32 = 0
+    let v35_ret: u32 = 0
+    let v40_ret: u32 = 0
+    let v44_ret: u32 = 0
+    let v46_ret: u32 = 0
+    let v52_ret: u32 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                v5_info = Kernel.call_pmbus_get_driver_info(v0_client)
+                v6_data = Kernel.offset_i8(v5_info, 18446744073709551608u64)
+                match v3_reg {
+                    70 => continue(7, 4)
+                    74 => continue(11, 4)
+                    85 => continue(15, 4)
+                    87 => continue(15, 4)
+                    88 => continue(15, 4)
+                    89 => continue(15, 4)
+                    160 => continue(15, 4)
+                    161 => continue(15, 4)
+                    93 => continue(15, 4)
+                    91 => continue(15, 4)
+                    162 => continue(15, 4)
+                    164 => continue(15, 4)
+                    165 => continue(15, 4)
+                    75 => continue(15, 4)
+                    166 => continue(15, 4)
+                    82 => continue(15, 4)
+                    83 => continue(15, 4)
+                    192 => continue(15, 4)
+                    66 => continue(17, 4)
+                    278 => continue(21, 4)
+                    279 => continue(23, 4)
+                    281 => continue(25, 4)
+                    283 => continue(29, 4)
+                    273 => continue(31, 4)
+                    275 => continue(36, 4)
+                    257 => continue(41, 4)
+                    259 => continue(45, 4)
+                    276 => continue(47, 4)
+                    280 => continue(51, 4)
+                    284 => continue(51, 4)
+                    260 => continue(51, 4)
+                    _ => continue(50, 4)
+                }
+            }
+            7 => {
+                let v8: u64 = Kernel.offset_i8(v5_info, 577u64)
+                let v9: u8 = Kernel.read_i8(v8)
+                v10_ret = Kernel.call_pmbus_read_word_data(v0_client, v1_page, v2_phase, v9)
+                continue(51, 7)
+            }
+            11 => {
+                let v12: u64 = Kernel.offset_i8(v5_info, 576u64)
+                let v13: u8 = Kernel.read_i8_2(v12)
+                v14_ret = Kernel.call_pmbus_read_word_data(v0_client, v1_page, v2_phase, v13)
+                continue(51, 11)
+            }
+            15 => {
+                let v16: u32 = Kernel.read_i32(v6_data)
+                match v16 {
+                    6 => continue(53, 15)
+                    7 => continue(53, 15)
+                    0 => continue(53, 15)
+                    1 => continue(53, 15)
+                    2 => continue(53, 15)
+                    _ => continue(51, 15)
+                }
+            }
+            17 => {
+                let v18: u32 = Kernel.read_i32(v6_data)
+                let v19: bool = v18 == 7u32
+                v20 = if v19 { 4294967290u32 } else { 4294967235u32 }
+                continue(53, 17)
+            }
+            21 => {
+                v22_ret = Kernel.call_pmbus_read_word_data(v0_client, v1_page, v2_phase, 215u8)
+                continue(51, 21)
+            }
+            23 => {
+                v24_ret = Kernel.call_pmbus_read_word_data(v0_client, v1_page, v2_phase, 212u8)
+                continue(51, 23)
+            }
+            25 => {
+                let v26: u32 = Kernel.read_i32(v6_data)
+                match v26 {
+                    5 => continue(27, 25)
+                    6 => continue(27, 25)
+                    7 => continue(27, 25)
+                    0 => continue(27, 25)
+                    1 => continue(27, 25)
+                    2 => continue(27, 25)
+                    _ => continue(53, 25)
+                }
+            }
+            27 => {
+                v28_ret = Kernel.call_pmbus_read_word_data(v0_client, v1_page, v2_phase, 226u8)
+                continue(51, 27)
+            }
+            29 => {
+                v30_ret = Kernel.call_pmbus_read_word_data(v0_client, v1_page, v2_phase, 213u8)
+                continue(51, 29)
+            }
+            31 => {
+                let v32: u32 = Kernel.read_i32(v6_data)
+                let v33: bool = v32 == 5u32
+                if v33 { continue(34, 31) } else { continue(53, 31) }
+            }
+            34 => {
+                v35_ret = Kernel.call_pmbus_read_word_data(v0_client, v1_page, v2_phase, 225u8)
+                continue(51, 34)
+            }
+            36 => {
+                let v37: u32 = Kernel.read_i32(v6_data)
+                let v38: bool = v37 == 5u32
+                if v38 { continue(39, 36) } else { continue(53, 36) }
+            }
+            39 => {
+                v40_ret = Kernel.call_pmbus_read_word_data(v0_client, v1_page, v2_phase, 224u8)
+                continue(51, 39)
+            }
+            41 => {
+                let v42: u32 = Kernel.read_i32(v6_data)
+                match v42 {
+                    5 => continue(43, 41)
+                    8 => continue(43, 41)
+                    9 => continue(43, 41)
+                    _ => continue(53, 41)
+                }
+            }
+            43 => {
+                v44_ret = Kernel.call_pmbus_read_word_data(v0_client, v1_page, v2_phase, 227u8)
+                continue(51, 43)
+            }
+            45 => {
+                v46_ret = Kernel.call_pmbus_read_word_data(v0_client, v1_page, v2_phase, 214u8)
+                continue(51, 45)
+            }
+            47 => {
+                let v48: u32 = Kernel.read_i32(v6_data)
+                let v49: bool = v48 == 5u32
+                if v49 { continue(51, 47) } else { continue(53, 47) }
+            }
+            50 => {
+                continue(51, 50)
+            }
+            51 => {
+                let t52: u32 = match prev { 50 => 4294967235u32, 7 => v10_ret, 11 => v14_ret, 21 => v22_ret, 23 => v24_ret, 27 => v28_ret, 29 => v30_ret, 34 => v35_ret, 39 => v40_ret, 43 => v44_ret, 45 => v46_ret, 15 => 4294967235u32, 47 => 0u32, 4 => 0u32, _ => 0 }
+                v52_ret = t52
+                continue(53, 51)
+            }
+            53 => {
+                let t54: u32 = match prev { 51 => v52_ret, 15 => 4294967290u32, 17 => v20, 25 => 4294967290u32, 31 => 4294967290u32, 36 => 4294967290u32, 41 => 4294967290u32, 47 => 4294967290u32, _ => 0 }
+                let v54: u32 = t54
+                return v54
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_max34451_write_byte_data(v0_client: u64, v1: u32, v2_reg: u32, v3: u8) -> u32 needs { Kernel } {
+    let v5_info: u64 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                v5_info = Kernel.call_pmbus_get_driver_info(v0_client)
+                match v2_reg {
+                    120 => continue(6, 4)
+                    127 => continue(6, 4)
+                    _ => continue(10, 4)
+                }
+            }
+            6 => {
+                let v7_data: u64 = Kernel.offset_i8(v5_info, 18446744073709551608u64)
+                let v8: u32 = Kernel.read_i32(v7_data)
+                match v8 {
+                    6 => continue(10, 6)
+                    7 => continue(10, 6)
+                    0 => continue(10, 6)
+                    1 => continue(10, 6)
+                    2 => continue(10, 6)
+                    _ => continue(9, 6)
+                }
+            }
+            9 => {
+                continue(10, 9)
+            }
+            10 => {
+                let t11: u32 = match prev { 9 => 4294967235u32, 6 => 4294967290u32, 4 => 4294967235u32, _ => 0 }
+                let v11: u32 = t11
+                return v11
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_max34440_write_word_data(v0_client: u64, v1_page: u32, v2_reg: u32, v3_word: u16) -> u32 needs { Kernel } {
+    let v5_info: u64 = 0
+    let v6_data: u64 = 0
+    let v10_ret: u32 = 0
+    let v14_ret: u32 = 0
+    let v18: u32 = 0
+    let v20_ret: u32 = 0
+    let v23_ret: u32 = 0
+    let v25_ret: u32 = 0
+    let v28_ret: u32 = 0
+    let v30_ret: u32 = 0
+    let v35_ret: u32 = 0
+    let v37_ret: u32 = 0
+    let v43_ret: u32 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                v5_info = Kernel.call_pmbus_get_driver_info(v0_client)
+                v6_data = Kernel.offset_i8(v5_info, 18446744073709551608u64)
+                match v2_reg {
+                    70 => continue(7, 4)
+                    74 => continue(11, 4)
+                    66 => continue(15, 4)
+                    276 => continue(19, 4)
+                    280 => continue(24, 4)
+                    284 => continue(29, 4)
+                    260 => continue(36, 4)
+                    _ => continue(44, 4)
+                }
+            }
+            7 => {
+                let v8: u64 = Kernel.offset_i8(v5_info, 577u64)
+                let v9: u8 = Kernel.read_i8(v8)
+                v10_ret = Kernel.call_pmbus_write_word_data(v0_client, v1_page, v9, v3_word)
+                continue(44, 7)
+            }
+            11 => {
+                let v12: u64 = Kernel.offset_i8(v5_info, 576u64)
+                let v13: u8 = Kernel.read_i8_2(v12)
+                v14_ret = Kernel.call_pmbus_write_word_data(v0_client, v1_page, v13, v3_word)
+                continue(44, 11)
+            }
+            15 => {
+                let v16: u32 = Kernel.read_i32(v6_data)
+                let v17: bool = v16 == 7u32
+                v18 = if v17 { 4294967290u32 } else { 4294967235u32 }
+                continue(44, 15)
+            }
+            19 => {
+                v20_ret = Kernel.call_pmbus_write_word_data(v0_client, v1_page, 224u8, 0u16)
+                let v21: bool = v20_ret == 0u32
+                if v21 { continue(22, 19) } else { continue(44, 19) }
+            }
+            22 => {
+                v23_ret = Kernel.call_pmbus_write_word_data(v0_client, v1_page, 225u8, 0u16)
+                continue(44, 22)
+            }
+            24 => {
+                v25_ret = Kernel.call_pmbus_write_word_data(v0_client, v1_page, 215u8, 32767u16)
+                let v26: bool = v25_ret == 0u32
+                if v26 { continue(27, 24) } else { continue(44, 24) }
+            }
+            27 => {
+                v28_ret = Kernel.call_pmbus_write_word_data(v0_client, v1_page, 212u8, 0u16)
+                continue(44, 27)
+            }
+            29 => {
+                v30_ret = Kernel.call_pmbus_write_word_data(v0_client, v1_page, 213u8, 0u16)
+                let v31: bool = v30_ret == 0u32
+                if v31 { continue(32, 29) } else { continue(44, 29) }
+            }
+            32 => {
+                let v33: u32 = Kernel.read_i32(v6_data)
+                match v33 {
+                    5 => continue(34, 32)
+                    6 => continue(34, 32)
+                    7 => continue(34, 32)
+                    0 => continue(34, 32)
+                    1 => continue(34, 32)
+                    2 => continue(34, 32)
+                    _ => continue(44, 32)
+                }
+            }
+            34 => {
+                v35_ret = Kernel.call_pmbus_write_word_data(v0_client, v1_page, 226u8, 0u16)
+                continue(44, 34)
+            }
+            36 => {
+                v37_ret = Kernel.call_pmbus_write_word_data(v0_client, v1_page, 214u8, 32768u16)
+                let v38: bool = v37_ret == 0u32
+                if v38 { continue(39, 36) } else { continue(44, 36) }
+            }
+            39 => {
+                let v40: u32 = Kernel.read_i32(v6_data)
+                let v41: bool = v40 == 5u32
+                if v41 { continue(42, 39) } else { continue(44, 39) }
+            }
+            42 => {
+                v43_ret = Kernel.call_pmbus_write_word_data(v0_client, v1_page, 227u8, 0u16)
+                continue(44, 42)
+            }
+            44 => {
+                let t45: u32 = match prev { 15 => v18, 7 => v10_ret, 11 => v14_ret, 19 => v20_ret, 22 => v23_ret, 24 => v25_ret, 27 => v28_ret, 29 => v30_ret, 34 => v35_ret, 36 => v37_ret, 42 => v43_ret, 39 => 0u32, 32 => 0u32, 4 => 4294967235u32, _ => 0 }
+                let v45: u32 = t45
+                return v45
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_max34440_read_byte_data(v0_client: u64, v1_page: u32, v2_reg: u32) -> u32 needs { Kernel } {
+    let v6_ret: u32 = 0
+    let v9_ret: u32 = 0
+    let v11_mfg_status: u32 = 0
+    let v19: u32 = 0
+    let v21_mfg_status: u32 = 0
+    let v28: u32 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                let v4: bool = v1_page.to_i32() > 4294967295u32.to_i32()
+                if v4 { continue(5, 3) } else { continue(8, 3) }
+            }
+            5 => {
+                v6_ret = Kernel.call_pmbus_set_page(v0_client, v1_page, 255u32)
+                let v7: bool = v6_ret.to_i32() < 0u32.to_i32()
+                if v7 { continue(29, 5) } else { continue(8, 5) }
+            }
+            8 => {
+                let t9: u32 = match prev { 5 => v6_ret, 3 => 0u32, _ => 0 }
+                v9_ret = t9
+                match v2_reg {
+                    123 => continue(10, 8)
+                    125 => continue(20, 8)
+                    _ => continue(29, 8)
+                }
+            }
+            10 => {
+                v11_mfg_status = Kernel.call_pmbus_read_word_data(v0_client, 0u32, 255u32, 128u8)
+                let v12: bool = v11_mfg_status.to_i32() < 0u32.to_i32()
+                if v12 { continue(29, 10) } else { continue(13, 10) }
+            }
+            13 => {
+                let v14: u32 = v11_mfg_status << 5u32
+                let v15: u32 = v14 & 32u32
+                let v16: u32 = v11_mfg_status << 6u32
+                let v17: u32 = v16 & 128u32
+                let v18: u32 = v17 | v15
+                v19 = v18 | v9_ret
+                continue(29, 13)
+            }
+            20 => {
+                v21_mfg_status = Kernel.call_pmbus_read_word_data(v0_client, 0u32, 255u32, 128u8)
+                let v22: bool = v21_mfg_status.to_i32() < 0u32.to_i32()
+                if v22 { continue(29, 20) } else { continue(23, 20) }
+            }
+            23 => {
+                let v24: u32 = v21_mfg_status & 64u32
+                let v25: u32 = v21_mfg_status << 2u32
+                let v26: u32 = v25 & 128u32
+                let v27: u32 = v24 | v26
+                v28 = v27 | v9_ret
+                continue(29, 23)
+            }
+            29 => {
+                let t30: u32 = match prev { 5 => v6_ret, 10 => v11_mfg_status, 20 => v21_mfg_status, 8 => 4294967235u32, 13 => v19, 23 => v28, _ => 0 }
+                let v30: u32 = t30
+                return v30
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

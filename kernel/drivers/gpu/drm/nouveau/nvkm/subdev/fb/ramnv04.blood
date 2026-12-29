@@ -1,0 +1,98 @@
+// Copyright 2013 Red Hat Inc.
+//
+// Permission is hereby granted, free of charge, to any person obtaining a
+// copy of this software and associated documentation files (the "Software"),
+// to deal in the Software without restriction, including without limitation
+// the rights to use, copy, modify, merge, publish, distribute, sublicense,
+// and/or sell copies of the Software, and to permit persons to whom the
+// Software is furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+// THE COPYRIGHT HOLDER(S) OR AUTHOR(S) BE LIABLE FOR ANY CLAIM, DAMAGES OR
+// OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+// ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+// OTHER DEALINGS IN THE SOFTWARE.
+//
+// Authors: Ben Skeggs
+// drivers/gpu/drm/nouveau/nvkm/subdev/fb/ramnv04.c
+
+namespace unit_9996b129955675ea
+
+extern service Kernel {
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn call_ioread32(a0: u64) -> u32 = "bk_call_ioread32"
+    fn addr_nv04_ram_func() -> u64 = "bk_addr_nv04_ram_func"
+    fn call_nvkm_ram_new(a0: u64, a1: u64, a2: u32, a3: u64, a4: u64) -> u32 = "bk_call_nvkm_ram_new"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_nv04_ram_func: Fill = Fill.zero
+
+@overflow(wrap)
+pub fn k_nv04_ram_new(v0_fb: u64, v1_pram: u64) -> u32 needs { Kernel } {
+    let v8_boot0: u32 = 0
+    let v15_size: u64 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3: u64 = Kernel.offset_i8(v0_fb, 16u64)
+                let v4_device: u64 = Kernel.read_ptr(v3)
+                let v5: u64 = Kernel.offset_i8(v4_device, 112u64)
+                let v6: u64 = Kernel.read_ptr(v5)
+                let v7: u64 = Kernel.offset_i8(v6, 1048576u64)
+                v8_boot0 = Kernel.call_ioread32(v7)
+                let v9: u32 = v8_boot0 & 256u32
+                let v10: bool = v9 == 0u32
+                if v10 { continue(16, 2) } else { continue(11, 2) }
+            }
+            11 => {
+                let v12: u32 = v8_boot0 << 9u32
+                let v13: u32 = v12 & 31457280u32
+                let v14: u32 = v13 + 2097152u32
+                v15_size = v14.to_u64()
+                continue(22, 11)
+            }
+            16 => {
+                let v17: u32 = v8_boot0 & 3u32
+                match v17 {
+                    0 => continue(22, 16)
+                    3 => continue(18, 16)
+                    2 => continue(19, 16)
+                    1 => continue(20, 16)
+                    _ => continue(21, 16)
+                }
+            }
+            18 => {
+                continue(22, 18)
+            }
+            19 => {
+                continue(22, 19)
+            }
+            20 => {
+                continue(22, 20)
+            }
+            21 => {
+                assert false; return 0
+            }
+            22 => {
+                let t23: u64 = match prev { 11 => v15_size, 18 => 16777216u64, 19 => 8388608u64, 20 => 4194304u64, 16 => 33554432u64, _ => 0 }
+                let v23_size: u64 = t23
+                let v24: u32 = v8_boot0 & 56u32
+                let v25: bool = v24 < 17u32
+                let v26_type: u32 = if v25 { 2u32 } else { 3u32 }
+                let v27: u32 = Kernel.call_nvkm_ram_new(Kernel.addr_nv04_ram_func(), v0_fb, v26_type, v23_size, v1_pram)
+                return v27
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

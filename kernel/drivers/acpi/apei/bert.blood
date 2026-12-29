@@ -1,0 +1,381 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// APEI Boot Error Record Table (BERT) support
+//
+// Copyright 2011 Intel Corp.
+//   Author: Huang Ying <ying.huang@intel.com>
+//
+// Under normal circumstances, when a hardware error occurs, the error
+// handler receives control and processes the error. This gives OSPM a
+// chance to process the error condition, report it, and optionally attempt
+// recovery. In some cases, the system is unable to process an error.
+// For example, system firmware or a management controller may choose to
+// reset the system or the system might experience an uncontrolled crash
+// or reset.The boot error source is used to report unhandled errors that
+// occurred in a previous boot. This mechanism is described in the BERT
+// table.
+//
+// For more information about BERT, please refer to ACPI Specification
+// version 4.0, section 17.3.1
+// drivers/acpi/apei/bert.c
+
+namespace unit_f610f2128a18d572
+
+extern service Kernel {
+    fn addr_bert_disable() -> u64 = "bk_addr_bert_disable"
+    fn write_i1(a0: bool, a1: u64) = "bk_write_i1"
+    fn stack_struct_apei_resources(a0: u32) -> u64 = "bk_stack_struct_apei_resources"
+    fn stack_ptr(a0: u32) -> u64 = "bk_stack_ptr"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn addr_acpi_disabled() -> u64 = "bk_addr_acpi_disabled"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn read_i1(a0: u64) -> bool = "bk_read_i1"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn call_printk(a0: u64) -> u32 = "bk_call_printk"
+    fn call_llvm_memset_p0_i64(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64"
+    fn const_null() -> u64 = "bk_const_null"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn addr_str_3() -> u64 = "bk_addr_str_3"
+    fn call_acpi_get_table(a0: u64, a1: u32, a2: u64) -> u32 = "bk_call_acpi_get_table"
+    fn call_acpi_format_exception(a0: u32) -> u64 = "bk_call_acpi_format_exception"
+    fn addr_str_5() -> u64 = "bk_addr_str_5"
+    fn call_printk_2(a0: u64, a1: u64) -> u32 = "bk_call_printk_2"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_i32_2(a0: u64) -> u32 = "bk_read_i32_2"
+    fn addr_str_8() -> u64 = "bk_addr_str_8"
+    fn call_printk_3(a0: u64) -> u32 = "bk_call_printk_3"
+    fn write_volatile_ptr(a0: u64, a1: u64) = "bk_write_volatile_ptr"
+    fn offset_i8_2(a0: u64, a1: u64) -> u64 = "bk_offset_i8_2"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn call_apei_resources_add(a0: u64, a1: u64, a2: u64, a3: bool) -> u32 = "bk_call_apei_resources_add"
+    fn addr_str_10() -> u64 = "bk_addr_str_10"
+    fn call_apei_resources_request(a0: u64, a1: u64) -> u32 = "bk_call_apei_resources_request"
+    fn call_ioremap_cache(a0: u64, a1: u64) -> u64 = "bk_call_ioremap_cache"
+    fn call_bert_print_all(a0: u64, a1: u32) = "bk_call_bert_print_all"
+    fn call_iounmap(a0: u64) = "bk_call_iounmap"
+    fn call_apei_resources_release(a0: u64) = "bk_call_apei_resources_release"
+    fn call_apei_resources_fini(a0: u64) = "bk_call_apei_resources_fini"
+    fn call_acpi_put_table(a0: u64) = "bk_call_acpi_put_table"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+    fn addr_str_11() -> u64 = "bk_addr_str_11"
+    fn call_printk_4(a0: u64, a1: u32) -> u32 = "bk_call_printk_4"
+    fn call_cper_estatus_check(a0: u64) -> u32 = "bk_call_cper_estatus_check"
+    fn addr_str_14() -> u64 = "bk_addr_str_14"
+    fn addr_bert_print_all_already_done() -> u64 = "bk_addr_bert_print_all_already_done"
+    fn read_i1_2(a0: u64) -> bool = "bk_read_i1_2"
+    fn write_i1_2(a0: bool, a1: u64) = "bk_write_i1_2"
+    fn addr_str_17() -> u64 = "bk_addr_str_17"
+    fn addr_str_19() -> u64 = "bk_addr_str_19"
+    fn call_cper_estatus_print(a0: u64, a1: u64) = "bk_call_cper_estatus_print"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn addr_str_21() -> u64 = "bk_addr_str_21"
+    fn addr_str_24() -> u64 = "bk_addr_str_24"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const module_asm_0: str = ".section\t\x22.initcall7.init\x22, \x22a\x22\t\t"
+pub const module_asm_1: str = "__initcall__kmod_apei__426_174_bert_init7:\t\t\t"
+pub const module_asm_2: str = ".long\tbert_init - .\t"
+pub const module_asm_3: str = ".previous\t\t\t\t\t"
+pub const init_setup_str_setup_bert_disable: str = "bert_disable\x00"
+pub const init_setup_setup_bert_disable: (str, str, u32, Fill) = ("__setup_str_setup_bert_disable", "setup_bert_disable", 0, Fill.zero)
+pub const init_unique_id_addressable_bert_init_427: str = "bert_init"
+pub const init_bert_disable: bool = false
+pub const init_bert_init_entry: (str, str, str, u32, u64, u64) = (".str", ".str.1", ".str.2", 129, 0, 0)
+pub const init_str: str = "\x016BERT: Boot Error Record Table support is disabled.\x0A\x00"
+pub const init_str_1: str = "bert_init\x00"
+pub const init_str_2: str = "drivers/acpi/apei/bert.c\x00"
+pub const init_bert_init_entry_ptr: str = "bert_init._entry"
+pub const init_str_3: str = "BERT\x00"
+pub const init_bert_init_entry_4: (str, str, str, u32, u64, u64) = (".str.5", ".str.1", ".str.2", 138, 0, 0)
+pub const init_str_5: str = "\x013BERT: get table failed\x2C %s.\x0A\x00"
+pub const init_bert_init_entry_ptr_6: str = "bert_init._entry.4"
+pub const init_bert_init_entry_7: (str, str, str, u32, u64, u64) = (".str.8", ".str.1", ".str.2", 144, 0, 0)
+pub const init_str_8: str = "\x013BERT: [Firmware Bug]: table invalid.\x0A\x00"
+pub const init_bert_init_entry_ptr_9: str = "bert_init._entry.7"
+pub const init_str_10: str = "APEI BERT\x00"
+pub const init_bert_print_all_entry: (str, str, str, u32, u64, u64) = (".str.11", ".str.12", ".str.2", 59, 0, 0)
+pub const init_str_11: str = "\x013BERT: [Firmware Bug]: Truncated status block (length: %u).\x0A\x00"
+pub const init_str_12: str = "bert_print_all\x00"
+pub const init_bert_print_all_entry_ptr: str = "bert_print_all._entry"
+pub const init_bert_print_all_entry_13: (str, str, str, u32, u64, u64) = (".str.14", ".str.12", ".str.2", 68, 0, 0)
+pub const init_str_14: str = "\x013BERT: [Firmware Bug]: Invalid error record.\x0A\x00"
+pub const init_bert_print_all_entry_ptr_15: str = "bert_print_all._entry.13"
+pub const init_bert_print_all_already_done: bool = false
+pub const init_bert_print_all_entry_16: (str, str, str, u32, u64, u64) = (".str.17", ".str.12", ".str.2", 74, 0, 0)
+pub const init_str_17: str = "\x016BERT: Error records from previous boot:\x0A\x00"
+pub const init_bert_print_all_entry_ptr_18: str = "bert_print_all._entry.16"
+pub const init_str_19: str = "\x016[Hardware Error]: \x00"
+pub const init_bert_print_all_entry_20: (str, str, str, u32, u64, u64) = (".str.21", ".str.12", ".str.2", 93, 0, 0)
+pub const init_str_21: str = "\x016BERT: [Hardware Error]: Skipped %d error records\x0A\x00"
+pub const init_bert_print_all_entry_ptr_22: str = "bert_print_all._entry.20"
+pub const init_bert_print_all_entry_23: (str, str, str, u32, u64, u64) = (".str.24", ".str.12", ".str.2", 96, 0, 0)
+pub const init_str_24: str = "\x016BERT: Total records found: %d\x0A\x00"
+pub const init_bert_print_all_entry_ptr_25: str = "bert_print_all._entry.23"
+
+@overflow(wrap)
+pub fn k_setup_bert_disable(v0: u64) -> u32 needs { Kernel } {
+    Kernel.write_i1(true, Kernel.addr_bert_disable())
+    return 1u32
+}
+
+@overflow(wrap)
+pub fn k_bert_init() -> u32 needs { Kernel } {
+    let v1: u64 = 0
+    let v2: u64 = 0
+    let v10_status: u32 = 0
+    let v15: u64 = 0
+    let v21_region_len: u32 = 0
+    let v31: u64 = 0
+    let v32_rc: u32 = 0
+    let v35_rc: u32 = 0
+    let v41_boot_error_region: u64 = 0
+    let v45_rc: u32 = 0
+    let v47_rc: u32 = 0
+    let v49_rc: u32 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                v1 = Kernel.stack_struct_apei_resources(1u32)
+                v2 = Kernel.stack_ptr(1u32)
+                Kernel.call_llvm_lifetime_start_p0(32u64, v1)
+                Kernel.call_llvm_lifetime_start_p0(8u64, v2)
+                let v3: u32 = Kernel.read_i32(Kernel.addr_acpi_disabled())
+                let v4: bool = v3 == 0u32
+                if v4 { continue(5, 0) } else { continue(51, 0) }
+            }
+            5 => {
+                let v6: bool = Kernel.read_i1(Kernel.addr_bert_disable())
+                if v6 { continue(7, 5) } else { continue(9, 5) }
+            }
+            7 => {
+                let v8: u32 = Kernel.call_printk(Kernel.addr_str())
+                continue(51, 7)
+            }
+            9 => {
+                Kernel.call_llvm_memset_p0_i64(v1, 0u8, 32u64, false)
+                Kernel.write_ptr(Kernel.const_null(), v2)
+                v10_status = Kernel.call_acpi_get_table(Kernel.addr_str_3(), 0u32, v2)
+                match v10_status {
+                    5 => continue(51, 9)
+                    0 => continue(14, 9)
+                    _ => continue(11, 9)
+                }
+            }
+            11 => {
+                let v12: u64 = Kernel.call_acpi_format_exception(v10_status)
+                let v13: u32 = Kernel.call_printk_2(Kernel.addr_str_5(), v12)
+                continue(51, 11)
+            }
+            14 => {
+                v15 = Kernel.read_ptr(v2)
+                let v16: u64 = Kernel.offset_i8(v15, 4u64)
+                let v17: u32 = Kernel.read_i32_2(v16)
+                let v18: bool = v17 < 48u32
+                if v18 { continue(23, 14) } else { continue(19, 14) }
+            }
+            19 => {
+                let v20: u64 = Kernel.offset_i8(v15, 36u64)
+                v21_region_len = Kernel.read_i32_2(v20)
+                let v22: bool = v21_region_len < 20u32
+                if v22 { continue(23, 19) } else { continue(25, 19) }
+            }
+            23 => {
+                let v24: u32 = Kernel.call_printk_3(Kernel.addr_str_8())
+                continue(48, 23)
+            }
+            25 => {
+                Kernel.write_volatile_ptr(v1, v1)
+                let v26: u64 = Kernel.offset_i8_2(v1, 8u64)
+                Kernel.write_volatile_ptr(v1, v26)
+                let v27: u64 = Kernel.offset_i8_2(v1, 16u64)
+                Kernel.write_volatile_ptr(v27, v27)
+                let v28: u64 = Kernel.offset_i8_2(v1, 24u64)
+                Kernel.write_volatile_ptr(v27, v28)
+                let v29: u64 = Kernel.offset_i8(v15, 40u64)
+                let v30: u64 = Kernel.read_i64(v29)
+                v31 = v21_region_len.to_u64()
+                v32_rc = Kernel.call_apei_resources_add(v1, v30, v31, true)
+                let v33: bool = v32_rc == 0u32
+                if v33 { continue(34, 25) } else { continue(48, 25) }
+            }
+            34 => {
+                v35_rc = Kernel.call_apei_resources_request(v1, Kernel.addr_str_10())
+                let v36: bool = v35_rc == 0u32
+                if v36 { continue(37, 34) } else { continue(46, 34) }
+            }
+            37 => {
+                let v38: u64 = Kernel.read_ptr(v2)
+                let v39: u64 = Kernel.offset_i8(v38, 40u64)
+                let v40: u64 = Kernel.read_i64(v39)
+                v41_boot_error_region = Kernel.call_ioremap_cache(v40, v31)
+                let v42: bool = v41_boot_error_region == Kernel.const_null()
+                if v42 { continue(44, 37) } else { continue(43, 37) }
+            }
+            43 => {
+                Kernel.call_bert_print_all(v41_boot_error_region, v21_region_len)
+                Kernel.call_iounmap(v41_boot_error_region)
+                continue(44, 43)
+            }
+            44 => {
+                let t45: u32 = match prev { 43 => 0u32, 37 => 4294967284u32, _ => 0 }
+                v45_rc = t45
+                Kernel.call_apei_resources_release(v1)
+                continue(46, 44)
+            }
+            46 => {
+                let t47: u32 = match prev { 34 => v35_rc, 44 => v45_rc, _ => 0 }
+                v47_rc = t47
+                Kernel.call_apei_resources_fini(v1)
+                continue(48, 46)
+            }
+            48 => {
+                let t49: u32 = match prev { 23 => 4294967274u32, 25 => v32_rc, 46 => v47_rc, _ => 0 }
+                v49_rc = t49
+                let v50: u64 = Kernel.read_ptr(v2)
+                Kernel.call_acpi_put_table(v50)
+                continue(51, 48)
+            }
+            51 => {
+                let t52: u32 = match prev { 7 => 0u32, 11 => 4294967274u32, 48 => v49_rc, 0 => 0u32, 9 => 0u32, _ => 0 }
+                let v52: u32 = t52
+                Kernel.call_llvm_lifetime_end_p0(8u64, v2)
+                Kernel.call_llvm_lifetime_end_p0(32u64, v1)
+                return v52
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_bert_print_all(v0: u64, v1: u32) needs { Kernel } {
+    let v5_estatus: u64 = 0
+    let v6_remain: u32 = 0
+    let v7_printed: u32 = 0
+    let v8_skipped: u32 = 0
+    let v16_estatus_len: u32 = 0
+    let v37_printed: u32 = 0
+    let v39_skipped: u32 = 0
+    let v41_skipped: u32 = 0
+    let v42_printed: u32 = 0
+    let v44_estatus: u64 = 0
+    let v45_remain: u32 = 0
+    let v48: u32 = 0
+    let v49: u32 = 0
+    let v56: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3: bool = v1 > 19u32
+                if v3 { continue(4, 2) } else { continue(53, 2) }
+            }
+            4 => {
+                let t5: u64 = match prev { 40 => v44_estatus, 2 => v0, _ => 0 }
+                let t6: u32 = match prev { 40 => v45_remain, 2 => v1, _ => 0 }
+                let t7: u32 = match prev { 40 => v42_printed, 2 => 0u32, _ => 0 }
+                let t8: u32 = match prev { 40 => v41_skipped, 2 => 0u32, _ => 0 }
+                v5_estatus = t5
+                v6_remain = t6
+                v7_printed = t7
+                v8_skipped = t8
+                let v9: u64 = Kernel.offset_i8(v5_estatus, 8u64)
+                let v10: u32 = Kernel.read_i32_2(v9)
+                let v11: bool = v10 == 0u32
+                let v12: u64 = if v11 { 12u64 } else { 4u64 }
+                let v13: u32 = if v11 { 20u32 } else { v10 }
+                let v14: u64 = Kernel.offset_i8(v5_estatus, v12)
+                let v15: u32 = Kernel.read_i32_2(v14)
+                v16_estatus_len = v13 + v15
+                let v17: bool = v6_remain < v16_estatus_len
+                if v17 { continue(18, 4) } else { continue(20, 4) }
+            }
+            18 => {
+                let v19: u32 = Kernel.call_printk_4(Kernel.addr_str_11(), v16_estatus_len)
+                continue(47, 18)
+            }
+            20 => {
+                let v21: u32 = Kernel.read_i32_2(v5_estatus)
+                let v22: bool = v21 == 0u32
+                if v22 { continue(47, 20) } else { continue(23, 20) }
+            }
+            23 => {
+                let v24: u32 = Kernel.call_cper_estatus_check(v5_estatus)
+                let v25: bool = v24 == 0u32
+                if v25 { continue(28, 23) } else { continue(26, 23) }
+            }
+            26 => {
+                let v27: u32 = Kernel.call_printk(Kernel.addr_str_14())
+                continue(47, 26)
+            }
+            28 => {
+                let v29: bool = v16_estatus_len < 1024u32
+                let v30: bool = v7_printed.to_i32() < 5u32.to_i32()
+                let v31: bool = if v29 { v30 } else { false }
+                if v31 { continue(32, 28) } else { continue(38, 28) }
+            }
+            32 => {
+                let v33: bool = Kernel.read_i1_2(Kernel.addr_bert_print_all_already_done())
+                if v33 { continue(36, 32) } else { continue(34, 32) }
+            }
+            34 => {
+                Kernel.write_i1_2(true, Kernel.addr_bert_print_all_already_done())
+                let v35: u32 = Kernel.call_printk(Kernel.addr_str_17())
+                continue(36, 34)
+            }
+            36 => {
+                Kernel.call_cper_estatus_print(Kernel.addr_str_19(), v5_estatus)
+                v37_printed = v7_printed + 1u32
+                continue(40, 36)
+            }
+            38 => {
+                v39_skipped = v8_skipped + 1u32
+                continue(40, 38)
+            }
+            40 => {
+                let t41: u32 = match prev { 36 => v8_skipped, 38 => v39_skipped, _ => 0 }
+                let t42: u32 = match prev { 36 => v37_printed, 38 => v7_printed, _ => 0 }
+                v41_skipped = t41
+                v42_printed = t42
+                Kernel.write_i32(0u32, v5_estatus)
+                let v43: u64 = v16_estatus_len.to_u64()
+                v44_estatus = Kernel.offset_i8(v5_estatus, v43)
+                v45_remain = v6_remain - v16_estatus_len
+                let v46: bool = v45_remain > 19u32
+                if v46 { continue(4, 40) } else { continue(47, 40) }
+            }
+            47 => {
+                let t48: u32 = match prev { 26 => v8_skipped, 18 => v8_skipped, 40 => v41_skipped, 20 => v8_skipped, _ => 0 }
+                let t49: u32 = match prev { 26 => v7_printed, 18 => v7_printed, 40 => v42_printed, 20 => v7_printed, _ => 0 }
+                v48 = t48
+                v49 = t49
+                let v50: bool = v48 == 0u32
+                if v50 { continue(53, 47) } else { continue(51, 47) }
+            }
+            51 => {
+                let v52: u32 = Kernel.call_printk_4(Kernel.addr_str_21(), v48)
+                continue(53, 51)
+            }
+            53 => {
+                let t54: u32 = match prev { 51 => v49, 47 => v49, 2 => 0u32, _ => 0 }
+                let t55: u32 = match prev { 51 => v48, 47 => 0u32, 2 => 0u32, _ => 0 }
+                let v54: u32 = t54
+                let v55: u32 = t55
+                v56 = v54 + v55
+                let v57: bool = v56 == 0u32
+                if v57 { continue(60, 53) } else { continue(58, 53) }
+            }
+            58 => {
+                let v59: u32 = Kernel.call_printk_4(Kernel.addr_str_24(), v56)
+                continue(60, 58)
+            }
+            60 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+

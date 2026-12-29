@@ -1,0 +1,220 @@
+// SPDX-License-Identifier: GPL-2.0
+// Copyright (c) 2016 Trond Myklebust
+// Copyright (c) 2019 Jeff Layton
+//
+// I/O and data path helper functionality.
+//
+// Heavily borrowed from equivalent code in fs/nfs/io.c
+// fs/ceph/io.c
+
+namespace unit_855089d69314806e
+
+pub const text_asm_lock_andb_1_b_0: str = "lock andb $${1:b},$$0"
+pub const text_asm_lock_orb_1_b_0: str = "lock orb $${1:b},$$0"
+
+extern service Kernel {
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn call_down_read_killable(a0: u64) -> u32 = "bk_call_down_read_killable"
+    fn call_raw_spin_lock(a0: u64) = "bk_call_raw_spin_lock"
+    fn read_volatile_i64(a0: u64) -> u64 = "bk_read_volatile_i64"
+    fn call_raw_spin_unlock(a0: u64) = "bk_call_raw_spin_unlock"
+    fn call_up_read(a0: u64) = "bk_call_up_read"
+    fn call_down_write_killable(a0: u64) -> u32 = "bk_call_down_write_killable"
+    fn asm_lock_andb_1_b_0(a0: u64, a1: u32, a2: u64) = "bk_asm_lock_andb_1_b_0"
+    fn call_inode_dio_wait(a0: u64) = "bk_call_inode_dio_wait"
+    fn call_downgrade_write(a0: u64) = "bk_call_downgrade_write"
+    fn call_up_write(a0: u64) = "bk_call_up_write"
+    fn asm_lock_orb_1_b_0(a0: u64, a1: u32, a2: u64) = "bk_asm_lock_orb_1_b_0"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn call_filemap_write_and_wait_range(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_filemap_write_and_wait_range"
+}
+
+@overflow(wrap)
+pub fn k_ceph_start_io_read(v0: u64) -> u32 needs { Kernel } {
+    let v2: u64 = 0
+    let v3_err: u32 = 0
+    let v6: u64 = 0
+    let v7: u64 = 0
+    let v12_err: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2 = Kernel.offset_i8(v0, 152u64)
+                v3_err = Kernel.call_down_read_killable(v2)
+                let v4: bool = v3_err == 0u32
+                if v4 { continue(5, 1) } else { continue(22, 1) }
+            }
+            5 => {
+                v6 = Kernel.offset_i8(v0, 640u64)
+                Kernel.call_raw_spin_lock(v6)
+                v7 = Kernel.offset_i8(v0, 672u64)
+                let v8: u64 = Kernel.read_volatile_i64(v7)
+                let v9: u64 = v8 & 2048u64
+                let v10: bool = v9 == 0u64
+                Kernel.call_raw_spin_unlock(v6)
+                if v10 { continue(22, 5) } else { continue(11, 5) }
+            }
+            11 => {
+                Kernel.call_up_read(v2)
+                v12_err = Kernel.call_down_write_killable(v2)
+                let v13: bool = v12_err == 0u32
+                if v13 { continue(14, 11) } else { continue(22, 11) }
+            }
+            14 => {
+                Kernel.call_raw_spin_lock(v6)
+                let v15: u64 = Kernel.read_volatile_i64(v7)
+                let v16: u64 = v15 & 2048u64
+                let v17: bool = v16 == 0u64
+                if v17 { continue(20, 14) } else { continue(18, 14) }
+            }
+            18 => {
+                let v19: u64 = Kernel.offset_i8(v0, 673u64)
+                Kernel.asm_lock_andb_1_b_0(v19, 4294967287u32, v19)
+                Kernel.call_raw_spin_unlock(v6)
+                Kernel.call_inode_dio_wait(v0)
+                continue(21, 18)
+            }
+            20 => {
+                Kernel.call_raw_spin_unlock(v6)
+                continue(21, 20)
+            }
+            21 => {
+                Kernel.call_downgrade_write(v2)
+                continue(22, 21)
+            }
+            22 => {
+                let t23: u32 = match prev { 21 => 0u32, 1 => v3_err, 5 => 0u32, 11 => v12_err, _ => 0 }
+                let v23: u32 = t23
+                return v23
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_ceph_end_io_read(v0_inode: u64) needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_inode, 152u64)
+    Kernel.call_up_read(v2)
+    return
+}
+
+@overflow(wrap)
+pub fn k_ceph_start_io_write(v0_inode: u64) -> u32 needs { Kernel } {
+    let v3_err: u32 = 0
+    let v6: u64 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.offset_i8(v0_inode, 152u64)
+                v3_err = Kernel.call_down_write_killable(v2)
+                let v4: bool = v3_err == 0u32
+                if v4 { continue(5, 1) } else { continue(14, 1) }
+            }
+            5 => {
+                v6 = Kernel.offset_i8(v0_inode, 640u64)
+                Kernel.call_raw_spin_lock(v6)
+                let v7: u64 = Kernel.offset_i8(v0_inode, 672u64)
+                let v8: u64 = Kernel.read_volatile_i64(v7)
+                let v9: u64 = v8 & 2048u64
+                let v10: bool = v9 == 0u64
+                if v10 { continue(13, 5) } else { continue(11, 5) }
+            }
+            11 => {
+                let v12: u64 = Kernel.offset_i8(v0_inode, 673u64)
+                Kernel.asm_lock_andb_1_b_0(v12, 4294967287u32, v12)
+                Kernel.call_raw_spin_unlock(v6)
+                Kernel.call_inode_dio_wait(v0_inode)
+                continue(14, 11)
+            }
+            13 => {
+                Kernel.call_raw_spin_unlock(v6)
+                continue(14, 13)
+            }
+            14 => {
+                return v3_err
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_ceph_end_io_write(v0_inode: u64) needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_inode, 152u64)
+    Kernel.call_up_write(v2)
+    return
+}
+
+@overflow(wrap)
+pub fn k_ceph_start_io_direct(v0: u64) -> u32 needs { Kernel } {
+    let v2: u64 = 0
+    let v3_err: u32 = 0
+    let v6: u64 = 0
+    let v7: u64 = 0
+    let v12_err: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2 = Kernel.offset_i8(v0, 152u64)
+                v3_err = Kernel.call_down_read_killable(v2)
+                let v4: bool = v3_err == 0u32
+                if v4 { continue(5, 1) } else { continue(25, 1) }
+            }
+            5 => {
+                v6 = Kernel.offset_i8(v0, 640u64)
+                Kernel.call_raw_spin_lock(v6)
+                v7 = Kernel.offset_i8(v0, 672u64)
+                let v8: u64 = Kernel.read_volatile_i64(v7)
+                let v9: u64 = v8 & 2048u64
+                let v10: bool = v9 == 0u64
+                Kernel.call_raw_spin_unlock(v6)
+                if v10 { continue(11, 5) } else { continue(25, 5) }
+            }
+            11 => {
+                Kernel.call_up_read(v2)
+                v12_err = Kernel.call_down_write_killable(v2)
+                let v13: bool = v12_err == 0u32
+                if v13 { continue(14, 11) } else { continue(25, 11) }
+            }
+            14 => {
+                Kernel.call_raw_spin_lock(v6)
+                let v15: u64 = Kernel.read_volatile_i64(v7)
+                let v16: u64 = v15 & 2048u64
+                let v17: bool = v16 == 0u64
+                if v17 { continue(18, 14) } else { continue(23, 14) }
+            }
+            18 => {
+                let v19: u64 = Kernel.offset_i8(v0, 673u64)
+                Kernel.asm_lock_orb_1_b_0(v19, 8u32, v19)
+                Kernel.call_raw_spin_unlock(v6)
+                let v20: u64 = Kernel.offset_i8(v0, 48u64)
+                let v21: u64 = Kernel.read_ptr(v20)
+                let v22: u32 = Kernel.call_filemap_write_and_wait_range(v21, 0u64, 9223372036854775807u64)
+                continue(24, 18)
+            }
+            23 => {
+                Kernel.call_raw_spin_unlock(v6)
+                continue(24, 23)
+            }
+            24 => {
+                Kernel.call_downgrade_write(v2)
+                continue(25, 24)
+            }
+            25 => {
+                let t26: u32 = match prev { 24 => 0u32, 1 => v3_err, 5 => 0u32, 11 => v12_err, _ => 0 }
+                let v26: u32 = t26
+                return v26
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_ceph_end_io_direct(v0_inode: u64) needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_inode, 152u64)
+    Kernel.call_up_read(v2)
+    return
+}
+

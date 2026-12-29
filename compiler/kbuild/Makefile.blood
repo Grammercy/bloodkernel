@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-2.0-only
+include $(srctree)/scripts/blood-kinds.mk
+blood-input = $(abspath $<)
+blood-rule = $(if $(filter $(blood-input),$(blood-asm)),as_o_S,$(if $(filter $(blood-input),$(blood-rust)),blood_rs,cc_o_c))
+
+quiet_cmd_cc_o_c = BLOOD   $(quiet_modtag) $@
+quiet_cmd_as_o_S = BLOODAS $(quiet_modtag) $@
+BK_NATIVE ?= 1
+ifeq ($(obj),lib/math)
+$(foreach name,int_pow int_sqrt cordic,$(eval CFLAGS_$(name).o += -DBLOOD_NATIVE=$(BK_NATIVE)))
+endif
+BK_STOCK_LIB ?= 0
+$(foreach name,$(filter $(obj)/%.o,$(blood-stock)),\
+  $(eval CFLAGS_$(notdir $(name)) += -DBLOOD_STOCK_LIB=$(BK_STOCK_LIB) -DBLOOD_NATIVE=$(BK_NATIVE)))
+
+quiet_cmd_blood_rs = BLOOD   $(quiet_modtag) $@
+      cmd_blood_rs = $(RUSTC) --emit=dep-info=$(depfile) --emit=obj=$@ $< \
+              $(if $(blood-objcopy),;$(OBJCOPY) $(blood-objcopy) $@) \
+              $(cmd_objtool)
+
+define rule_blood_rs
+	$(call cmd_and_fixdep,blood_rs)
+	$(call cmd,gen_objtooldep)
+endef
+
+$(obj)/%.o: $(BK_PORT)/src/$(obj)/%.blood $(recordmcount_source) FORCE
+	+$(call if_changed_rule,$(blood-rule))

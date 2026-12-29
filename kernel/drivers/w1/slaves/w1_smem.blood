@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// 	w1_smem.c
+//
+// Copyright (c) 2004 Evgeniy Polyakov <zbr@ioremap.net>
+// drivers/w1/slaves/w1_smem.c
+
+namespace unit_956b98a9f852e2b7
+
+extern service Kernel {
+    fn addr_w1_smem_family_01() -> u64 = "bk_addr_w1_smem_family_01"
+    fn call_w1_register_family(a0: u64) -> u32 = "bk_call_w1_register_family"
+    fn addr_w1_smem_family_81() -> u64 = "bk_addr_w1_smem_family_81"
+    fn call_w1_unregister_family(a0: u64) = "bk_call_w1_unregister_family"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_unique_id_addressable_init_module_362: str = "init_module"
+pub const init_unique_id_addressable_cleanup_module_363: str = "cleanup_module"
+pub const init_unique_id_modinfo_364: str = "author=Evgeniy Polyakov <zbr@ioremap.net>\x00"
+pub const init_unique_id_modinfo_365: str = "description=Driver for 1-wire Dallas network protocol\x2C 64bit memory family.\x00"
+pub const init_unique_id_modinfo_366: str = "license=GPL\x00"
+pub const init_unique_id_modinfo_367: str = "alias=w1-family-0x01\x00"
+pub const init_unique_id_modinfo_368: str = "alias=w1-family-0x81\x00"
+pub const init_w1_smem_family_01: (Fill, u8, Fill, u64, u64, Fill, Fill) = (Fill.zero, 1, Fill.zero, 0, 0, Fill.zero, Fill.zero)
+pub const init_w1_smem_family_81: (Fill, u8, Fill, u64, u64, Fill, Fill) = (Fill.zero, 129, Fill.zero, 0, 0, Fill.zero, Fill.zero)
+
+@overflow(wrap)
+pub fn k_init_module() -> u32 needs { Kernel } {
+    let v1_err: u32 = 0
+    let v4_err: u32 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                v1_err = Kernel.call_w1_register_family(Kernel.addr_w1_smem_family_01())
+                let v2: bool = v1_err == 0u32
+                if v2 { continue(3, 0) } else { continue(7, 0) }
+            }
+            3 => {
+                v4_err = Kernel.call_w1_register_family(Kernel.addr_w1_smem_family_81())
+                let v5: bool = v4_err == 0u32
+                if v5 { continue(7, 3) } else { continue(6, 3) }
+            }
+            6 => {
+                Kernel.call_w1_unregister_family(Kernel.addr_w1_smem_family_01())
+                continue(7, 6)
+            }
+            7 => {
+                let t8: u32 = match prev { 6 => v4_err, 0 => v1_err, 3 => 0u32, _ => 0 }
+                let v8: u32 = t8
+                return v8
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_cleanup_module() needs { Kernel } {
+    Kernel.call_w1_unregister_family(Kernel.addr_w1_smem_family_01())
+    Kernel.call_w1_unregister_family(Kernel.addr_w1_smem_family_81())
+    return
+}
+

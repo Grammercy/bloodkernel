@@ -1,0 +1,393 @@
+// SPDX-License-Identifier: GPL-2.0
+// lib/lockref.c
+
+namespace unit_a643e02d8acdc048
+
+pub const text_asm_lock_cmpxchgq_3_1: str = "lock cmpxchgq $$3, $$1"
+pub const text_asm_1_ud2_pushsection_bug_table_: str = "1:\t ud2 \n.pushsection __bug_table,\x22aw\x22\n\t912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n\t2:\n\t\t.long 1b - .\t# bug_entry::bug_addr\n\t.long $${0:c} - .\t# bug_entry::format\n\t.long $${1:c} - .\t# bug_entry::file\n\t.word $${2:c}\t# bug_entry::line\n\t.word $${3:c}\t# bug_entry::flags\n\t.org 2b + $${4:c}\n.popsection\n"
+
+extern service Kernel {
+    fn read_volatile_i64(a0: u64) -> u64 = "bk_read_volatile_i64"
+    fn asm_lock_cmpxchgq_3_1(a0: u64, a1: u64, a2: u64, a3: u64) -> u64 = "bk_asm_lock_cmpxchgq_3_1"
+    fn op_extractvalue_i8(a0: u64) -> u8 = "bk_op_extractvalue_i8"
+    fn call_llvm_assume(a0: bool) = "bk_call_llvm_assume"
+    fn op_trunc_i1(a0: u8) -> bool = "bk_op_trunc_i1"
+    fn op_extractvalue_i64(a0: u64) -> u64 = "bk_op_extractvalue_i64"
+    fn call_raw_spin_lock(a0: u64) = "bk_call_raw_spin_lock"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn call_raw_spin_unlock(a0: u64) = "bk_call_raw_spin_unlock"
+    fn read_volatile_i32(a0: u64) -> u32 = "bk_read_volatile_i32"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn addr_str_1() -> u64 = "bk_addr_str_1"
+    fn asm_1_ud2_pushsection_bug_table_(a0: u64, a1: u64, a2: u32, a3: u32, a4: u64) = "bk_asm_1_ud2_pushsection_bug_table_"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const module_asm_0: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_lockref_get: ; .asciz \x22\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad lockref_get ; .previous"
+pub const module_asm_1: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_lockref_get_not_zero: ; .asciz \x22\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad lockref_get_not_zero ; .previous"
+pub const module_asm_2: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_lockref_put_return: ; .asciz \x22\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad lockref_put_return ; .previous"
+pub const module_asm_3: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_lockref_put_or_lock: ; .asciz \x22\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad lockref_put_or_lock ; .previous"
+pub const module_asm_4: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_lockref_mark_dead: ; .asciz \x22\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad lockref_mark_dead ; .previous"
+pub const module_asm_5: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_lockref_get_not_dead: ; .asciz \x22\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad lockref_get_not_dead ; .previous"
+pub const init_unique_id_addressable_lockref_get_114: str = "lockref_get"
+pub const init_unique_id_addressable_lockref_get_not_zero_118: str = "lockref_get_not_zero"
+pub const init_unique_id_addressable_lockref_put_return_122: str = "lockref_put_return"
+pub const init_unique_id_addressable_lockref_put_or_lock_126: str = "lockref_put_or_lock"
+pub const init_str: Fill = Fill.zero
+pub const init_str_1: str = "lib/lockref.c\x00"
+pub const init_unique_id_addressable_lockref_mark_dead_127: str = "lockref_mark_dead"
+pub const init_unique_id_addressable_lockref_get_not_dead_131: str = "lockref_get_not_dead"
+
+@overflow(wrap)
+pub fn k_lockref_get(v0: u64) needs { Kernel } {
+    let v2: u64 = 0
+    let v4_old: u64 = 0
+    let v5_retry: u32 = 0
+    let v10: u64 = 0
+    let v15_old: u64 = 0
+    let v16_retry: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2 = Kernel.read_volatile_i64(v0)
+                continue(3, 1)
+            }
+            3 => {
+                let t4: u64 = match prev { 1 => v2, 14 => v15_old, _ => 0 }
+                let t5: u32 = match prev { 1 => 100u32, 14 => v16_retry, _ => 0 }
+                v4_old = t4
+                v5_retry = t5
+                let v6: u64 = v4_old & 4294967295u64
+                let v7: bool = v6 == 0u64
+                if v7 { continue(8, 3) } else { continue(18, 3) }
+            }
+            8 => {
+                let v9_new: u64 = v4_old + 4294967296u64
+                v10 = Kernel.asm_lock_cmpxchgq_3_1(v0, v9_new, v0, v4_old)
+                let v11_success: u8 = Kernel.op_extractvalue_i8(v10)
+                let v12: bool = v11_success < 2u8
+                Kernel.call_llvm_assume(v12)
+                let v13: bool = Kernel.op_trunc_i1(v11_success)
+                if v13 { continue(22, 8) } else { continue(14, 8) }
+            }
+            14 => {
+                v15_old = Kernel.op_extractvalue_i64(v10)
+                v16_retry = v5_retry + 4294967295u32
+                let v17: bool = v16_retry == 0u32
+                if v17 { continue(18, 14) } else { continue(3, 14) }
+            }
+            18 => {
+                Kernel.call_raw_spin_lock(v0)
+                let v19: u64 = Kernel.offset_i8(v0, 4u64)
+                let v20: u32 = Kernel.read_i32(v19)
+                let v21: u32 = v20 + 1u32
+                Kernel.write_i32(v21, v19)
+                Kernel.call_raw_spin_unlock(v0)
+                continue(22, 18)
+            }
+            22 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_lockref_get_not_zero(v0: u64) -> bool needs { Kernel } {
+    let v2: u64 = 0
+    let v4_old: u64 = 0
+    let v5_retry: u32 = 0
+    let v11: bool = false
+    let v14: u64 = 0
+    let v19_old: u64 = 0
+    let v20_retry: u32 = 0
+    let v23: u64 = 0
+    let v24: u32 = 0
+    let v25: bool = false
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2 = Kernel.read_volatile_i64(v0)
+                continue(3, 1)
+            }
+            3 => {
+                let t4: u64 = match prev { 1 => v2, 18 => v19_old, _ => 0 }
+                let t5: u32 = match prev { 1 => 100u32, 18 => v20_retry, _ => 0 }
+                v4_old = t4
+                v5_retry = t5
+                let v6: u64 = v4_old & 4294967295u64
+                let v7: bool = v6 == 0u64
+                if v7 { continue(8, 3) } else { continue(22, 3) }
+            }
+            8 => {
+                let v9: u64 = v4_old >> 32u64
+                let v10: u32 = v9.to_u32()
+                v11 = v10.to_i32() > 0u32.to_i32()
+                if v11 { continue(12, 8) } else { continue(29, 8) }
+            }
+            12 => {
+                let v13_new: u64 = v4_old + 4294967296u64
+                v14 = Kernel.asm_lock_cmpxchgq_3_1(v0, v13_new, v0, v4_old)
+                let v15_success: u8 = Kernel.op_extractvalue_i8(v14)
+                let v16: bool = v15_success < 2u8
+                Kernel.call_llvm_assume(v16)
+                let v17: bool = Kernel.op_trunc_i1(v15_success)
+                if v17 { continue(29, 12) } else { continue(18, 12) }
+            }
+            18 => {
+                v19_old = Kernel.op_extractvalue_i64(v14)
+                v20_retry = v5_retry + 4294967295u32
+                let v21: bool = v20_retry == 0u32
+                if v21 { continue(22, 18) } else { continue(3, 18) }
+            }
+            22 => {
+                Kernel.call_raw_spin_lock(v0)
+                v23 = Kernel.offset_i8(v0, 4u64)
+                v24 = Kernel.read_i32(v23)
+                v25 = v24.to_i32() > 0u32.to_i32()
+                if v25 { continue(26, 22) } else { continue(28, 22) }
+            }
+            26 => {
+                let v27: u32 = v24 + 1u32
+                Kernel.write_i32(v27, v23)
+                continue(28, 26)
+            }
+            28 => {
+                Kernel.call_raw_spin_unlock(v0)
+                continue(29, 28)
+            }
+            29 => {
+                let t30: bool = match prev { 28 => v25, 8 => v11, 12 => v11, _ => false }
+                let v30: bool = t30
+                return v30
+            }
+            _ => { assert false; return false }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_lockref_put_return(v0: u64) -> u32 needs { Kernel } {
+    let v2: u64 = 0
+    let v4_old: u64 = 0
+    let v5_retry: u32 = 0
+    let v7: u32 = 0
+    let v13: u32 = 0
+    let v16: u64 = 0
+    let v21_old: u64 = 0
+    let v22_retry: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2 = Kernel.read_volatile_i64(v0)
+                continue(3, 1)
+            }
+            3 => {
+                let t4: u64 = match prev { 1 => v2, 20 => v21_old, _ => 0 }
+                let t5: u32 = match prev { 1 => 100u32, 20 => v22_retry, _ => 0 }
+                v4_old = t4
+                v5_retry = t5
+                let v6: u64 = v4_old >> 32u64
+                v7 = v6.to_u32()
+                let v8: u64 = v4_old & 4294967295u64
+                let v9: bool = v8 != 0u64
+                let v10: bool = v7.to_i32() < 1u32.to_i32()
+                let v11: bool = if v9 { true } else { v10 }
+                if v11 { continue(24, 3) } else { continue(12, 3) }
+            }
+            12 => {
+                v13 = v7 + 4294967295u32
+                let v14: u64 = v13.to_u64()
+                let v15_new: u64 = v14 << 32u64
+                v16 = Kernel.asm_lock_cmpxchgq_3_1(v0, v15_new, v0, v4_old)
+                let v17_success: u8 = Kernel.op_extractvalue_i8(v16)
+                let v18: bool = v17_success < 2u8
+                Kernel.call_llvm_assume(v18)
+                let v19: bool = Kernel.op_trunc_i1(v17_success)
+                if v19 { continue(24, 12) } else { continue(20, 12) }
+            }
+            20 => {
+                v21_old = Kernel.op_extractvalue_i64(v16)
+                v22_retry = v5_retry + 4294967295u32
+                let v23: bool = v22_retry == 0u32
+                if v23 { continue(24, 20) } else { continue(3, 20) }
+            }
+            24 => {
+                let t25: u32 = match prev { 12 => v13, 3 => 4294967295u32, 20 => 4294967295u32, _ => 0 }
+                let v25: u32 = t25
+                return v25
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_lockref_put_or_lock(v0: u64) -> bool needs { Kernel } {
+    let v2: u64 = 0
+    let v4_old: u64 = 0
+    let v5_retry: u32 = 0
+    let v14: u64 = 0
+    let v19_old: u64 = 0
+    let v20_retry: u32 = 0
+    let v23: u64 = 0
+    let v24: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2 = Kernel.read_volatile_i64(v0)
+                continue(3, 1)
+            }
+            3 => {
+                let t4: u64 = match prev { 1 => v2, 18 => v19_old, _ => 0 }
+                let t5: u32 = match prev { 1 => 100u32, 18 => v20_retry, _ => 0 }
+                v4_old = t4
+                v5_retry = t5
+                let v6: u64 = v4_old >> 32u64
+                let v7: u32 = v6.to_u32()
+                let v8: u64 = v4_old & 4294967295u64
+                let v9: bool = v8 != 0u64
+                let v10: bool = v7.to_i32() < 2u32.to_i32()
+                let v11: bool = if v9 { true } else { v10 }
+                if v11 { continue(22, 3) } else { continue(12, 3) }
+            }
+            12 => {
+                let v13_new: u64 = v4_old + 18446744069414584320u64
+                v14 = Kernel.asm_lock_cmpxchgq_3_1(v0, v13_new, v0, v4_old)
+                let v15_success: u8 = Kernel.op_extractvalue_i8(v14)
+                let v16: bool = v15_success < 2u8
+                Kernel.call_llvm_assume(v16)
+                let v17: bool = Kernel.op_trunc_i1(v15_success)
+                if v17 { continue(28, 12) } else { continue(18, 12) }
+            }
+            18 => {
+                v19_old = Kernel.op_extractvalue_i64(v14)
+                v20_retry = v5_retry + 4294967295u32
+                let v21: bool = v20_retry == 0u32
+                if v21 { continue(22, 18) } else { continue(3, 18) }
+            }
+            22 => {
+                Kernel.call_raw_spin_lock(v0)
+                v23 = Kernel.offset_i8(v0, 4u64)
+                v24 = Kernel.read_i32(v23)
+                let v25: bool = v24.to_i32() < 2u32.to_i32()
+                if v25 { continue(28, 22) } else { continue(26, 22) }
+            }
+            26 => {
+                let v27: u32 = v24 + 4294967295u32
+                Kernel.write_i32(v27, v23)
+                Kernel.call_raw_spin_unlock(v0)
+                continue(28, 26)
+            }
+            28 => {
+                let t29: bool = match prev { 26 => true, 22 => false, 12 => true, _ => false }
+                let v29: bool = t29
+                return v29
+            }
+            _ => { assert false; return false }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_lockref_mark_dead(v0_lockref: u64) needs { Kernel } {
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u32 = Kernel.read_volatile_i32(v0_lockref)
+                let v3: bool = v2 == 0u32
+                if v3 { continue(4, 1) } else { continue(5, 1) }
+            }
+            4 => {
+                Kernel.asm_1_ud2_pushsection_bug_table_(Kernel.addr_str(), Kernel.addr_str_1(), 133u32, 0u32, 16u64)
+                assert false; return
+            }
+            5 => {
+                let v6: u64 = Kernel.offset_i8(v0_lockref, 4u64)
+                Kernel.write_i32(4294967168u32, v6)
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_lockref_get_not_dead(v0: u64) -> bool needs { Kernel } {
+    let v2: u64 = 0
+    let v4_old: u64 = 0
+    let v5_retry: u32 = 0
+    let v6: u64 = 0
+    let v10: bool = false
+    let v13: u64 = 0
+    let v18_old: u64 = 0
+    let v19_retry: u32 = 0
+    let v22: u64 = 0
+    let v23: u32 = 0
+    let v24: bool = false
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2 = Kernel.read_volatile_i64(v0)
+                continue(3, 1)
+            }
+            3 => {
+                let t4: u64 = match prev { 1 => v2, 17 => v18_old, _ => 0 }
+                let t5: u32 = match prev { 1 => 100u32, 17 => v19_retry, _ => 0 }
+                v4_old = t4
+                v5_retry = t5
+                v6 = v4_old & 18446744069414584320u64
+                let v7: u64 = v4_old & 4294967295u64
+                let v8: bool = v7 == 0u64
+                if v8 { continue(9, 3) } else { continue(21, 3) }
+            }
+            9 => {
+                v10 = v4_old.to_i64() > 18446744073709551615u64.to_i64()
+                if v10 { continue(11, 9) } else { continue(28, 9) }
+            }
+            11 => {
+                let v12_new: u64 = v6 + 4294967296u64
+                v13 = Kernel.asm_lock_cmpxchgq_3_1(v0, v12_new, v0, v4_old)
+                let v14_success: u8 = Kernel.op_extractvalue_i8(v13)
+                let v15: bool = v14_success < 2u8
+                Kernel.call_llvm_assume(v15)
+                let v16: bool = Kernel.op_trunc_i1(v14_success)
+                if v16 { continue(28, 11) } else { continue(17, 11) }
+            }
+            17 => {
+                v18_old = Kernel.op_extractvalue_i64(v13)
+                v19_retry = v5_retry + 4294967295u32
+                let v20: bool = v19_retry == 0u32
+                if v20 { continue(21, 17) } else { continue(3, 17) }
+            }
+            21 => {
+                Kernel.call_raw_spin_lock(v0)
+                v22 = Kernel.offset_i8(v0, 4u64)
+                v23 = Kernel.read_i32(v22)
+                v24 = v23.to_i32() > 4294967295u32.to_i32()
+                if v24 { continue(25, 21) } else { continue(27, 21) }
+            }
+            25 => {
+                let v26: u32 = v23 + 1u32
+                Kernel.write_i32(v26, v22)
+                continue(27, 25)
+            }
+            27 => {
+                Kernel.call_raw_spin_unlock(v0)
+                continue(28, 27)
+            }
+            28 => {
+                let t29: bool = match prev { 27 => v24, 9 => v10, 11 => v10, _ => false }
+                let v29: bool = t29
+                return v29
+            }
+            _ => { assert false; return false }
+        }
+    }
+}
+

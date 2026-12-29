@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// arch/x86/mm/maccess.c
+
+namespace unit_572f438f4b401e2d
+
+pub const text_asm_alt_oldinstr_771_movq_2_0_77: str = "# ALT: oldinstr\n771:\n\tmovq $$2,$$0\n772:\n# ALT: padding\n.skip -(((775f-774f)-(772b-771b)) > 0) * ((775f-774f)-(772b-771b)),0x90\n773:\n.pushsection .altinstructions, \x22aM\x22, @progbits, 14\n .long 771b - .\n .long 774f - .\n .4byte (16*32+16)\n .byte 773b-771b\n .byte 775f-774f\n.popsection\n.pushsection .altinstr_replacement, \x22ax\x22\n912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n# ALT: replacement\n774:\n\tmovq $$3,$$0\n775:\n.popsection\n"
+
+extern service Kernel {
+    fn op_ptrtoint_i64(a0: u64) -> u64 = "bk_op_ptrtoint_i64"
+    fn asm_alt_oldinstr_771_movq_2_0_77(a0: u32, a1: u64, a2: u64) -> u64 = "bk_asm_alt_oldinstr_771_movq_2_0_77"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_boot_c() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_boot_c"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn op_ashr_i64(a0: u64, a1: u64) -> u64 = "bk_op_ashr_i64"
+}
+
+@overflow(wrap)
+pub fn k_copy_from_kernel_nofault_allowed(v0_unsafe_src: u64, v1_size: u64) -> bool needs { Kernel } {
+    let v3_vaddr: u64 = 0
+    let v11: u8 = 0
+    let v19: bool = false
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3_vaddr = Kernel.op_ptrtoint_i64(v0_unsafe_src)
+                let v4: u64 = Kernel.asm_alt_oldinstr_771_movq_2_0_77(0u32, 140737488351232u64, 72057594037923840u64)
+                let v5: u64 = v4 + 4096u64
+                let v6: bool = v5 > v3_vaddr
+                let v7: u64 = v3_vaddr & 18446744073709547520u64
+                let v8: bool = v7 == 18446744073699065856u64
+                let v9: bool = v8 || v6
+                if v9 { continue(20, 2) } else { continue(10, 2) }
+            }
+            10 => {
+                v11 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c())
+                let v12: bool = v11 == 0u8
+                if v12 { continue(20, 10) } else { continue(13, 10) }
+            }
+            13 => {
+                let v14: u64 = v11.to_u64()
+                let v15: u64 = 64u64 - v14
+                let v16: u64 = v15 & 4294967295u64
+                let v17: u64 = v3_vaddr << v16
+                let v18: u64 = Kernel.op_ashr_i64(v17, v16)
+                v19 = v18 == v3_vaddr
+                continue(20, 13)
+            }
+            20 => {
+                let t21: bool = match prev { 13 => v19, 2 => false, 10 => true, _ => false }
+                let v21: bool = t21
+                return v21
+            }
+            _ => { assert false; return false }
+        }
+    }
+}
+

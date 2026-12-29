@@ -1,0 +1,85 @@
+// lib/bucket_locks.c
+
+namespace unit_eaf35cfdc790bf96
+
+extern service Kernel {
+    fn addr_num_possible_cpus() -> u64 = "bk_addr_num_possible_cpus"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn call_llvm_umin_i32(a0: u32, a1: u32) -> u32 = "bk_call_llvm_umin_i32"
+    fn const_null() -> u64 = "bk_const_null"
+    fn call_kvmalloc_node_noprof(a0: u64, a1: u64, a2: u64, a3: u32, a4: u32) -> u64 = "bk_call_kvmalloc_node_noprof"
+    fn call_llvm_memset_p0_i64(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn call_kvfree(a0: u64) = "bk_call_kvfree"
+}
+
+pub const module_asm_0: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol___alloc_bucket_spinlocks: ; .asciz \x22\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad __alloc_bucket_spinlocks ; .previous"
+pub const module_asm_1: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_free_bucket_spinlocks: ; .asciz \x22\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad free_bucket_spinlocks ; .previous"
+pub const init_unique_id_addressable_alloc_bucket_spinlocks_434: str = "__alloc_bucket_spinlocks"
+pub const init_unique_id_addressable_free_bucket_spinlocks_435: str = "free_bucket_spinlocks"
+
+@overflow(wrap)
+pub fn k_alloc_bucket_spinlocks(v0_locks: u64, v1_locks_mask: u64, v2_max_size: u64, v3_cpu_mult: u32, v4_gfp: u32, v5: u64, v6: u64) -> u32 needs { Kernel } {
+    let v14_size: u32 = 0
+    let v16_size: u32 = 0
+    let v18_size: u32 = 0
+    let v20_obj_size: u64 = 0
+    let v21: u64 = 0
+    loop (pc: u32 = 7, prev: u32 = 7) {
+        match pc {
+            7 => {
+                let v8: bool = v3_cpu_mult == 0u32
+                if v8 { continue(15, 7) } else { continue(9, 7) }
+            }
+            9 => {
+                let v10: u32 = Kernel.read_i32(Kernel.addr_num_possible_cpus())
+                let v11_nr_pcpus: u32 = Kernel.call_llvm_umin_i32(v10, 64u32)
+                let v12_unique_id_x_432: u32 = v11_nr_pcpus * v3_cpu_mult
+                let v13_unique_id_y_433: u32 = v2_max_size.to_u32()
+                v14_size = Kernel.call_llvm_umin_i32(v12_unique_id_x_432, v13_unique_id_y_433)
+                continue(17, 9)
+            }
+            15 => {
+                v16_size = v2_max_size.to_u32()
+                continue(17, 15)
+            }
+            17 => {
+                let t18: u32 = match prev { 9 => v14_size, 15 => v16_size, _ => 0 }
+                v18_size = t18
+                let v19: u64 = v18_size.to_u64()
+                v20_obj_size = v19 << 2u64
+                v21 = Kernel.call_kvmalloc_node_noprof(v20_obj_size, Kernel.const_null(), 1u64, v4_gfp, 4294967295u32)
+                let v22: bool = v21 == Kernel.const_null()
+                if v22 { continue(28, 17) } else { continue(23, 17) }
+            }
+            23 => {
+                let v24: bool = v18_size == 0u32
+                if v24 { continue(26, 23) } else { continue(25, 23) }
+            }
+            25 => {
+                Kernel.call_llvm_memset_p0_i64(v21, 0u8, v20_obj_size, false)
+                continue(26, 25)
+            }
+            26 => {
+                Kernel.write_ptr(v21, v0_locks)
+                let v27: u32 = v18_size + 4294967295u32
+                Kernel.write_i32(v27, v1_locks_mask)
+                continue(28, 26)
+            }
+            28 => {
+                let t29: u32 = match prev { 26 => 0u32, 17 => 4294967284u32, _ => 0 }
+                let v29: u32 = t29
+                return v29
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_free_bucket_spinlocks(v0_locks: u64) needs { Kernel } {
+    Kernel.call_kvfree(v0_locks)
+    return
+}
+

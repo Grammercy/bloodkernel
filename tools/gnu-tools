@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+cache=${KERNEL_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/bloodkernel}/gnu
+mkdir -p "$cache"
+cache=$(realpath "$cache")
+fingerprint=88AFCD206B1611957187F16B60AB47FFC9095227
+exec 9>"$cache/lock"
+flock 9
+paths=()
+fetch() {
+    if [[ ! -s $cache/$1 ]]; then
+        curl -fsSL --retry 3 "$2" -o "$cache/$1.part"
+        mv "$cache/$1.part" "$cache/$1"
+    fi
+}
+case ${1:-} in
+    --path) ;;
+    '')
+        fetch author.asc "https://keys.openpgp.org/vks/v1/by-fingerprint/$fingerprint"
+        gpg --batch --yes --dearmor -o "$cache/author.gpg" "$cache/author.asc"
+        ;;
+    *) echo "Usage: tools/gnu-tools [--path]" >&2; exit 2;;
+esac
+while IFS=$'\t' read -r target version digest; do
+    base="x86_64-gcc-$version-nolibc-$target.tar"
+    dest="$cache/$target-$version"
+    if [[ ${1:-} != --path ]]; then
+        url="https://mirrors.edge.kernel.org/pub/tools/crosstool/files/bin/x86_64/$version"
+        fetch "$base.xz" "$url/$base.xz"
+        fetch "$base.sign" "$url/$base.sign"
+        echo "$digest  $cache/$base.xz" | sha256sum -c -
+        xz -dc "$cache/$base.xz" | gpgv --keyring "$cache/author.gpg" --status-fd=1 "$cache/$base.sign" - \
+            | grep -E "^\\[GNUPG:\\] VALIDSIG .* $fingerprint$"
+        if [[ ! -d $dest ]]; then
+            tmp=$(mktemp -d "$cache/unpack.XXXXXX")
+            trap 'rm -rf -- "$tmp"' EXIT
+            tar -xJf "$cache/$base.xz" -C "$tmp" --no-same-owner --strip-components=2
+            test -x "$tmp/bin/$target-gcc"
+            echo "$digest" >"$tmp/.verified"
+            mv -T "$tmp" "$dest"
+            trap - EXIT
+        fi
+    fi
+    if [[ ! -x $dest/bin/$target-gcc || ! -e $dest/.verified ]] || ! grep -qx "$digest" "$dest/.verified"; then
+        echo "Missing or stale $dest. Run tools/gnu-tools to prepare the cross compilers." >&2
+        exit 1
+    fi
+    paths+=("$dest/bin")
+done <profiles/gnu-tools.tsv
+if [[ ${1:-} == --path ]]; then
+    IFS=:
+    echo "${paths[*]}"
+fi

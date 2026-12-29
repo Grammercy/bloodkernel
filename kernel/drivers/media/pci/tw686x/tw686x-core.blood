@@ -1,0 +1,894 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Copyright (C) 2015 VanguardiaSur - www.vanguardiasur.com.ar
+//
+// Based on original driver by Krzysztof Ha?asa:
+// Copyright (C) 2015 Industrial Research Institute for Automation
+// and Measurements PIAP
+//
+// Notes
+// -----
+//
+// 1. Under stress-testing, it has been observed that the PCIe link
+// goes down, without reason. Therefore, the driver takes special care
+// to allow device hot-unplugging.
+//
+// 2. TW686X devices are capable of setting a few different DMA modes,
+// including: scatter-gather, field and frame modes. However,
+// under stress testings it has been found that the machine can
+// freeze completely if DMA registers are programmed while streaming
+// is active.
+//
+// Therefore, driver implements a dma_mode called 'memcpy' which
+// avoids cycling the DMA buffers, and insteads allocates extra DMA buffers
+// and then copies into vmalloc'ed user buffers.
+//
+// In addition to this, when streaming is on, the driver tries to access
+// hardware registers as infrequently as possible. This is done by using
+// a timer to limit the rate at which DMA is reset on DMA channels error.
+// drivers/media/pci/tw686x/tw686x-core.c
+
+namespace unit_c41301a53afc803a
+
+pub const text_asm_movl_1_0: str = "movl $$1,$$0"
+pub const text_asm_movl_0_1: str = "movl $$0,$$1"
+pub const text_asm_goto_1_jmp_2_l_objtool_nops_this_: str = "1: jmp $${2:l} # objtool NOPs this \n\t.pushsection __jump_table,  \x22aw\x22 \n\t .balign 8 \n\t912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n.long 1b - . \n\t.long $${2:l} - . \n\t .quad  $${0:c} + $${1:c} + 2 - . \n\t.popsection \n\t"
+pub const text_asm_movl_1_0_2: str = "movl $$1,$$0"
+pub const text_asm_movl_0_1_2: str = "movl $$0,$$1"
+
+extern service Kernel {
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn asm_movl_1_0(a0: u64) -> u32 = "bk_asm_movl_1_0"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn read_i32_2(a0: u64) -> u32 = "bk_read_i32_2"
+    fn write_i32_2(a0: u32, a1: u64) = "bk_write_i32_2"
+    fn asm_movl_0_1(a0: u32, a1: u64) = "bk_asm_movl_0_1"
+    fn addr_tw686x_pci_driver() -> u64 = "bk_addr_tw686x_pci_driver"
+    fn addr_this_module() -> u64 = "bk_addr_this_module"
+    fn addr_str_7() -> u64 = "bk_addr_str_7"
+    fn call_pci_register_driver(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_pci_register_driver"
+    fn call_pci_unregister_driver(a0: u64) = "bk_call_pci_unregister_driver"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn call_strcasecmp(a0: u64, a1: u64) -> u32 = "bk_call_strcasecmp"
+    fn addr_str_2() -> u64 = "bk_addr_str_2"
+    fn addr_str_3() -> u64 = "bk_addr_str_3"
+    fn addr_dma_mode() -> u64 = "bk_addr_dma_mode"
+    fn addr_str_4() -> u64 = "bk_addr_str_4"
+    fn call_stpcpy(a0: u64, a1: u64) -> u64 = "bk_call_stpcpy"
+    fn op_ptrtoint_i64(a0: u64) -> u64 = "bk_op_ptrtoint_i64"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_kmallo() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_kmallo"
+    fn call_kmalloc_cache_noprof(a0: u64, a1: u32, a2: u64) -> u64 = "bk_call_kmalloc_cache_noprof"
+    fn const_null() -> u64 = "bk_const_null"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn read_i16(a0: u64) -> u16 = "bk_read_i16"
+    fn addr_str_9() -> u64 = "bk_addr_str_9"
+    fn call_sprintf(a0: u64, a1: u64, a2: u32) -> u32 = "bk_call_sprintf"
+    fn call_kmalloc_noprof(a0: u64, a1: u32) -> u64 = "bk_call_kmalloc_noprof"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn addr_str_10() -> u64 = "bk_addr_str_10"
+    fn call_printk(a0: u64, a1: u64, a2: u64, a3: u32, a4: u64, a5: u64) -> u32 = "bk_call_printk"
+    fn call_pci_enable_device(a0: u64) -> u32 = "bk_call_pci_enable_device"
+    fn call_pci_set_master(a0: u64) = "bk_call_pci_set_master"
+    fn call_dma_set_mask(a0: u64, a1: u64) -> u32 = "bk_call_dma_set_mask"
+    fn addr_str_14() -> u64 = "bk_addr_str_14"
+    fn call_dev_err(a0: u64, a1: u64) = "bk_call_dev_err"
+    fn call_pci_request_regions(a0: u64, a1: u64) -> u32 = "bk_call_pci_request_regions"
+    fn addr_str_19() -> u64 = "bk_addr_str_19"
+    fn call_pci_ioremap_bar(a0: u64, a1: u32) -> u64 = "bk_call_pci_ioremap_bar"
+    fn addr_str_22() -> u64 = "bk_addr_str_22"
+    fn call_const_udelay(a0: u64) = "bk_call_const_udelay"
+    fn addr_dma_interval() -> u64 = "bk_addr_dma_interval"
+    fn addr_tw686x_dma_delay() -> u64 = "bk_addr_tw686x_dma_delay"
+    fn call_timer_init_key(a0: u64, a1: u64, a2: u32, a3: u64, a4: u64) = "bk_call_timer_init_key"
+    fn addr_tw686x_dev_release() -> u64 = "bk_addr_tw686x_dev_release"
+    fn call_tw686x_video_init(a0: u64) -> u32 = "bk_call_tw686x_video_init"
+    fn addr_str_25() -> u64 = "bk_addr_str_25"
+    fn call_tw686x_audio_init(a0: u64) -> u32 = "bk_call_tw686x_audio_init"
+    fn addr_str_28() -> u64 = "bk_addr_str_28"
+    fn call_dev_warn(a0: u64, a1: u64) = "bk_call_dev_warn"
+    fn addr_tw686x_irq() -> u64 = "bk_addr_tw686x_irq"
+    fn call_request_threaded_irq(a0: u32, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64) -> u32 = "bk_call_request_threaded_irq"
+    fn addr_str_32() -> u64 = "bk_addr_str_32"
+    fn call_tw686x_video_free(a0: u64) = "bk_call_tw686x_video_free"
+    fn call_tw686x_audio_free(a0: u64) = "bk_call_tw686x_audio_free"
+    fn call_pci_iounmap(a0: u64, a1: u64) = "bk_call_pci_iounmap"
+    fn call_pci_release_regions(a0: u64) = "bk_call_pci_release_regions"
+    fn call_pci_disable_device(a0: u64) = "bk_call_pci_disable_device"
+    fn call_raw_spin_lock_irqsave(a0: u64) -> u64 = "bk_call_raw_spin_lock_irqsave"
+    fn call_raw_spin_unlock_irqrestore(a0: u64, a1: u64) = "bk_call_raw_spin_unlock_irqrestore"
+    fn call_v4l2_device_put(a0: u64) -> u32 = "bk_call_v4l2_device_put"
+    fn call_kfree(a0: u64) = "bk_call_kfree"
+    fn call_kfree_2(a0: u64) = "bk_call_kfree_2"
+    fn call_free_irq(a0: u32, a1: u64) -> u64 = "bk_call_free_irq"
+    fn call_tw686x_video_free_2(a0: u64) = "bk_call_tw686x_video_free_2"
+    fn call_tw686x_audio_free_2(a0: u64) = "bk_call_tw686x_audio_free_2"
+    fn call_timer_delete_sync(a0: u64) -> u32 = "bk_call_timer_delete_sync"
+    fn call_raw_spin_lock_irqsave_2(a0: u64) -> u64 = "bk_call_raw_spin_lock_irqsave_2"
+    fn call_raw_spin_unlock_irqrestore_2(a0: u64, a1: u64) = "bk_call_raw_spin_unlock_irqrestore_2"
+    fn offset_struct_tw686x_video_channel(a0: u64, a1: u64, a2: u32) -> u64 = "bk_offset_struct_tw686x_video_channel"
+    fn call_v4l2_ctrl_handler_free(a0: u64) -> u32 = "bk_call_v4l2_ctrl_handler_free"
+    fn call_v4l2_device_unregister(a0: u64) = "bk_call_v4l2_device_unregister"
+    fn stack_i32(a0: u32) -> u64 = "bk_stack_i32"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_tw686x() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_tw686x"
+    fn asm_goto_1_jmp_2_l_objtool_nops_this_(a0: u64, a1: bool) = "bk_asm_goto_1_jmp_2_l_objtool_nops_this_"
+    fn jump_index() -> u32 = "bk_jump_index"
+    fn addr_tw686x_irq_unique_id_ddebug_551() -> u64 = "bk_addr_tw686x_irq_unique_id_ddebug_551"
+    fn addr_str_37() -> u64 = "bk_addr_str_37"
+    fn call_dynamic_dev_dbg(a0: u64, a1: u64, a2: u64) = "bk_call_dynamic_dev_dbg"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_tw686x_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_tw686x_2"
+    fn call_dump_stack() = "bk_call_dump_stack"
+    fn call_tw686x_video_irq(a0: u64, a1: u64, a2: u32, a3: u32, a4: u64) = "bk_call_tw686x_video_irq"
+    fn call_tw686x_audio_irq(a0: u64, a1: u64, a2: u32) = "bk_call_tw686x_audio_irq"
+    fn call_raw_spin_lock_irqsave_3(a0: u64) -> u64 = "bk_call_raw_spin_lock_irqsave_3"
+    fn asm_movl_1_0_2(a0: u64) -> u32 = "bk_asm_movl_1_0_2"
+    fn asm_movl_0_1_2(a0: u32, a1: u64) = "bk_asm_movl_0_1_2"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_tw686x_3() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_tw686x_3"
+    fn addr_tw686x_reset_channels_unique_id_ddebug_549() -> u64 = "bk_addr_tw686x_reset_channels_unique_id_ddebug_549"
+    fn addr_str_39() -> u64 = "bk_addr_str_39"
+    fn call_dynamic_dev_dbg_2(a0: u64, a1: u64, a2: u64) = "bk_call_dynamic_dev_dbg_2"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_tw686x_4() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_tw686x_4"
+    fn call_dump_stack_2() = "bk_call_dump_stack_2"
+    fn call_raw_spin_unlock_irqrestore_3(a0: u64, a1: u64) = "bk_call_raw_spin_unlock_irqrestore_3"
+    fn addr_jiffies() -> u64 = "bk_addr_jiffies"
+    fn read_volatile_i64(a0: u64) -> u64 = "bk_read_volatile_i64"
+    fn call_mod_timer(a0: u64, a1: u64) -> u32 = "bk_call_mod_timer"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_param_str_dma_interval: str = "dma_interval\x00"
+pub const init_dma_interval: u32 = 625000
+pub const init_param_dma_interval: (str, str, str, u16, u8, u8, Fill, str) = ("__param_str_dma_interval", "__this_module", "param_ops_int", 292, 255, 0, Fill.zero, "dma_interval")
+pub const init_unique_id_modinfo_546: str = "parmtype=dma_interval:int\x00"
+pub const init_unique_id_modinfo_547: str = "parm=dma_interval:Minimum time span for DMA interrupting host\x00"
+pub const init_param_str_dma_mode: str = "dma_mode\x00"
+pub const init_dma_mode: u32 = 0
+pub const init_param_dma_mode: (str, str, str, u16, u8, u8, Fill, str) = ("__param_str_dma_mode", "__this_module", "__param_ops_dma_mode", 420, 255, 0, Fill.zero, "dma_mode")
+pub const init_unique_id_modinfo_548: str = "parm=dma_mode:DMA operation mode (memcpy/contig/sg\x2C default=memcpy)\x00"
+pub const init_unique_id_addressable_init_module_553: str = "init_module"
+pub const init_unique_id_addressable_cleanup_module_554: str = "cleanup_module"
+pub const init_unique_id_modinfo_555: str = "description=Driver for video frame grabber cards based on Intersil/Techwell TW686[4589]\x00"
+pub const init_unique_id_modinfo_556: str = "author=Ezequiel Garcia <ezequiel@vanguardiasur.com.ar>\x00"
+pub const init_unique_id_modinfo_557: str = "author=Krzysztof Ha?asa <khalasa@piap.pl>\x00"
+pub const init_unique_id_modinfo_558: str = "license=GPL v2\x00"
+pub const init_param_ops_dma_mode: (u32, Fill, str, str, u64) = (0, Fill.zero, "tw686x_dma_mode_set", "tw686x_dma_mode_get", 0)
+pub const init_str: str = "memcpy\x00"
+pub const init_str_2: str = "contig\x00"
+pub const init_str_3: str = "sg\x00"
+pub const init_str_4: str = "unknown\x00"
+pub fn init_mod_device_table_kmod_tw686x_pci_tw686x_pci_tbl() -> (u32, u32, u32, u32, u32, u32, u64, u32, Fill, u32, u32, u32, u32, u32, u32, u64, u32, Fill, u32, u32, u32, u32, u32, u32, u64, u32, Fill, u32, u32, u32, u32, u32) { (6039, 26724, 4294967295, 4294967295, 0, 0, 4, 0, Fill.zero, 6039, 26725, 4294967295, 4294967295, 0, 0, 20, 0, Fill.zero, 6039, 26728, 4294967295, 4294967295, 0, 0, 4, 0, Fill.zero, 6039, 26729, 4294967295, 4294967295, 0) }
+pub fn init_mod_device_table_kmod_tw686x_pci_tw686x_pci_tbl_at_32() -> (u32, u64, u32, Fill, Fill) { (0, 24, 0, Fill.zero, Fill.zero) }
+pub const init_str_7: str = "tw686x\x00"
+pub const init_tw686x_pci_driver: (str, str, str, str, u64, u64, u64, u64, u64, u64, u64, u64, u64, Fill, Fill, u8, Fill) = (".str.7", "__mod_device_table__kmod_tw686x__pci__tw686x_pci_tbl", "tw686x_probe", "tw686x_remove", 0, 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero, Fill.zero, 0, Fill.zero)
+pub const init_str_9: str = "tw%04X\x00"
+pub const init_tw686x_probe_entry: (str, str, str, u32, u64, u64) = (".str.10", ".str.11", ".str.12", 271, 0, 0)
+pub const init_str_10: str = "\x016%s: PCI %s\x2C IRQ %d\x2C MMIO 0x%lx (%s mode)\x0A\x00"
+pub const init_str_11: str = "tw686x_probe\x00"
+pub const init_str_12: str = "drivers/media/pci/tw686x/tw686x-core.c\x00"
+pub const init_tw686x_probe_entry_ptr: str = "tw686x_probe._entry"
+pub const init_tw686x_probe_entry_13: (str, str, str, u32, str, str) = (".str.14", ".str.11", ".str.12", 282, ".str.15", ".str.16")
+pub const init_str_14: str = "32-bit PCI DMA not supported\x0A\x00"
+pub const init_str_15: str = "\x013\x00"
+pub const init_str_16: str = "%s %s: \x00"
+pub const init_tw686x_probe_entry_ptr_17: str = "tw686x_probe._entry.13"
+pub const init_tw686x_probe_entry_18: (str, str, str, u32, str, str) = (".str.19", ".str.11", ".str.12", 289, ".str.15", ".str.16")
+pub const init_str_19: str = "unable to request PCI region\x0A\x00"
+pub const init_tw686x_probe_entry_ptr_20: str = "tw686x_probe._entry.18"
+pub const init_tw686x_probe_entry_21: (str, str, str, u32, str, str) = (".str.22", ".str.11", ".str.12", 295, ".str.15", ".str.16")
+pub const init_str_22: str = "unable to remap PCI region\x0A\x00"
+pub const init_tw686x_probe_entry_ptr_23: str = "tw686x_probe._entry.21"
+pub const init_tw686x_probe_entry_24: (str, str, str, u32, str, str) = (".str.25", ".str.11", ".str.12", 329, ".str.15", ".str.16")
+pub const init_str_25: str = "can't register video\x0A\x00"
+pub const init_tw686x_probe_entry_ptr_26: str = "tw686x_probe._entry.24"
+pub const init_tw686x_probe_entry_27: (str, str, str, u32, str, str) = (".str.28", ".str.11", ".str.12", 335, ".str.29", ".str.16")
+pub const init_str_28: str = "can't register audio\x0A\x00"
+pub const init_str_29: str = "\x014\x00"
+pub const init_tw686x_probe_entry_ptr_30: str = "tw686x_probe._entry.27"
+pub const init_tw686x_probe_entry_31: (str, str, str, u32, str, str) = (".str.32", ".str.11", ".str.12", 340, ".str.15", ".str.16")
+pub const init_str_32: str = "unable to request interrupt\x0A\x00"
+pub const init_tw686x_probe_entry_ptr_33: str = "tw686x_probe._entry.31"
+pub const init_tw686x_irq_unique_id_ddebug_551: (str, str, str, str, u8, u8, u8, u8, Fill, Fill) = (".str.7", ".str.36", ".str.12", ".str.37", 182, 0, 252, 0, Fill.zero, Fill.zero)
+pub const init_str_36: str = "tw686x_irq\x00"
+pub const init_str_37: str = "DMA timeout. Resetting DMA for all channels\x0A\x00"
+pub const init_tw686x_reset_channels_unique_id_ddebug_549: (str, str, str, str, u8, u8, u8, u8, Fill, Fill) = (".str.7", ".str.38", ".str.12", ".str.39", 159, 0, 252, 0, Fill.zero, Fill.zero)
+pub const init_str_38: str = "tw686x_reset_channels\x00"
+pub const init_str_39: str = "reset: stopping DMA\x0A\x00"
+
+@overflow(wrap)
+pub fn k_tw686x_disable_channel(v0_dev: u64, v1_channel: u32) needs { Kernel } {
+    let v3: u64 = Kernel.offset_i8(v0_dev, 184u64)
+    let v4: u64 = Kernel.read_ptr(v3)
+    let v5: u64 = Kernel.offset_i8(v4, 40u64)
+    let v6_dma_en: u32 = Kernel.asm_movl_1_0(v5)
+    let v7: u64 = Kernel.read_ptr(v3)
+    let v8: u64 = Kernel.offset_i8(v7, 8u64)
+    let v9_dma_cmd: u32 = Kernel.asm_movl_1_0(v8)
+    let v10: u64 = v1_channel.to_u64()
+    let v11: u64 = 1u64 << v10
+    let v12: u32 = v11.to_u32()
+    let v13: u32 = v12 ^ 4294967295u32
+    let v14_dma_en: u32 = v6_dma_en & v13
+    let v15_dma_cmd: u32 = v9_dma_cmd & v13
+    let v16: u64 = Kernel.offset_i8(v0_dev, 272u64)
+    let v17: u32 = Kernel.read_i32(v16)
+    let v18: u32 = v17 & v13
+    Kernel.write_i32(v18, v16)
+    let v19: u64 = Kernel.offset_i8(v0_dev, 276u64)
+    let v20: u32 = Kernel.read_i32_2(v19)
+    let v21: u32 = v20 & v13
+    Kernel.write_i32_2(v21, v19)
+    let v22: bool = v14_dma_en == 0u32
+    let v23_dma_cmd: u32 = if v22 { 0u32 } else { v15_dma_cmd }
+    let v24: u64 = Kernel.read_ptr(v3)
+    let v25: u64 = Kernel.offset_i8(v24, 40u64)
+    Kernel.asm_movl_0_1(v14_dma_en, v25)
+    let v26: u64 = Kernel.read_ptr(v3)
+    let v27: u64 = Kernel.offset_i8(v26, 8u64)
+    Kernel.asm_movl_0_1(v23_dma_cmd, v27)
+    return
+}
+
+@overflow(wrap)
+pub fn k_tw686x_enable_channel(v0_dev: u64, v1_channel: u32) needs { Kernel } {
+    let v3: u64 = Kernel.offset_i8(v0_dev, 184u64)
+    let v4: u64 = Kernel.read_ptr(v3)
+    let v5: u64 = Kernel.offset_i8(v4, 40u64)
+    let v6_dma_en: u32 = Kernel.asm_movl_1_0(v5)
+    let v7: u64 = Kernel.read_ptr(v3)
+    let v8: u64 = Kernel.offset_i8(v7, 8u64)
+    let v9_dma_cmd: u32 = Kernel.asm_movl_1_0(v8)
+    let v10: u64 = v1_channel.to_u64()
+    let v11: u64 = 1u64 << v10
+    let v12: u64 = Kernel.offset_i8(v0_dev, 272u64)
+    let v13: u32 = Kernel.read_i32(v12)
+    let v14: u32 = v11.to_u32()
+    let v15: u32 = v6_dma_en | v13
+    let v16: u32 = v15 | v14
+    Kernel.write_i32(v16, v12)
+    let v17: u64 = Kernel.offset_i8(v0_dev, 276u64)
+    let v18: u32 = Kernel.read_i32_2(v17)
+    let v19: u32 = v9_dma_cmd | v18
+    let v20: u32 = v19 | v14
+    let v21: u32 = v20 | 2147483648u32
+    Kernel.write_i32_2(v21, v17)
+    return
+}
+
+@overflow(wrap)
+pub fn k_init_module() -> u32 needs { Kernel } {
+    let v1: u32 = Kernel.call_pci_register_driver(Kernel.addr_tw686x_pci_driver(), Kernel.addr_this_module(), Kernel.addr_str_7())
+    return v1
+}
+
+@overflow(wrap)
+pub fn k_cleanup_module() needs { Kernel } {
+    Kernel.call_pci_unregister_driver(Kernel.addr_tw686x_pci_driver())
+    return
+}
+
+@overflow(wrap)
+pub fn k_tw686x_dma_mode_set(v0_val: u64, v1: u64) -> u32 needs { Kernel } {
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3: u32 = Kernel.call_strcasecmp(v0_val, Kernel.addr_str())
+                let v4: bool = v3 == 0u32
+                if v4 { continue(11, 2) } else { continue(5, 2) }
+            }
+            5 => {
+                let v6: u32 = Kernel.call_strcasecmp(v0_val, Kernel.addr_str_2())
+                let v7: bool = v6 == 0u32
+                if v7 { continue(11, 5) } else { continue(8, 5) }
+            }
+            8 => {
+                let v9: u32 = Kernel.call_strcasecmp(v0_val, Kernel.addr_str_3())
+                let v10: bool = v9 == 0u32
+                if v10 { continue(11, 8) } else { continue(13, 8) }
+            }
+            11 => {
+                let t12: u32 = match prev { 2 => 0u32, 5 => 1u32, 8 => 2u32, _ => 0 }
+                let v12: u32 = t12
+                Kernel.write_i32_2(v12, Kernel.addr_dma_mode())
+                continue(13, 11)
+            }
+            13 => {
+                let t14: u32 = match prev { 8 => 4294967274u32, 11 => 0u32, _ => 0 }
+                let v14: u32 = t14
+                return v14
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_tw686x_dma_mode_get(v0_buffer: u64, v1: u64) -> u32 needs { Kernel } {
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3: u32 = Kernel.read_i32_2(Kernel.addr_dma_mode())
+                match v3 {
+                    0 => continue(7, 2)
+                    1 => continue(4, 2)
+                    2 => continue(5, 2)
+                    _ => continue(6, 2)
+                }
+            }
+            4 => {
+                continue(7, 4)
+            }
+            5 => {
+                continue(7, 5)
+            }
+            6 => {
+                continue(7, 6)
+            }
+            7 => {
+                let t8: u64 = match prev { 6 => Kernel.addr_str_4(), 4 => Kernel.addr_str_2(), 5 => Kernel.addr_str_3(), 2 => Kernel.addr_str(), _ => 0 }
+                let v8: u64 = t8
+                let v9: u64 = Kernel.call_stpcpy(v0_buffer, v8)
+                let v10: u64 = Kernel.op_ptrtoint_i64(v9)
+                let v11: u64 = Kernel.op_ptrtoint_i64(v0_buffer)
+                let v12: u64 = v10 - v11
+                let v13: u32 = v12.to_u32()
+                return v13
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_tw686x_probe(v0_pci_dev: u64, v1_pci_id: u64) -> u32 needs { Kernel } {
+    let v4: u64 = 0
+    let v10: u64 = 0
+    let v13: u64 = 0
+    let v23: u64 = 0
+    let v31: u64 = 0
+    let v35: u64 = 0
+    let v39: u64 = 0
+    let v41: u64 = 0
+    let v42: u64 = 0
+    let v43: u32 = 0
+    let v45: u64 = 0
+    let v53: u64 = 0
+    let v57: u64 = 0
+    let v62_err: u32 = 0
+    let v66: u64 = 0
+    let v67: u64 = 0
+    let v94_err: u32 = 0
+    let v103_err: u32 = 0
+    let v109_err: u32 = 0
+    let v112_err: u32 = 0
+    let v114_err: u32 = 0
+    let v115: u64 = 0
+    let v122_err: u32 = 0
+    let v125_err: u32 = 0
+    let v128_err: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3: u64 = Kernel.read_ptr(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_kmallo())
+                v4 = Kernel.call_kmalloc_cache_noprof(v3, 3520u32, 280u64)
+                let v5: bool = v4 == Kernel.const_null()
+                if v5 { continue(129, 2) } else { continue(6, 2) }
+            }
+            6 => {
+                let v7: u64 = Kernel.offset_i8(v1_pci_id, 24u64)
+                let v8: u64 = Kernel.read_i64(v7)
+                let v9: u32 = v8.to_u32()
+                v10 = Kernel.offset_i8(v4, 168u64)
+                Kernel.write_i32(v9, v10)
+                let v11: u32 = Kernel.read_i32_2(Kernel.addr_dma_mode())
+                let v12: u64 = Kernel.offset_i8(v4, 172u64)
+                Kernel.write_i32_2(v11, v12)
+                v13 = Kernel.offset_i8(v4, 136u64)
+                let v14: u64 = Kernel.offset_i8(v0_pci_dev, 64u64)
+                let v15: u16 = Kernel.read_i16(v14)
+                let v16: u32 = v15.to_u32()
+                let v17: u32 = Kernel.call_sprintf(v13, Kernel.addr_str_9(), v16)
+                let v18: u32 = Kernel.read_i32(v10)
+                let v19: u32 = v18 & 15u32
+                let v20: u32 = v19 * 760u32
+                let v21_obj_size: u64 = v20.to_u64()
+                let v22_res: u64 = Kernel.call_kmalloc_noprof(v21_obj_size, 3520u32)
+                v23 = Kernel.offset_i8(v4, 200u64)
+                Kernel.write_ptr(v22_res, v23)
+                let v24: bool = v22_res == Kernel.const_null()
+                if v24 { continue(127, 6) } else { continue(25, 6) }
+            }
+            25 => {
+                let v26: u32 = Kernel.read_i32(v10)
+                let v27: u32 = v26 & 15u32
+                let v28: u32 = v27 * 632u32
+                let v29_obj_size: u64 = v28.to_u64()
+                let v30_res: u64 = Kernel.call_kmalloc_noprof(v29_obj_size, 3520u32)
+                v31 = Kernel.offset_i8(v4, 208u64)
+                Kernel.write_ptr(v30_res, v31)
+                let v32: bool = v30_res == Kernel.const_null()
+                if v32 { continue(124, 25) } else { continue(33, 25) }
+            }
+            33 => {
+                let v34: u64 = Kernel.offset_i8(v0_pci_dev, 288u64)
+                v35 = Kernel.read_ptr(v34)
+                let v36: bool = v35 == Kernel.const_null()
+                if v36 { continue(37, 33) } else { continue(40, 33) }
+            }
+            37 => {
+                let v38: u64 = Kernel.offset_i8(v0_pci_dev, 208u64)
+                v39 = Kernel.read_ptr(v38)
+                continue(40, 37)
+            }
+            40 => {
+                let t41: u64 = match prev { 37 => v39, 33 => v35, _ => 0 }
+                v41 = t41
+                v42 = Kernel.offset_i8(v0_pci_dev, 1028u64)
+                v43 = Kernel.read_i32_2(v42)
+                let v44: u64 = Kernel.offset_i8(v0_pci_dev, 1032u64)
+                v45 = Kernel.read_i64(v44)
+                let v46: u32 = Kernel.read_i32_2(Kernel.addr_dma_mode())
+                match v46 {
+                    0 => continue(50, 40)
+                    1 => continue(47, 40)
+                    2 => continue(48, 40)
+                    _ => continue(49, 40)
+                }
+            }
+            47 => {
+                continue(50, 47)
+            }
+            48 => {
+                continue(50, 48)
+            }
+            49 => {
+                continue(50, 49)
+            }
+            50 => {
+                let t51: u64 = match prev { 49 => Kernel.addr_str_4(), 47 => Kernel.addr_str_2(), 48 => Kernel.addr_str_3(), 40 => Kernel.addr_str(), _ => 0 }
+                let v51: u64 = t51
+                let v52: u32 = Kernel.call_printk(Kernel.addr_str_10(), v13, v41, v43, v45, v51)
+                v53 = Kernel.offset_i8(v4, 176u64)
+                Kernel.write_ptr(v0_pci_dev, v53)
+                let v54: u32 = Kernel.call_pci_enable_device(v0_pci_dev)
+                let v55: bool = v54 == 0u32
+                if v55 { continue(56, 50) } else { continue(121, 50) }
+            }
+            56 => {
+                Kernel.call_pci_set_master(v0_pci_dev)
+                v57 = Kernel.offset_i8(v0_pci_dev, 208u64)
+                let v58_err: u32 = Kernel.call_dma_set_mask(v57, 4294967295u64)
+                let v59: bool = v58_err == 0u32
+                if v59 { continue(61, 56) } else { continue(60, 56) }
+            }
+            60 => {
+                Kernel.call_dev_err(v57, Kernel.addr_str_14())
+                continue(113, 60)
+            }
+            61 => {
+                v62_err = Kernel.call_pci_request_regions(v0_pci_dev, v13)
+                let v63: bool = v62_err == 0u32
+                if v63 { continue(65, 61) } else { continue(64, 61) }
+            }
+            64 => {
+                Kernel.call_dev_err(v57, Kernel.addr_str_19())
+                continue(113, 64)
+            }
+            65 => {
+                v66 = Kernel.call_pci_ioremap_bar(v0_pci_dev, 0u32)
+                v67 = Kernel.offset_i8(v4, 184u64)
+                Kernel.write_ptr(v66, v67)
+                let v68: bool = v66 == Kernel.const_null()
+                if v68 { continue(69, 65) } else { continue(70, 65) }
+            }
+            69 => {
+                Kernel.call_dev_err(v57, Kernel.addr_str_22())
+                continue(111, 69)
+            }
+            70 => {
+                let v71: u64 = Kernel.offset_i8(v66, 24u64)
+                Kernel.asm_movl_0_1(15u32, v71)
+                Kernel.call_const_udelay(4295000u64)
+                let v72: u64 = Kernel.read_ptr(v67)
+                let v73: u64 = Kernel.offset_i8(v72, 1536u64)
+                Kernel.asm_movl_0_1(63u32, v73)
+                let v74: u32 = Kernel.read_i32(v10)
+                let v75: u32 = v74 & 15u32
+                let v76: bool = v75 > 4u32
+                if v76 { continue(77, 70) } else { continue(80, 70) }
+            }
+            77 => {
+                let v78: u64 = Kernel.read_ptr(v67)
+                let v79: u64 = Kernel.offset_i8(v78, 2560u64)
+                Kernel.asm_movl_0_1(63u32, v79)
+                continue(80, 77)
+            }
+            80 => {
+                let v81: u64 = Kernel.read_ptr(v67)
+                let v82: u64 = Kernel.offset_i8(v81, 8u64)
+                Kernel.asm_movl_0_1(0u32, v82)
+                let v83: u64 = Kernel.read_ptr(v67)
+                let v84: u64 = Kernel.offset_i8(v83, 40u64)
+                Kernel.asm_movl_0_1(0u32, v84)
+                let v85: u64 = Kernel.read_ptr(v67)
+                let v86: u64 = Kernel.offset_i8(v85, 44u64)
+                Kernel.asm_movl_0_1(4294967044u32, v86)
+                let v87: u64 = Kernel.read_ptr(v67)
+                let v88: u64 = Kernel.offset_i8(v87, 52u64)
+                Kernel.asm_movl_0_1(336364932u32, v88)
+                let v89: u32 = Kernel.read_i32_2(Kernel.addr_dma_interval())
+                let v90: u64 = Kernel.read_ptr(v67)
+                let v91: u64 = Kernel.offset_i8(v90, 48u64)
+                Kernel.asm_movl_0_1(v89, v91)
+                Kernel.write_i32(0u32, v4)
+                let v92: u64 = Kernel.offset_i8(v4, 232u64)
+                Kernel.call_timer_init_key(v92, Kernel.addr_tw686x_dma_delay(), 0u32, Kernel.const_null(), Kernel.const_null())
+                let v93: u64 = Kernel.offset_i8(v4, 120u64)
+                Kernel.write_ptr(Kernel.addr_tw686x_dev_release(), v93)
+                v94_err = Kernel.call_tw686x_video_init(v4)
+                let v95: bool = v94_err == 0u32
+                if v95 { continue(97, 80) } else { continue(96, 80) }
+            }
+            96 => {
+                Kernel.call_dev_err(v57, Kernel.addr_str_25())
+                continue(108, 96)
+            }
+            97 => {
+                let v98_err: u32 = Kernel.call_tw686x_audio_init(v4)
+                let v99: bool = v98_err == 0u32
+                if v99 { continue(101, 97) } else { continue(100, 97) }
+            }
+            100 => {
+                Kernel.call_dev_warn(v57, Kernel.addr_str_28())
+                continue(101, 100)
+            }
+            101 => {
+                let v102: u32 = Kernel.read_i32_2(v42)
+                v103_err = Kernel.call_request_threaded_irq(v102, Kernel.addr_tw686x_irq(), Kernel.const_null(), 2097280u64, v13, v4)
+                let v104: bool = v103_err.to_i32() < 0u32.to_i32()
+                if v104 { continue(105, 101) } else { continue(106, 101) }
+            }
+            105 => {
+                Kernel.call_dev_err(v57, Kernel.addr_str_32())
+                Kernel.call_tw686x_video_free(v4)
+                Kernel.call_tw686x_audio_free(v4)
+                continue(108, 105)
+            }
+            106 => {
+                let v107: u64 = Kernel.offset_i8(v0_pci_dev, 328u64)
+                Kernel.write_ptr(v4, v107)
+                continue(129, 106)
+            }
+            108 => {
+                let t109: u32 = match prev { 96 => v94_err, 105 => v103_err, _ => 0 }
+                v109_err = t109
+                let v110: u64 = Kernel.read_ptr(v67)
+                Kernel.call_pci_iounmap(v0_pci_dev, v110)
+                continue(111, 108)
+            }
+            111 => {
+                let t112: u32 = match prev { 108 => v109_err, 69 => 4294967284u32, _ => 0 }
+                v112_err = t112
+                Kernel.call_pci_release_regions(v0_pci_dev)
+                continue(113, 111)
+            }
+            113 => {
+                let t114: u32 = match prev { 60 => 4294967291u32, 64 => v62_err, 111 => v112_err, _ => 0 }
+                v114_err = t114
+                Kernel.call_pci_disable_device(v0_pci_dev)
+                v115 = Kernel.offset_i8(v4, 8u64)
+                let v116: u64 = Kernel.read_ptr(v115)
+                let v117: bool = v116 == Kernel.const_null()
+                if v117 { continue(121, 113) } else { continue(118, 113) }
+            }
+            118 => {
+                let v119_flags: u64 = Kernel.call_raw_spin_lock_irqsave(v4)
+                Kernel.write_ptr(Kernel.const_null(), v53)
+                Kernel.call_raw_spin_unlock_irqrestore(v4, v119_flags)
+                let v120: u32 = Kernel.call_v4l2_device_put(v115)
+                continue(129, 118)
+            }
+            121 => {
+                let t122: u32 = match prev { 113 => v114_err, 50 => 4294967291u32, _ => 0 }
+                v122_err = t122
+                let v123: u64 = Kernel.read_ptr(v31)
+                Kernel.call_kfree(v123)
+                continue(124, 121)
+            }
+            124 => {
+                let t125: u32 = match prev { 121 => v122_err, 25 => 4294967284u32, _ => 0 }
+                v125_err = t125
+                let v126: u64 = Kernel.read_ptr(v23)
+                Kernel.call_kfree(v126)
+                continue(127, 124)
+            }
+            127 => {
+                let t128: u32 = match prev { 124 => v125_err, 6 => 4294967284u32, _ => 0 }
+                v128_err = t128
+                Kernel.call_kfree_2(v4)
+                continue(129, 127)
+            }
+            129 => {
+                let t130: u32 = match prev { 127 => v128_err, 118 => v114_err, 106 => 0u32, 2 => 4294967284u32, _ => 0 }
+                let v130: u32 = t130
+                return v130
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_tw686x_remove(v0_pci_dev: u64) needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_pci_dev, 328u64)
+    let v3_dev: u64 = Kernel.read_ptr(v2)
+    let v4: u64 = Kernel.offset_i8(v0_pci_dev, 1028u64)
+    let v5: u32 = Kernel.read_i32_2(v4)
+    let v6: u64 = Kernel.call_free_irq(v5, v3_dev)
+    Kernel.call_tw686x_video_free_2(v3_dev)
+    Kernel.call_tw686x_audio_free_2(v3_dev)
+    let v7: u64 = Kernel.offset_i8(v3_dev, 232u64)
+    let v8: u32 = Kernel.call_timer_delete_sync(v7)
+    let v9: u64 = Kernel.offset_i8(v3_dev, 184u64)
+    let v10: u64 = Kernel.read_ptr(v9)
+    Kernel.call_pci_iounmap(v0_pci_dev, v10)
+    Kernel.call_pci_release_regions(v0_pci_dev)
+    Kernel.call_pci_disable_device(v0_pci_dev)
+    let v11_flags: u64 = Kernel.call_raw_spin_lock_irqsave_2(v3_dev)
+    let v12: u64 = Kernel.offset_i8(v3_dev, 176u64)
+    Kernel.write_ptr(Kernel.const_null(), v12)
+    Kernel.call_raw_spin_unlock_irqrestore_2(v3_dev, v11_flags)
+    let v13: u64 = Kernel.offset_i8(v3_dev, 8u64)
+    let v14: u32 = Kernel.call_v4l2_device_put(v13)
+    return
+}
+
+@overflow(wrap)
+pub fn k_tw686x_dma_delay(v0_t: u64) needs { Kernel } {
+    let v2_dev: u64 = Kernel.offset_i8(v0_t, 18446744073709551384u64)
+    let v3_flags: u64 = Kernel.call_raw_spin_lock_irqsave_2(v2_dev)
+    let v4: u64 = Kernel.offset_i8(v0_t, 40u64)
+    let v5: u32 = Kernel.read_i32(v4)
+    let v6: u64 = Kernel.offset_i8(v0_t, 18446744073709551568u64)
+    let v7: u64 = Kernel.read_ptr(v6)
+    let v8: u64 = Kernel.offset_i8(v7, 40u64)
+    Kernel.asm_movl_0_1(v5, v8)
+    let v9: u64 = Kernel.offset_i8(v0_t, 44u64)
+    let v10: u32 = Kernel.read_i32_2(v9)
+    let v11: u64 = Kernel.read_ptr(v6)
+    let v12: u64 = Kernel.offset_i8(v11, 8u64)
+    Kernel.asm_movl_0_1(v10, v12)
+    Kernel.write_i32(0u32, v4)
+    Kernel.write_i32_2(0u32, v9)
+    Kernel.call_raw_spin_unlock_irqrestore_2(v2_dev, v3_flags)
+    return
+}
+
+@overflow(wrap)
+pub fn k_tw686x_dev_release(v0_v4l2_dev: u64) needs { Kernel } {
+    let v2: u64 = 0
+    let v7: u64 = 0
+    let v13_ch: u64 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2 = Kernel.offset_i8(v0_v4l2_dev, 160u64)
+                let v3: u32 = Kernel.read_i32(v2)
+                let v4: u32 = v3 & 15u32
+                let v5: bool = v4 == 0u32
+                if v5 { continue(18, 1) } else { continue(6, 1) }
+            }
+            6 => {
+                v7 = Kernel.offset_i8(v0_v4l2_dev, 192u64)
+                continue(8, 6)
+            }
+            8 => {
+                let t9: u64 = match prev { 6 => 0u64, 8 => v13_ch, _ => 0 }
+                let v9_ch: u64 = t9
+                let v10: u64 = Kernel.read_ptr(v7)
+                let v11: u64 = Kernel.offset_struct_tw686x_video_channel(v10, v9_ch, 7u32)
+                let v12: u32 = Kernel.call_v4l2_ctrl_handler_free(v11)
+                v13_ch = v9_ch + 1u64
+                let v14: u32 = Kernel.read_i32(v2)
+                let v15: u32 = v14 & 15u32
+                let v16: u64 = v15.to_u64()
+                let v17: bool = v13_ch < v16
+                if v17 { continue(8, 8) } else { continue(18, 8) }
+            }
+            18 => {
+                let v19_dev: u64 = Kernel.offset_i8(v0_v4l2_dev, 18446744073709551608u64)
+                Kernel.call_v4l2_device_unregister(v0_v4l2_dev)
+                let v20: u64 = Kernel.offset_i8(v0_v4l2_dev, 200u64)
+                let v21: u64 = Kernel.read_ptr(v20)
+                Kernel.call_kfree(v21)
+                let v22: u64 = Kernel.offset_i8(v0_v4l2_dev, 192u64)
+                let v23: u64 = Kernel.read_ptr(v22)
+                Kernel.call_kfree(v23)
+                Kernel.call_kfree(v19_dev)
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_tw686x_irq(v0: u32, v1: u64) -> u32 needs { Kernel } {
+    let v3: u64 = 0
+    let v4: u64 = 0
+    let v6_int_status: u32 = 0
+    let v9_fifo_status: u32 = 0
+    let v38_pb_status: u32 = 0
+    let v41_video_requests: u32 = 0
+    let v42: u32 = 0
+    let v43_audio_requests: u32 = 0
+    let v55_flags: u64 = 0
+    let v62: u32 = 0
+    let v69: u32 = 0
+    let v84: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = Kernel.stack_i32(1u32)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v3)
+                v4 = Kernel.offset_i8(v1, 184u64)
+                let v5: u64 = Kernel.read_ptr(v4)
+                v6_int_status = Kernel.asm_movl_1_0(v5)
+                let v7: u64 = Kernel.read_ptr(v4)
+                let v8: u64 = Kernel.offset_i8(v7, 12u64)
+                v9_fifo_status = Kernel.asm_movl_1_0(v8)
+                let v10: bool = v6_int_status == 0u32
+                let v11: bool = v9_fifo_status < 256u32
+                let v12: bool = if v10 { v11 } else { false }
+                if v12 { continue(94, 2) } else { continue(13, 2) }
+            }
+            13 => {
+                let v14: u32 = v6_int_status & 131072u32
+                let v15: bool = v14 == 0u32
+                if v15 { continue(26, 13) } else { continue(16, 13) }
+            }
+            16 => {
+                Kernel.asm_goto_1_jmp_2_l_objtool_nops_this_(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_tw686x(), false)
+                match Kernel.jump_index() {
+                    0 => continue(25, 16)
+                    _ => continue(17, 16)
+                }
+            }
+            17 => {
+                let v18: u64 = Kernel.offset_i8(v1, 176u64)
+                let v19: u64 = Kernel.read_ptr(v18)
+                let v20: u64 = Kernel.offset_i8(v19, 208u64)
+                Kernel.call_dynamic_dev_dbg(Kernel.addr_tw686x_irq_unique_id_ddebug_551(), v20, Kernel.addr_str_37())
+                let v21: u32 = Kernel.read_i32(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_tw686x_2())
+                let v22: u32 = v21 & 1073741824u32
+                let v23: bool = v22 == 0u32
+                if v23 { continue(25, 17) } else { continue(24, 17) }
+            }
+            24 => {
+                Kernel.call_dump_stack()
+                continue(25, 24)
+            }
+            25 => {
+                Kernel.write_i32_2(4294967295u32, v3)
+                continue(54, 25)
+            }
+            26 => {
+                let v27_flags: u64 = Kernel.call_raw_spin_lock_irqsave_2(v1)
+                let v28: u64 = Kernel.read_ptr(v4)
+                let v29: u64 = Kernel.offset_i8(v28, 40u64)
+                let v30_dma_en: u32 = Kernel.asm_movl_1_0(v29)
+                Kernel.call_raw_spin_unlock_irqrestore_2(v1, v27_flags)
+                let v31: u32 = v9_fifo_status ^ 4294967295u32
+                let v32_fifo_ov: u32 = v9_fifo_status >> 24u32
+                let v33_fifo_bad: u32 = v9_fifo_status >> 16u32
+                let v34: u32 = v32_fifo_ov | v33_fifo_bad
+                let v35: u32 = v34 & v31
+                Kernel.write_i32_2(0u32, v3)
+                let v36: u64 = Kernel.read_ptr(v4)
+                let v37: u64 = Kernel.offset_i8(v36, 4u64)
+                v38_pb_status = Kernel.asm_movl_1_0(v37)
+                let v39: u32 = v35 | v6_int_status
+                let v40: u32 = v39 & 255u32
+                v41_video_requests = v40 & v30_dma_en
+                v42 = v30_dma_en & v6_int_status
+                v43_audio_requests = v42 >> 8u32
+                let v44: bool = v41_video_requests == 0u32
+                if v44 { continue(47, 26) } else { continue(45, 26) }
+            }
+            45 => {
+                let v46: u64 = v41_video_requests.to_u64()
+                Kernel.call_tw686x_video_irq(v1, v46, v38_pb_status, v9_fifo_status, v3)
+                continue(47, 45)
+            }
+            47 => {
+                let v48: bool = v42 < 256u32
+                if v48 { continue(51, 47) } else { continue(49, 47) }
+            }
+            49 => {
+                let v50: u64 = v43_audio_requests.to_u64()
+                Kernel.call_tw686x_audio_irq(v1, v50, v38_pb_status)
+                continue(51, 49)
+            }
+            51 => {
+                let v52: u32 = Kernel.read_i32_2(v3)
+                let v53: bool = v52 == 0u32
+                if v53 { continue(94, 51) } else { continue(54, 51) }
+            }
+            54 => {
+                v55_flags = Kernel.call_raw_spin_lock_irqsave_3(v1)
+                let v56: u32 = Kernel.read_i32_2(v3)
+                let v57: u64 = Kernel.read_ptr(v4)
+                let v58: u64 = Kernel.offset_i8(v57, 40u64)
+                let v59: u32 = Kernel.asm_movl_1_0_2(v58)
+                let v60: u64 = Kernel.read_ptr(v4)
+                let v61: u64 = Kernel.offset_i8(v60, 8u64)
+                v62 = Kernel.asm_movl_1_0_2(v61)
+                let v63: u64 = Kernel.offset_i8(v1, 272u64)
+                let v64: u32 = Kernel.read_i32(v63)
+                let v65: u32 = v64 | v59
+                Kernel.write_i32(v65, v63)
+                let v66: u64 = Kernel.offset_i8(v1, 276u64)
+                let v67: u32 = Kernel.read_i32_2(v66)
+                let v68: u32 = v67 | v62
+                Kernel.write_i32_2(v68, v66)
+                v69 = v56 ^ 4294967295u32
+                let v70: u32 = v59 & v69
+                let v71: u64 = Kernel.read_ptr(v4)
+                let v72: u64 = Kernel.offset_i8(v71, 40u64)
+                Kernel.asm_movl_0_1_2(v70, v72)
+                let v73: bool = v70 == 0u32
+                if v73 { continue(74, 54) } else { continue(85, 54) }
+            }
+            74 => {
+                Kernel.asm_goto_1_jmp_2_l_objtool_nops_this_(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_tw686x_3(), false)
+                match Kernel.jump_index() {
+                    0 => continue(83, 74)
+                    _ => continue(75, 74)
+                }
+            }
+            75 => {
+                let v76: u64 = Kernel.offset_i8(v1, 176u64)
+                let v77: u64 = Kernel.read_ptr(v76)
+                let v78: u64 = Kernel.offset_i8(v77, 208u64)
+                Kernel.call_dynamic_dev_dbg_2(Kernel.addr_tw686x_reset_channels_unique_id_ddebug_549(), v78, Kernel.addr_str_39())
+                let v79: u32 = Kernel.read_i32(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_tw686x_4())
+                let v80: u32 = v79 & 1073741824u32
+                let v81: bool = v80 == 0u32
+                if v81 { continue(83, 75) } else { continue(82, 75) }
+            }
+            82 => {
+                Kernel.call_dump_stack_2()
+                continue(83, 82)
+            }
+            83 => {
+                v84 = v62 & 2147483647u32
+                continue(85, 83)
+            }
+            85 => {
+                let t86: u32 = match prev { 83 => v84, 54 => v62, _ => 0 }
+                let v86: u32 = t86
+                let v87: u32 = v86 & v69
+                let v88: u64 = Kernel.read_ptr(v4)
+                let v89: u64 = Kernel.offset_i8(v88, 8u64)
+                Kernel.asm_movl_0_1_2(v87, v89)
+                Kernel.call_raw_spin_unlock_irqrestore_3(v1, v55_flags)
+                let v90: u64 = Kernel.offset_i8(v1, 232u64)
+                let v91: u64 = Kernel.read_volatile_i64(Kernel.addr_jiffies())
+                let v92: u64 = v91 + 100u64
+                let v93: u32 = Kernel.call_mod_timer(v90, v92)
+                continue(94, 85)
+            }
+            94 => {
+                let t95: u32 = match prev { 2 => 0u32, 85 => 1u32, 51 => 1u32, _ => 0 }
+                let v95: u32 = t95
+                Kernel.call_llvm_lifetime_end_p0(4u64, v3)
+                return v95
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: GPL-2.0
+// xfrm_hash.c: Common hash table code.
+//
+// Copyright (C) 2006 David S. Miller (davem@davemloft.net)
+// net/xfrm/xfrm_hash.c
+
+namespace unit_bcb545298067f1a2
+
+pub const text_asm_bsrq_1_0_q: str = "bsrq $$1,$${0:q}"
+
+extern service Kernel {
+    fn call_kmalloc_noprof(a0: u64, a1: u32) -> u64 = "bk_call_kmalloc_noprof"
+    fn addr_hashdist() -> u64 = "bk_addr_hashdist"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn op_trunc_i1(a0: u8) -> bool = "bk_op_trunc_i1"
+    fn call_vzalloc_noprof(a0: u64) -> u64 = "bk_call_vzalloc_noprof"
+    fn asm_bsrq_1_0_q(a0: u64, a1: u32) -> u32 = "bk_asm_bsrq_1_0_q"
+    fn call_get_free_pages_noprof(a0: u32, a1: u32) -> u64 = "bk_call_get_free_pages_noprof"
+    fn op_inttoptr_ptr(a0: u64) -> u64 = "bk_op_inttoptr_ptr"
+    fn call_kfree(a0: u64) = "bk_call_kfree"
+    fn call_vfree(a0: u64) = "bk_call_vfree"
+    fn op_ptrtoint_i64(a0: u64) -> u64 = "bk_op_ptrtoint_i64"
+    fn call_free_pages(a0: u64, a1: u32) = "bk_call_free_pages"
+}
+
+@overflow(wrap)
+pub fn k_xfrm_hash_alloc(v0_sz: u32) -> u64 needs { Kernel } {
+    let v2: u64 = 0
+    let v5: u64 = 0
+    let v10: u64 = 0
+    let v17_n: u64 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2 = v0_sz.to_u64()
+                let v3: bool = v0_sz < 4097u32
+                if v3 { continue(4, 1) } else { continue(6, 1) }
+            }
+            4 => {
+                v5 = Kernel.call_kmalloc_noprof(v2, 3520u32)
+                continue(18, 4)
+            }
+            6 => {
+                let v7: u8 = Kernel.read_i8(Kernel.addr_hashdist())
+                let v8: bool = Kernel.op_trunc_i1(v7)
+                if v8 { continue(9, 6) } else { continue(11, 6) }
+            }
+            9 => {
+                v10 = Kernel.call_vzalloc_noprof(v2)
+                continue(18, 9)
+            }
+            11 => {
+                let v12: u64 = v2 + 18446744073709551615u64
+                let v13: u64 = v12 >> 12u64
+                let v14: u32 = Kernel.asm_bsrq_1_0_q(v13, 4294967295u32)
+                let v15: u32 = v14 + 1u32
+                let v16_res: u64 = Kernel.call_get_free_pages_noprof(11712u32, v15)
+                v17_n = Kernel.op_inttoptr_ptr(v16_res)
+                continue(18, 11)
+            }
+            18 => {
+                let t19: u64 = match prev { 9 => v10, 11 => v17_n, 4 => v5, _ => 0 }
+                let v19_n: u64 = t19
+                return v19_n
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_xfrm_hash_free(v0_n: u64, v1_sz: u32) needs { Kernel } {
+    let v3: u64 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = v1_sz.to_u64()
+                let v4: bool = v1_sz < 4097u32
+                if v4 { continue(5, 2) } else { continue(6, 2) }
+            }
+            5 => {
+                Kernel.call_kfree(v0_n)
+                continue(16, 5)
+            }
+            6 => {
+                let v7: u8 = Kernel.read_i8(Kernel.addr_hashdist())
+                let v8: bool = Kernel.op_trunc_i1(v7)
+                if v8 { continue(9, 6) } else { continue(10, 6) }
+            }
+            9 => {
+                Kernel.call_vfree(v0_n)
+                continue(16, 9)
+            }
+            10 => {
+                let v11: u64 = Kernel.op_ptrtoint_i64(v0_n)
+                let v12: u64 = v3 + 18446744073709551615u64
+                let v13: u64 = v12 >> 12u64
+                let v14: u32 = Kernel.asm_bsrq_1_0_q(v13, 4294967295u32)
+                let v15: u32 = v14 + 1u32
+                Kernel.call_free_pages(v11, v15)
+                continue(16, 10)
+            }
+            16 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+

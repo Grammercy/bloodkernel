@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: GPL-2.0
+//  linux/fs/minix/file.c
+//
+//  Copyright (C) 1991, 1992 Linus Torvalds
+//
+//  minix regular file handling primitives
+// fs/minix/file.c
+
+namespace unit_d2f31b6d9e589ca5
+
+pub const text_asm_anon: str = ""
+
+extern service Kernel {
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn addr_nop_mnt_idmap() -> u64 = "bk_addr_nop_mnt_idmap"
+    fn call_setattr_prepare(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_setattr_prepare"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn read_volatile_i64(a0: u64) -> u64 = "bk_read_volatile_i64"
+    fn asm_anon() = "bk_asm_anon"
+    fn call_inode_newsize_ok(a0: u64, a1: u64) -> u32 = "bk_call_inode_newsize_ok"
+    fn call_truncate_setsize(a0: u64, a1: u64) = "bk_call_truncate_setsize"
+    fn call_minix_truncate(a0: u64) = "bk_call_minix_truncate"
+    fn call_setattr_copy(a0: u64, a1: u64, a2: u64) = "bk_call_setattr_copy"
+    fn call_mark_inode_dirty(a0: u64, a1: u32) = "bk_call_mark_inode_dirty"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub fn init_minix_file_operations() -> (u64, u32, Fill, str, u64, u64, str, str, u64, u64, u64, u64, u64, u64, u64, u64, u64, str, u64, u64, u64, u64, u64, u64, str, u64, u64, u64, u64, u64, u64, u64) { (0, 0, Fill.zero, "generic_file_llseek", 0, 0, "generic_file_read_iter", "generic_file_write_iter", 0, 0, 0, 0, 0, 0, 0, 0, 0, "simple_fsync", 0, 0, 0, 0, 0, 0, "filemap_splice_read", 0, 0, 0, 0, 0, 0, 0) }
+pub fn init_minix_file_operations_at_32() -> (u64, u64, str) { (0, 0, "generic_file_mmap_prepare") }
+pub const init_minix_file_inode_operations: (u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, str, str, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, Fill) = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "minix_setattr", "minix_getattr", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero)
+
+@overflow(wrap)
+pub fn k_minix_setattr(v0: u64, v1_dentry: u64, v2_attr: u64) -> u32 needs { Kernel } {
+    let v5_inode: u64 = 0
+    let v6_error: u32 = 0
+    let v13: u64 = 0
+    let v20_error: u32 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                let v4: u64 = Kernel.offset_i8(v1_dentry, 48u64)
+                v5_inode = Kernel.read_ptr(v4)
+                v6_error = Kernel.call_setattr_prepare(Kernel.addr_nop_mnt_idmap(), v1_dentry, v2_attr)
+                let v7: bool = v6_error == 0u32
+                if v7 { continue(8, 3) } else { continue(25, 3) }
+            }
+            8 => {
+                let v9: u32 = Kernel.read_i32(v2_attr)
+                let v10: u32 = v9 & 8u32
+                let v11: bool = v10 == 0u32
+                if v11 { continue(24, 8) } else { continue(12, 8) }
+            }
+            12 => {
+                v13 = Kernel.offset_i8(v2_attr, 16u64)
+                let v14: u64 = Kernel.read_i64(v13)
+                let v15: u64 = Kernel.offset_i8(v5_inode, 80u64)
+                let v16: u64 = Kernel.read_volatile_i64(v15)
+                Kernel.asm_anon()
+                let v17: bool = v14 == v16
+                if v17 { continue(24, 12) } else { continue(18, 12) }
+            }
+            18 => {
+                let v19: u64 = Kernel.read_i64(v13)
+                v20_error = Kernel.call_inode_newsize_ok(v5_inode, v19)
+                let v21: bool = v20_error == 0u32
+                if v21 { continue(22, 18) } else { continue(25, 18) }
+            }
+            22 => {
+                let v23: u64 = Kernel.read_i64(v13)
+                Kernel.call_truncate_setsize(v5_inode, v23)
+                Kernel.call_minix_truncate(v5_inode)
+                continue(24, 22)
+            }
+            24 => {
+                Kernel.call_setattr_copy(Kernel.addr_nop_mnt_idmap(), v5_inode, v2_attr)
+                Kernel.call_mark_inode_dirty(v5_inode, 112u32)
+                continue(25, 24)
+            }
+            25 => {
+                let t26: u32 = match prev { 24 => 0u32, 3 => v6_error, 18 => v20_error, _ => 0 }
+                let v26: u32 = t26
+                return v26
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

@@ -1,0 +1,812 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// zopt2201.c - Support for IDT ZOPT2201 ambient light and UV B sensor
+//
+// Copyright 2017 Peter Meerwald-Stadler <pmeerw@pmeerw.net>
+//
+// Datasheet: https://www.idt.com/document/dst/zopt2201-datasheet
+// 7-bit I2C slave addresses 0x53 (default) or 0x52 (programmed)
+//
+// TODO: interrupt support, ALS/UVB raw mode
+// drivers/iio/light/zopt2201.c
+
+namespace unit_bad8a2eb7743f
+
+extern service Kernel {
+    fn addr_this_module() -> u64 = "bk_addr_this_module"
+    fn addr_zopt2201_driver() -> u64 = "bk_addr_zopt2201_driver"
+    fn call_i2c_register_driver(a0: u64, a1: u64) -> u32 = "bk_call_i2c_register_driver"
+    fn call_i2c_del_driver(a0: u64) = "bk_call_i2c_del_driver"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn call_indirect(a0: u64, a1: u64) -> u32 = "bk_call_indirect"
+    fn call_i2c_smbus_read_byte_data(a0: u64, a1: u8) -> u32 = "bk_call_i2c_smbus_read_byte_data"
+    fn call_devm_iio_device_alloc(a0: u64, a1: u32) -> u64 = "bk_call_devm_iio_device_alloc"
+    fn const_null() -> u64 = "bk_const_null"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn call_mutex_init_generic(a0: u64) = "bk_call_mutex_init_generic"
+    fn addr_zopt2201_info() -> u64 = "bk_addr_zopt2201_info"
+    fn addr_zopt2201_channels() -> u64 = "bk_addr_zopt2201_channels"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+    fn call_i2c_smbus_write_byte_data(a0: u64, a1: u8, a2: u8) -> u32 = "bk_call_i2c_smbus_write_byte_data"
+    fn write_i8_2(a0: u8, a1: u64) = "bk_write_i8_2"
+    fn write_i8_3(a0: u8, a1: u64) = "bk_write_i8_3"
+    fn call_devm_iio_device_register(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_devm_iio_device_register"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn call_zopt2201_read(a0: u64, a1: u8) -> u32 = "bk_call_zopt2201_read"
+    fn write_i32_2(a0: u32, a1: u64) = "bk_write_i32_2"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn addr_zopt2201_resolution() -> u64 = "bk_addr_zopt2201_resolution"
+    fn offset_6_x_struct_anon_39(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_6_x_struct_anon_39"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn read_i8_2(a0: u64) -> u8 = "bk_read_i8_2"
+    fn addr_zopt2201_gain_uvb() -> u64 = "bk_addr_zopt2201_gain_uvb"
+    fn offset_5_x_struct_anon_40(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_5_x_struct_anon_40"
+    fn read_i32_2(a0: u64) -> u32 = "bk_read_i32_2"
+    fn addr_zopt2201_gain_als() -> u64 = "bk_addr_zopt2201_gain_als"
+    fn offset_5_x_struct_anon_41(a0: u64, a1: u64, a2: u64, a3: u32) -> u64 = "bk_offset_5_x_struct_anon_41"
+    fn offset_5_x_struct_anon_40_2(a0: u64, a1: u64, a2: u64, a3: u32) -> u64 = "bk_offset_5_x_struct_anon_40_2"
+    fn read_i32_3(a0: u64) -> u32 = "bk_read_i32_3"
+    fn op_sext_i64(a0: u32) -> u64 = "bk_op_sext_i64"
+    fn op_sdiv_i64(a0: u64, a1: u64) -> u64 = "bk_op_sdiv_i64"
+    fn op_srem_i64(a0: u64, a1: u64) -> u64 = "bk_op_srem_i64"
+    fn offset_6_x_struct_anon_39_2(a0: u64, a1: u64, a2: u64, a3: u32) -> u64 = "bk_offset_6_x_struct_anon_39_2"
+    fn call_mutex_lock(a0: u64) = "bk_call_mutex_lock"
+    fn read_i8_3(a0: u64) -> u8 = "bk_read_i8_3"
+    fn addr_zopt2201_scale_als() -> u64 = "bk_addr_zopt2201_scale_als"
+    fn offset_22_x_struct_zopt2201_scale(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_22_x_struct_zopt2201_scale"
+    fn offset_struct_zopt2201_scale(a0: u64, a1: u64) -> u64 = "bk_offset_struct_zopt2201_scale"
+    fn read_i8_4(a0: u64) -> u8 = "bk_read_i8_4"
+    fn addr_zopt2201_scale_uvb() -> u64 = "bk_addr_zopt2201_scale_uvb"
+    fn call_mutex_unlock(a0: u64) = "bk_call_mutex_unlock"
+    fn addr_str_6() -> u64 = "bk_addr_str_6"
+    fn call_scnprintf(a0: u64, a1: u64, a2: u64, a3: u64) -> u32 = "bk_call_scnprintf"
+    fn addr_str_10() -> u64 = "bk_addr_str_10"
+    fn call_scnprintf_2(a0: u64, a1: u64, a2: u64, a3: u32, a4: u32) -> u32 = "bk_call_scnprintf_2"
+    fn stack_3_x_i8(a0: u32) -> u64 = "bk_stack_3_x_i8"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn call_llvm_memset_p0_i64(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64"
+    fn const_undef() -> u32 = "bk_const_undef"
+    fn call_usleep_range_state(a0: u64, a1: u64, a2: u32) = "bk_call_usleep_range_state"
+    fn call_msleep(a0: u32) = "bk_call_msleep"
+    fn call_i2c_smbus_read_i2c_block_data(a0: u64, a1: u8, a2: u8, a3: u64) -> u32 = "bk_call_i2c_smbus_read_i2c_block_data"
+    fn call_i2c_smbus_write_byte_data_2(a0: u64, a1: u8, a2: u8) -> u32 = "bk_call_i2c_smbus_write_byte_data_2"
+    fn read_i16(a0: u64) -> u16 = "bk_read_i16"
+    fn offset_i8_2(a0: u64, a1: u64) -> u64 = "bk_offset_i8_2"
+    fn call_mutex_unlock_2(a0: u64) = "bk_call_mutex_unlock_2"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_unique_id_addressable_init_module_528: str = "init_module"
+pub const init_unique_id_addressable_cleanup_module_529: str = "cleanup_module"
+pub const init_unique_id_modinfo_530: str = "author=Peter Meerwald-Stadler <pmeerw@pmeerw.net>\x00"
+pub const init_unique_id_modinfo_531: str = "description=IDT ZOPT2201 ambient light and UV B sensor driver\x00"
+pub const init_unique_id_modinfo_532: str = "license=GPL\x00"
+pub const init_mod_device_table_kmod_zopt2201_i2c_zopt2201_id: (str, Fill, u64, Fill) = ("zopt2201\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, 0, Fill.zero)
+pub const init_str: str = "zopt2201\x00"
+pub fn init_zopt2201_driver() -> (u32, Fill, str, u64, u64, u64, u64, str, u64, u64, u64, u8, Fill, u32, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, Fill, str, u64, u64, Fill, u32) { (0, Fill.zero, "zopt2201_probe", 0, 0, 0, 0, ".str", 0, 0, 0, 0, Fill.zero, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero, "__mod_device_table__kmod_zopt2201__i2c__zopt2201_id", 0, 0, Fill.zero, 0) }
+pub const init_zopt2201_driver_at_33: Fill = Fill.zero
+pub const init_zopt2201_info: (u64, str, str, u64, u64, str, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64) = (0, "zopt2201_attribute_group", "zopt2201_read_raw", 0, 0, "zopt2201_write_raw", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+pub const init_zopt2201_attribute_group: (u64, Fill, u64, u64, str, u64) = (0, Fill.zero, 0, 0, "zopt2201_attributes", 0)
+pub const init_zopt2201_attributes: (str, str, str, u64) = ("iio_dev_attr_integration_time_available", "iio_dev_attr_in_illuminance_scale_available", "iio_dev_attr_in_intensity_uv_scale_available", 0)
+pub const init_str_4: str = "integration_time_available\x00"
+pub const init_iio_dev_attr_integration_time_available: (str, u16, Fill, str, Fill, u64, Fill, u64, u64) = (".str.4", 292, Fill.zero, "zopt2201_show_int_time_available", Fill.zero, 0, Fill.zero, 0, 0)
+pub const init_str_6: str = "0.%06lu \x00"
+pub const init_zopt2201_resolution: (u32, Fill, u64, u32, Fill, u64, u32, Fill, u64, u32, Fill, u64, u32, Fill, u64, u32, Fill, u64) = (20, Fill.zero, 400000, 19, Fill.zero, 200000, 18, Fill.zero, 100000, 17, Fill.zero, 50000, 16, Fill.zero, 25000, 13, Fill.zero, 3125)
+pub const init_str_8: str = "in_illuminance_scale_available\x00"
+pub const init_iio_dev_attr_in_illuminance_scale_available: (str, u16, Fill, str, Fill, u64, Fill, u64, u64) = (".str.8", 292, Fill.zero, "zopt2201_show_als_scale_avail", Fill.zero, 0, Fill.zero, 0, 0)
+pub const init_str_10: str = "%d.%06u \x00"
+pub fn init_zopt2201_scale_als() -> (u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32) { (19, 200000, 0, 5, Fill.zero, 6, 400000, 1, 5, Fill.zero, 3, 200000, 2, 5, Fill.zero, 2, 400000, 0, 4, Fill.zero, 2, 133333, 3, 5, Fill.zero, 1, 200000, 0, 3, Fill.zero, 1, 66666) }
+pub fn init_zopt2201_scale_als_at_32() -> (u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8) { (4, 5, Fill.zero, 0, 800000, 1, 4, Fill.zero, 0, 600000, 0, 2, Fill.zero, 0, 400000, 2, 4, Fill.zero, 0, 300000, 0, 1, Fill.zero, 0, 266666, 3, 4, Fill.zero, 0, 200000, 2, 3) }
+pub fn init_zopt2201_scale_als_at_64() -> (Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32) { (Fill.zero, 0, 150000, 0, 0, Fill.zero, 0, 133333, 4, 4, Fill.zero, 0, 100000, 2, 2, Fill.zero, 0, 66666, 4, 3, Fill.zero, 0, 50000, 2, 1, Fill.zero, 0, 33333, 4, 2, Fill.zero, 0) }
+pub fn init_zopt2201_scale_als_at_96() -> (u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill) { (25000, 2, 0, Fill.zero, 0, 16666, 4, 1, Fill.zero, 0, 8333, 4, 0, Fill.zero) }
+pub const init_str_12: str = "in_intensity_uv_scale_available\x00"
+pub const init_iio_dev_attr_in_intensity_uv_scale_available: (str, u16, Fill, str, Fill, u64, Fill, u64, u64) = (".str.12", 292, Fill.zero, "zopt2201_show_uvb_scale_avail", Fill.zero, 0, Fill.zero, 0, 0)
+pub fn init_zopt2201_scale_uvb() -> (u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32) { (0, 460800, 0, 5, Fill.zero, 0, 153600, 1, 5, Fill.zero, 0, 76800, 2, 5, Fill.zero, 0, 57600, 0, 4, Fill.zero, 0, 51200, 3, 5, Fill.zero, 0, 28800, 0, 3, Fill.zero, 0, 25600) }
+pub fn init_zopt2201_scale_uvb_at_32() -> (u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8) { (4, 5, Fill.zero, 0, 19200, 1, 4, Fill.zero, 0, 14400, 0, 2, Fill.zero, 0, 9600, 2, 4, Fill.zero, 0, 7200, 0, 1, Fill.zero, 0, 6400, 3, 4, Fill.zero, 0, 4800, 2, 3) }
+pub fn init_zopt2201_scale_uvb_at_64() -> (Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32) { (Fill.zero, 0, 3600, 0, 0, Fill.zero, 0, 3200, 4, 4, Fill.zero, 0, 2400, 2, 2, Fill.zero, 0, 1600, 4, 3, Fill.zero, 0, 1200, 2, 1, Fill.zero, 0, 800, 4, 2, Fill.zero, 0) }
+pub fn init_zopt2201_scale_uvb_at_96() -> (u32, u8, u8, Fill, u32, u32, u8, u8, Fill, u32, u32, u8, u8, Fill) { (600, 2, 0, Fill.zero, 0, 400, 4, 1, Fill.zero, 0, 200, 4, 0, Fill.zero) }
+pub fn init_zopt2201_gain_uvb() -> Vec<u32> { [1, 460800, 3, 153600, 6, 76800, 9, 51200, 18, 25600] }
+pub fn init_zopt2201_gain_als() -> Vec<u32> { [1, 19200000, 3, 6400000, 6, 3200000, 9, 2133333, 18, 1066666] }
+pub fn init_zopt2201_channels() -> (u32, u32, u32, Fill, u64, u32, Fill, Fill, u64, u64, u64, u64, u64, u64, u64, u64, u64, u32, Fill, u64, u64, u64, u8, Fill, u32, u32, u32, Fill, u64, u32, Fill, Fill) { (6, 0, 0, Fill.zero, 13, 0, Fill.zero, Fill.zero, 5, 0, 0, 0, 0, 0, 262144, 0, 0, 0, Fill.zero, 0, 0, 0, 0, Fill.zero, 7, 0, 36, Fill.zero, 16, 0, Fill.zero, Fill.zero) }
+pub fn init_zopt2201_channels_at_32() -> (u64, u64, u64, u64, u64, u64, u64, u64, u64, u32, Fill, u64, u64, u64, u8, Fill, u32, u32, u32, Fill, u64, u32, Fill, Fill, u64, u64, u64, u64, u64, u64, u64, u64) { (5, 0, 0, 0, 0, 0, 262144, 0, 0, 0, Fill.zero, 0, 0, 0, 1, Fill.zero, 27, 0, 0, Fill.zero, 0, 0, Fill.zero, Fill.zero, 2, 0, 0, 0, 0, 0, 0, 0) }
+pub fn init_zopt2201_channels_at_64() -> (u64, u32, Fill, u64, u64, u64, u8, Fill) { (0, 0, Fill.zero, 0, 0, 0, 0, Fill.zero) }
+
+@overflow(wrap)
+pub fn k_init_module() -> u32 needs { Kernel } {
+    let v1: u32 = Kernel.call_i2c_register_driver(Kernel.addr_this_module(), Kernel.addr_zopt2201_driver())
+    return v1
+}
+
+@overflow(wrap)
+pub fn k_cleanup_module() needs { Kernel } {
+    Kernel.call_i2c_del_driver(Kernel.addr_zopt2201_driver())
+    return
+}
+
+@overflow(wrap)
+pub fn k_zopt2201_probe(v0_client: u64) -> u32 needs { Kernel } {
+    let v12_ret: u32 = 0
+    let v17: u64 = 0
+    let v18_indio_dev: u64 = 0
+    let v22_data: u64 = 0
+    let v31: u32 = 0
+    let v36: u32 = 0
+    let v40: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.offset_i8(v0_client, 24u64)
+                let v3: u64 = Kernel.read_ptr(v2)
+                let v4: u64 = Kernel.offset_i8(v3, 16u64)
+                let v5: u64 = Kernel.read_ptr(v4)
+                let v6: u64 = Kernel.offset_i8(v5, 32u64)
+                let v7: u64 = Kernel.read_ptr(v6)
+                let v8: u32 = Kernel.call_indirect(v7, v3)
+                let v9: u32 = v8 & 67108864u32
+                let v10: bool = v9 == 0u32
+                if v10 { continue(41, 1) } else { continue(11, 1) }
+            }
+            11 => {
+                v12_ret = Kernel.call_i2c_smbus_read_byte_data(v0_client, 6u8)
+                let v13: bool = v12_ret.to_i32() < 0u32.to_i32()
+                if v13 { continue(41, 11) } else { continue(14, 11) }
+            }
+            14 => {
+                let v15: bool = v12_ret == 178u32
+                if v15 { continue(16, 14) } else { continue(41, 14) }
+            }
+            16 => {
+                v17 = Kernel.offset_i8(v0_client, 32u64)
+                v18_indio_dev = Kernel.call_devm_iio_device_alloc(v17, 40u32)
+                let v19: bool = v18_indio_dev == Kernel.const_null()
+                if v19 { continue(41, 16) } else { continue(20, 16) }
+            }
+            20 => {
+                let v21: u64 = Kernel.offset_i8(v18_indio_dev, 944u64)
+                v22_data = Kernel.read_ptr(v21)
+                let v23: u64 = Kernel.offset_i8(v0_client, 152u64)
+                Kernel.write_ptr(v18_indio_dev, v23)
+                Kernel.write_ptr(v0_client, v22_data)
+                let v24: u64 = Kernel.offset_i8(v22_data, 8u64)
+                Kernel.call_mutex_init_generic(v24)
+                let v25: u64 = Kernel.offset_i8(v18_indio_dev, 928u64)
+                Kernel.write_ptr(Kernel.addr_zopt2201_info(), v25)
+                let v26: u64 = Kernel.offset_i8(v18_indio_dev, 896u64)
+                Kernel.write_ptr(Kernel.addr_zopt2201_channels(), v26)
+                let v27: u64 = Kernel.offset_i8(v18_indio_dev, 904u64)
+                Kernel.write_i32(3u32, v27)
+                let v28: u64 = Kernel.offset_i8(v18_indio_dev, 912u64)
+                Kernel.write_ptr(Kernel.addr_str(), v28)
+                Kernel.write_i32(1u32, v18_indio_dev)
+                let v29: u64 = Kernel.offset_i8(v22_data, 34u64)
+                Kernel.write_i8(2u8, v29)
+                let v30: u64 = Kernel.read_ptr(v22_data)
+                v31 = Kernel.call_i2c_smbus_write_byte_data(v30, 4u8, 34u8)
+                let v32: bool = v31.to_i32() < 0u32.to_i32()
+                if v32 { continue(41, 20) } else { continue(33, 20) }
+            }
+            33 => {
+                let v34: u64 = Kernel.offset_i8(v22_data, 33u64)
+                Kernel.write_i8_2(2u8, v34)
+                let v35: u64 = Kernel.read_ptr(v22_data)
+                v36 = Kernel.call_i2c_smbus_write_byte_data(v35, 5u8, 1u8)
+                let v37: bool = v36.to_i32() < 0u32.to_i32()
+                if v37 { continue(41, 33) } else { continue(38, 33) }
+            }
+            38 => {
+                let v39: u64 = Kernel.offset_i8(v22_data, 32u64)
+                Kernel.write_i8_3(1u8, v39)
+                v40 = Kernel.call_devm_iio_device_register(v17, v18_indio_dev, Kernel.addr_this_module())
+                continue(41, 38)
+            }
+            41 => {
+                let t42: u32 = match prev { 38 => v40, 1 => 4294967201u32, 11 => v12_ret, 14 => 4294967277u32, 16 => 4294967284u32, 20 => v31, 33 => v36, _ => 0 }
+                let v42: u32 = t42
+                return v42
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_zopt2201_read_raw(v0_indio_dev: u64, v1_chan: u64, v2_val: u64, v3_val2: u64, v4_mask: u64) -> u32 needs { Kernel } {
+    let v7_data: u64 = 0
+    let v12_ret: u32 = 0
+    let v16_ret: u32 = 0
+    let v40: u64 = 0
+    let v45: u64 = 0
+    loop (pc: u32 = 5, prev: u32 = 5) {
+        match pc {
+            5 => {
+                let v6: u64 = Kernel.offset_i8(v0_indio_dev, 944u64)
+                v7_data = Kernel.read_ptr(v6)
+                match v4_mask {
+                    0 => continue(8, 5)
+                    1 => continue(15, 5)
+                    2 => continue(33, 5)
+                    18 => continue(65, 5)
+                    _ => continue(72, 5)
+                }
+            }
+            8 => {
+                let v9: u64 = Kernel.offset_i8(v1_chan, 16u64)
+                let v10: u64 = Kernel.read_i64(v9)
+                let v11: u8 = v10.to_u8()
+                v12_ret = Kernel.call_zopt2201_read(v7_data, v11)
+                let v13: bool = v12_ret.to_i32() < 0u32.to_i32()
+                if v13 { continue(72, 8) } else { continue(14, 8) }
+            }
+            14 => {
+                Kernel.write_i32_2(v12_ret, v2_val)
+                continue(72, 14)
+            }
+            15 => {
+                v16_ret = Kernel.call_zopt2201_read(v7_data, 16u8)
+                let v17: bool = v16_ret.to_i32() < 0u32.to_i32()
+                if v17 { continue(72, 15) } else { continue(18, 15) }
+            }
+            18 => {
+                let v19: u32 = v16_ret * 18u32
+                let v20: u64 = Kernel.offset_i8(v7_data, 33u64)
+                let v21: u8 = Kernel.read_i8(v20)
+                let v22: u64 = v21.to_u64()
+                let v23: u64 = Kernel.offset_6_x_struct_anon_39(Kernel.addr_zopt2201_resolution(), 0u64, v22)
+                let v24: u32 = Kernel.read_i32(v23)
+                let v25: u32 = 20u32 - v24
+                let v26: u32 = v19 << v25
+                let v27: u64 = Kernel.offset_i8(v7_data, 32u64)
+                let v28: u8 = Kernel.read_i8_2(v27)
+                let v29: u64 = v28.to_u64()
+                let v30: u64 = Kernel.offset_5_x_struct_anon_40(Kernel.addr_zopt2201_gain_uvb(), 0u64, v29)
+                let v31: u32 = Kernel.read_i32_2(v30)
+                let v32: u32 = v26 / v31
+                Kernel.write_i32_2(v32, v2_val)
+                continue(72, 18)
+            }
+            33 => {
+                let v34: u64 = Kernel.offset_i8(v1_chan, 16u64)
+                let v35: u64 = Kernel.read_i64(v34)
+                match v35 {
+                    13 => continue(36, 33)
+                    16 => continue(41, 33)
+                    _ => continue(72, 33)
+                }
+            }
+            36 => {
+                let v37: u64 = Kernel.offset_i8(v7_data, 32u64)
+                let v38: u8 = Kernel.read_i8_2(v37)
+                let v39: u64 = v38.to_u64()
+                v40 = Kernel.offset_5_x_struct_anon_41(Kernel.addr_zopt2201_gain_als(), 0u64, v39, 1u32)
+                continue(46, 36)
+            }
+            41 => {
+                let v42: u64 = Kernel.offset_i8(v7_data, 32u64)
+                let v43: u8 = Kernel.read_i8_2(v42)
+                let v44: u64 = v43.to_u64()
+                v45 = Kernel.offset_5_x_struct_anon_40_2(Kernel.addr_zopt2201_gain_uvb(), 0u64, v44, 1u32)
+                continue(46, 41)
+            }
+            46 => {
+                let t47: u64 = match prev { 41 => v45, 36 => v40, _ => 0 }
+                let v47: u64 = t47
+                let v48: u32 = Kernel.read_i32_3(v47)
+                Kernel.write_i32_2(v48, v2_val)
+                Kernel.write_i32_2(1000000u32, v3_val2)
+                let v49: u64 = Kernel.offset_i8(v7_data, 33u64)
+                let v50: u8 = Kernel.read_i8(v49)
+                let v51: u64 = v50.to_u64()
+                let v52: u64 = Kernel.offset_6_x_struct_anon_39(Kernel.addr_zopt2201_resolution(), 0u64, v51)
+                let v53: u32 = Kernel.read_i32(v52)
+                let v54: u32 = v53 + 4294967283u32
+                let v55: u32 = 1000000u32 << v54
+                Kernel.write_i32_2(v55, v3_val2)
+                let v56: u32 = Kernel.read_i32_3(v2_val)
+                let v57: u64 = Kernel.op_sext_i64(v56)
+                let v58: u64 = v57 * 1000000u64
+                let v59: u64 = Kernel.op_sext_i64(v55)
+                let v60_tmp: u64 = Kernel.op_sdiv_i64(v58, v59)
+                let v61: u64 = Kernel.op_srem_i64(v60_tmp, 1000000u64)
+                let v62: u32 = v61.to_u32()
+                Kernel.write_i32_2(v62, v3_val2)
+                let v63: u64 = Kernel.op_sdiv_i64(v57, v59)
+                let v64: u32 = v63.to_u32()
+                Kernel.write_i32_2(v64, v2_val)
+                continue(72, 46)
+            }
+            65 => {
+                Kernel.write_i32_2(0u32, v2_val)
+                let v66: u64 = Kernel.offset_i8(v7_data, 33u64)
+                let v67: u8 = Kernel.read_i8(v66)
+                let v68: u64 = v67.to_u64()
+                let v69: u64 = Kernel.offset_6_x_struct_anon_39_2(Kernel.addr_zopt2201_resolution(), 0u64, v68, 1u32)
+                let v70: u64 = Kernel.read_i64(v69)
+                let v71: u32 = v70.to_u32()
+                Kernel.write_i32_2(v71, v3_val2)
+                continue(72, 65)
+            }
+            72 => {
+                let t73: u32 = match prev { 14 => 1u32, 18 => 1u32, 46 => 2u32, 65 => 2u32, 8 => v12_ret, 15 => v16_ret, 33 => 4294967274u32, 5 => 4294967274u32, _ => 0 }
+                let v73: u32 = t73
+                return v73
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_zopt2201_write_raw(v0_indio_dev: u64, v1_chan: u64, v2_val: u32, v3_val2: u32, v4_mask: u64) -> u32 needs { Kernel } {
+    let v7_data: u64 = 0
+    let v17: u8 = 0
+    let v18: u64 = 0
+    let v24: u32 = 0
+    let v32: u64 = 0
+    let v33: u64 = 0
+    let v42: u64 = 0
+    let v44: u64 = 0
+    let v46: u8 = 0
+    let v52: u32 = 0
+    let v57: u8 = 0
+    let v59: u32 = 0
+    let v64: u64 = 0
+    let v65: u64 = 0
+    let v73: u64 = 0
+    let v76: u64 = 0
+    let v77: u64 = 0
+    let v86: u64 = 0
+    let v88: u64 = 0
+    let v90: u8 = 0
+    let v96: u32 = 0
+    let v101: u8 = 0
+    let v103: u32 = 0
+    let v108: u64 = 0
+    let v109: u64 = 0
+    let v117: u64 = 0
+    let v121: u32 = 0
+    loop (pc: u32 = 5, prev: u32 = 5) {
+        match pc {
+            5 => {
+                let v6: u64 = Kernel.offset_i8(v0_indio_dev, 944u64)
+                v7_data = Kernel.read_ptr(v6)
+                match v4_mask {
+                    18 => continue(8, 5)
+                    2 => continue(28, 5)
+                    _ => continue(122, 5)
+                }
+            }
+            8 => {
+                let v9: bool = v2_val == 0u32
+                if v9 { continue(10, 8) } else { continue(122, 8) }
+            }
+            10 => {
+                match v3_val2 {
+                    400000 => continue(16, 10)
+                    200000 => continue(11, 10)
+                    100000 => continue(12, 10)
+                    50000 => continue(13, 10)
+                    25000 => continue(14, 10)
+                    3125 => continue(15, 10)
+                    _ => continue(122, 10)
+                }
+            }
+            11 => {
+                continue(16, 11)
+            }
+            12 => {
+                continue(16, 12)
+            }
+            13 => {
+                continue(16, 13)
+            }
+            14 => {
+                continue(16, 14)
+            }
+            15 => {
+                continue(16, 15)
+            }
+            16 => {
+                let t17: u8 = match prev { 10 => 0u8, 11 => 1u8, 12 => 2u8, 13 => 3u8, 14 => 4u8, 15 => 5u8, _ => 0 }
+                v17 = t17
+                v18 = Kernel.offset_i8(v7_data, 8u64)
+                Kernel.call_mutex_lock(v18)
+                let v19: u64 = Kernel.read_ptr(v7_data)
+                let v20: u8 = v17 << 4u8
+                let v21: u64 = Kernel.offset_i8(v7_data, 34u64)
+                let v22: u8 = Kernel.read_i8_3(v21)
+                let v23: u8 = v22 | v20
+                v24 = Kernel.call_i2c_smbus_write_byte_data(v19, 4u8, v23)
+                let v25: bool = v24.to_i32() < 0u32.to_i32()
+                if v25 { continue(119, 16) } else { continue(26, 16) }
+            }
+            26 => {
+                let v27: u64 = Kernel.offset_i8(v7_data, 33u64)
+                Kernel.write_i8_2(v17, v27)
+                continue(119, 26)
+            }
+            28 => {
+                let v29: u64 = Kernel.offset_i8(v1_chan, 16u64)
+                let v30: u64 = Kernel.read_i64(v29)
+                match v30 {
+                    13 => continue(31, 28)
+                    16 => continue(75, 28)
+                    _ => continue(122, 28)
+                }
+            }
+            31 => {
+                let t32: u64 = match prev { 72 => v73, 28 => 0u64, _ => 0 }
+                v32 = t32
+                v33 = Kernel.offset_22_x_struct_zopt2201_scale(Kernel.addr_zopt2201_scale_als(), 0u64, v32)
+                let v34: u32 = Kernel.read_i32_2(v33)
+                let v35: bool = v2_val == v34
+                if v35 { continue(36, 31) } else { continue(63, 31) }
+            }
+            36 => {
+                let v37: u64 = Kernel.offset_i8(v33, 4u64)
+                let v38: u32 = Kernel.read_i32_3(v37)
+                let v39: bool = v3_val2 == v38
+                if v39 { continue(40, 36) } else { continue(63, 36) }
+            }
+            40 => {
+                let t41: u64 = match prev { 36 => v32, 68 => v64, _ => 0 }
+                let v41: u64 = t41
+                v42 = Kernel.offset_i8(v7_data, 8u64)
+                Kernel.call_mutex_lock(v42)
+                let v43: u64 = v41 & 4294967295u64
+                v44 = Kernel.offset_struct_zopt2201_scale(Kernel.addr_zopt2201_scale_als(), v43)
+                let v45: u64 = Kernel.offset_i8(v44, 9u64)
+                v46 = Kernel.read_i8(v45)
+                let v47: u64 = Kernel.read_ptr(v7_data)
+                let v48: u8 = v46 << 4u8
+                let v49: u64 = Kernel.offset_i8(v7_data, 34u64)
+                let v50: u8 = Kernel.read_i8_3(v49)
+                let v51: u8 = v50 | v48
+                v52 = Kernel.call_i2c_smbus_write_byte_data(v47, 4u8, v51)
+                let v53: bool = v52.to_i32() < 0u32.to_i32()
+                if v53 { continue(119, 40) } else { continue(54, 40) }
+            }
+            54 => {
+                let v55: u64 = Kernel.offset_i8(v7_data, 33u64)
+                Kernel.write_i8_2(v46, v55)
+                let v56: u64 = Kernel.offset_i8(v44, 8u64)
+                v57 = Kernel.read_i8_4(v56)
+                let v58: u64 = Kernel.read_ptr(v7_data)
+                v59 = Kernel.call_i2c_smbus_write_byte_data(v58, 5u8, v57)
+                let v60: bool = v59.to_i32() < 0u32.to_i32()
+                if v60 { continue(119, 54) } else { continue(61, 54) }
+            }
+            61 => {
+                let v62: u64 = Kernel.offset_i8(v7_data, 32u64)
+                Kernel.write_i8_3(v57, v62)
+                continue(119, 61)
+            }
+            63 => {
+                v64 = v32 | 1u64
+                v65 = Kernel.offset_22_x_struct_zopt2201_scale(Kernel.addr_zopt2201_scale_als(), 0u64, v64)
+                let v66: u32 = Kernel.read_i32_3(v65)
+                let v67: bool = v2_val == v66
+                if v67 { continue(68, 63) } else { continue(72, 63) }
+            }
+            68 => {
+                let v69: u64 = Kernel.offset_i8(v65, 4u64)
+                let v70: u32 = Kernel.read_i32_2(v69)
+                let v71: bool = v3_val2 == v70
+                if v71 { continue(40, 68) } else { continue(72, 68) }
+            }
+            72 => {
+                v73 = v32 + 2u64
+                let v74: bool = v73 == 22u64
+                if v74 { continue(122, 72) } else { continue(31, 72) }
+            }
+            75 => {
+                let t76: u64 = match prev { 116 => v117, 28 => 0u64, _ => 0 }
+                v76 = t76
+                v77 = Kernel.offset_22_x_struct_zopt2201_scale(Kernel.addr_zopt2201_scale_uvb(), 0u64, v76)
+                let v78: u32 = Kernel.read_i32_2(v77)
+                let v79: bool = v2_val == v78
+                if v79 { continue(80, 75) } else { continue(107, 75) }
+            }
+            80 => {
+                let v81: u64 = Kernel.offset_i8(v77, 4u64)
+                let v82: u32 = Kernel.read_i32_3(v81)
+                let v83: bool = v3_val2 == v82
+                if v83 { continue(84, 80) } else { continue(107, 80) }
+            }
+            84 => {
+                let t85: u64 = match prev { 80 => v76, 112 => v108, _ => 0 }
+                let v85: u64 = t85
+                v86 = Kernel.offset_i8(v7_data, 8u64)
+                Kernel.call_mutex_lock(v86)
+                let v87: u64 = v85 & 4294967295u64
+                v88 = Kernel.offset_struct_zopt2201_scale(Kernel.addr_zopt2201_scale_uvb(), v87)
+                let v89: u64 = Kernel.offset_i8(v88, 9u64)
+                v90 = Kernel.read_i8(v89)
+                let v91: u64 = Kernel.read_ptr(v7_data)
+                let v92: u8 = v90 << 4u8
+                let v93: u64 = Kernel.offset_i8(v7_data, 34u64)
+                let v94: u8 = Kernel.read_i8_3(v93)
+                let v95: u8 = v94 | v92
+                v96 = Kernel.call_i2c_smbus_write_byte_data(v91, 4u8, v95)
+                let v97: bool = v96.to_i32() < 0u32.to_i32()
+                if v97 { continue(119, 84) } else { continue(98, 84) }
+            }
+            98 => {
+                let v99: u64 = Kernel.offset_i8(v7_data, 33u64)
+                Kernel.write_i8_2(v90, v99)
+                let v100: u64 = Kernel.offset_i8(v88, 8u64)
+                v101 = Kernel.read_i8_4(v100)
+                let v102: u64 = Kernel.read_ptr(v7_data)
+                v103 = Kernel.call_i2c_smbus_write_byte_data(v102, 5u8, v101)
+                let v104: bool = v103.to_i32() < 0u32.to_i32()
+                if v104 { continue(119, 98) } else { continue(105, 98) }
+            }
+            105 => {
+                let v106: u64 = Kernel.offset_i8(v7_data, 32u64)
+                Kernel.write_i8_3(v101, v106)
+                continue(119, 105)
+            }
+            107 => {
+                v108 = v76 | 1u64
+                v109 = Kernel.offset_22_x_struct_zopt2201_scale(Kernel.addr_zopt2201_scale_uvb(), 0u64, v108)
+                let v110: u32 = Kernel.read_i32_3(v109)
+                let v111: bool = v2_val == v110
+                if v111 { continue(112, 107) } else { continue(116, 107) }
+            }
+            112 => {
+                let v113: u64 = Kernel.offset_i8(v109, 4u64)
+                let v114: u32 = Kernel.read_i32_2(v113)
+                let v115: bool = v3_val2 == v114
+                if v115 { continue(84, 112) } else { continue(116, 112) }
+            }
+            116 => {
+                v117 = v76 + 2u64
+                let v118: bool = v117 == 22u64
+                if v118 { continue(122, 116) } else { continue(75, 116) }
+            }
+            119 => {
+                let t120: u64 = match prev { 26 => v18, 16 => v18, 61 => v42, 54 => v42, 40 => v42, 105 => v86, 98 => v86, 84 => v86, _ => 0 }
+                let t121: u32 = match prev { 26 => 0u32, 16 => v24, 61 => 0u32, 54 => v59, 40 => v52, 105 => 0u32, 98 => v103, 84 => v96, _ => 0 }
+                let v120: u64 = t120
+                v121 = t121
+                Kernel.call_mutex_unlock(v120)
+                continue(122, 119)
+            }
+            122 => {
+                let t123: u32 = match prev { 28 => 4294967274u32, 5 => 4294967274u32, 8 => 4294967274u32, 10 => 4294967274u32, 119 => v121, 72 => 4294967274u32, 116 => 4294967274u32, _ => 0 }
+                let v123: u32 = t123
+                return v123
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_zopt2201_show_int_time_available(v0: u64, v1: u64, v2_buf: u64) -> u64 needs { Kernel } {
+    let v4: u32 = Kernel.call_scnprintf(v2_buf, 4096u64, Kernel.addr_str_6(), 400000u64)
+    let v5_len: u64 = Kernel.op_sext_i64(v4)
+    let v6: u64 = Kernel.offset_i8(v2_buf, v5_len)
+    let v7: u64 = 4096u64 - v5_len
+    let v8: u32 = Kernel.call_scnprintf(v6, v7, Kernel.addr_str_6(), 200000u64)
+    let v9: u64 = Kernel.op_sext_i64(v8)
+    let v10_len: u64 = v5_len + v9
+    let v11: u64 = Kernel.offset_i8(v2_buf, v10_len)
+    let v12: u64 = 4096u64 - v10_len
+    let v13: u32 = Kernel.call_scnprintf(v11, v12, Kernel.addr_str_6(), 100000u64)
+    let v14: u64 = Kernel.op_sext_i64(v13)
+    let v15_len: u64 = v10_len + v14
+    let v16: u64 = Kernel.offset_i8(v2_buf, v15_len)
+    let v17: u64 = 4096u64 - v15_len
+    let v18: u32 = Kernel.call_scnprintf(v16, v17, Kernel.addr_str_6(), 50000u64)
+    let v19: u64 = Kernel.op_sext_i64(v18)
+    let v20_len: u64 = v15_len + v19
+    let v21: u64 = Kernel.offset_i8(v2_buf, v20_len)
+    let v22: u64 = 4096u64 - v20_len
+    let v23: u32 = Kernel.call_scnprintf(v21, v22, Kernel.addr_str_6(), 25000u64)
+    let v24: u64 = Kernel.op_sext_i64(v23)
+    let v25_len: u64 = v20_len + v24
+    let v26: u64 = Kernel.offset_i8(v2_buf, v25_len)
+    let v27: u64 = 4096u64 - v25_len
+    let v28: u32 = Kernel.call_scnprintf(v26, v27, Kernel.addr_str_6(), 3125u64)
+    let v29: u64 = Kernel.op_sext_i64(v28)
+    let v30_len: u64 = v25_len + v29
+    let v31: u64 = Kernel.offset_i8(v2_buf, v30_len)
+    let v32: u64 = Kernel.offset_i8(v31, 18446744073709551615u64)
+    Kernel.write_i8_2(10u8, v32)
+    return v30_len
+}
+
+@overflow(wrap)
+pub fn k_zopt2201_show_als_scale_avail(v0: u64, v1: u64, v2_buf: u64) -> u64 needs { Kernel } {
+    let v15_len: u64 = 0
+    let v16_i: u64 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                continue(4, 3)
+            }
+            4 => {
+                let t5: u64 = match prev { 3 => 0u64, 4 => v16_i, _ => 0 }
+                let t6: u64 = match prev { 3 => 0u64, 4 => v15_len, _ => 0 }
+                let v5_i: u64 = t5
+                let v6_len: u64 = t6
+                let v7: u64 = Kernel.offset_i8(v2_buf, v6_len)
+                let v8: u64 = 4096u64 - v6_len
+                let v9: u64 = Kernel.offset_22_x_struct_zopt2201_scale(Kernel.addr_zopt2201_scale_als(), 0u64, v5_i)
+                let v10: u32 = Kernel.read_i32_3(v9)
+                let v11: u64 = Kernel.offset_i8(v9, 4u64)
+                let v12: u32 = Kernel.read_i32_3(v11)
+                let v13: u32 = Kernel.call_scnprintf_2(v7, v8, Kernel.addr_str_10(), v10, v12)
+                let v14: u64 = Kernel.op_sext_i64(v13)
+                v15_len = v6_len + v14
+                v16_i = v5_i + 1u64
+                let v17: bool = v16_i == 22u64
+                if v17 { continue(18, 4) } else { continue(4, 4) }
+            }
+            18 => {
+                let v19: u64 = Kernel.offset_i8(v2_buf, v15_len)
+                let v20: u64 = Kernel.offset_i8(v19, 18446744073709551615u64)
+                Kernel.write_i8_2(10u8, v20)
+                return v15_len
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_zopt2201_show_uvb_scale_avail(v0: u64, v1: u64, v2_buf: u64) -> u64 needs { Kernel } {
+    let v15_len: u64 = 0
+    let v16_i: u64 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                continue(4, 3)
+            }
+            4 => {
+                let t5: u64 = match prev { 3 => 0u64, 4 => v16_i, _ => 0 }
+                let t6: u64 = match prev { 3 => 0u64, 4 => v15_len, _ => 0 }
+                let v5_i: u64 = t5
+                let v6_len: u64 = t6
+                let v7: u64 = Kernel.offset_i8(v2_buf, v6_len)
+                let v8: u64 = 4096u64 - v6_len
+                let v9: u64 = Kernel.offset_22_x_struct_zopt2201_scale(Kernel.addr_zopt2201_scale_uvb(), 0u64, v5_i)
+                let v10: u32 = Kernel.read_i32_3(v9)
+                let v11: u64 = Kernel.offset_i8(v9, 4u64)
+                let v12: u32 = Kernel.read_i32_3(v11)
+                let v13: u32 = Kernel.call_scnprintf_2(v7, v8, Kernel.addr_str_10(), v10, v12)
+                let v14: u64 = Kernel.op_sext_i64(v13)
+                v15_len = v6_len + v14
+                v16_i = v5_i + 1u64
+                let v17: bool = v16_i == 22u64
+                if v17 { continue(18, 4) } else { continue(4, 4) }
+            }
+            18 => {
+                let v19: u64 = Kernel.offset_i8(v2_buf, v15_len)
+                let v20: u64 = Kernel.offset_i8(v19, 18446744073709551615u64)
+                Kernel.write_i8_2(10u8, v20)
+                return v15_len
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_zopt2201_read(v0_data: u64, v1_reg: u8) -> u32 needs { Kernel } {
+    let v3: u64 = 0
+    let v4_client: u64 = 0
+    let v5: u64 = 0
+    let v9_ret: u32 = 0
+    let v12: u64 = 0
+    let v14_tries: u32 = 0
+    let v15: u32 = 0
+    let v16_tries: u32 = 0
+    let v22_t: u64 = 0
+    let v36: u32 = 0
+    let v40_ret: u32 = 0
+    let v43_ret: u32 = 0
+    let v52: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = Kernel.stack_3_x_i8(1u32)
+                v4_client = Kernel.read_ptr(v0_data)
+                Kernel.call_llvm_lifetime_start_p0(3u64, v3)
+                Kernel.call_llvm_memset_p0_i64(v3, 0u8, 3u64, false)
+                v5 = Kernel.offset_i8(v0_data, 8u64)
+                Kernel.call_mutex_lock(v5)
+                let v6: bool = v1_reg == 16u8
+                let v7: u8 = if v6 { 10u8 } else { 2u8 }
+                let v8: u64 = Kernel.read_ptr(v0_data)
+                v9_ret = Kernel.call_i2c_smbus_write_byte_data(v8, 0u8, v7)
+                let v10: bool = v9_ret.to_i32() < 0u32.to_i32()
+                if v10 { continue(53, 2) } else { continue(11, 2) }
+            }
+            11 => {
+                v12 = Kernel.offset_i8(v0_data, 33u64)
+                continue(13, 11)
+            }
+            13 => {
+                let t14: u32 = match prev { 29 => v16_tries, 11 => 10u32, _ => 0 }
+                let t15: u32 = match prev { 29 => v36, 11 => Kernel.const_undef(), _ => 0 }
+                v14_tries = t14
+                v15 = t15
+                v16_tries = v14_tries + 4294967295u32
+                let v17: bool = v14_tries == 0u32
+                if v17 { continue(53, 13) } else { continue(18, 13) }
+            }
+            18 => {
+                let v19: u8 = Kernel.read_i8(v12)
+                let v20: u64 = v19.to_u64()
+                let v21: u64 = Kernel.offset_6_x_struct_anon_39_2(Kernel.addr_zopt2201_resolution(), 0u64, v20, 1u32)
+                v22_t = Kernel.read_i64(v21)
+                let v23: bool = v22_t < 20001u64
+                if v23 { continue(24, 18) } else { continue(26, 18) }
+            }
+            24 => {
+                let v25: u64 = v22_t + 1000u64
+                Kernel.call_usleep_range_state(v22_t, v25, 2u32)
+                continue(29, 24)
+            }
+            26 => {
+                let v27: u64 = v22_t / 1000u64
+                let v28: u32 = v27.to_u32()
+                Kernel.call_msleep(v28)
+                continue(29, 26)
+            }
+            29 => {
+                let v30_ret: u32 = Kernel.call_i2c_smbus_read_byte_data(v4_client, 7u8)
+                let v31: bool = v30_ret.to_i32() < 0u32.to_i32()
+                let v32: u32 = v30_ret & 8u32
+                let v33: bool = v32 == 0u32
+                let v34: u32 = if v33 { 0u32 } else { 3u32 }
+                let v35: u32 = if v31 { 1u32 } else { v34 }
+                v36 = if v31 { v30_ret } else { v15 }
+                match v35 {
+                    0 => continue(13, 29)
+                    3 => continue(37, 29)
+                    _ => continue(53, 29)
+                }
+            }
+            37 => {
+                let v38: bool = v14_tries.to_i32() < 1u32.to_i32()
+                if v38 { continue(53, 37) } else { continue(39, 37) }
+            }
+            39 => {
+                v40_ret = Kernel.call_i2c_smbus_read_i2c_block_data(v4_client, v1_reg, 3u8, v3)
+                let v41: bool = v40_ret.to_i32() < 0u32.to_i32()
+                if v41 { continue(53, 39) } else { continue(42, 39) }
+            }
+            42 => {
+                v43_ret = Kernel.call_i2c_smbus_write_byte_data_2(v4_client, 0u8, 0u8)
+                let v44: bool = v43_ret.to_i32() < 0u32.to_i32()
+                if v44 { continue(53, 42) } else { continue(45, 42) }
+            }
+            45 => {
+                let v46: u16 = Kernel.read_i16(v3)
+                let v47: u32 = v46.to_u32()
+                let v48: u64 = Kernel.offset_i8_2(v3, 2u64)
+                let v49: u8 = Kernel.read_i8_3(v48)
+                let v50: u32 = v49.to_u32()
+                let v51: u32 = v50 << 16u32
+                v52 = v51 | v47
+                continue(53, 45)
+            }
+            53 => {
+                let t54: u32 = match prev { 45 => v52, 2 => v9_ret, 37 => 4294967186u32, 39 => v40_ret, 42 => v43_ret, 13 => 4294967186u32, 29 => v36, _ => 0 }
+                let v54: u32 = t54
+                Kernel.call_mutex_unlock_2(v5)
+                Kernel.call_llvm_lifetime_end_p0(3u64, v3)
+                return v54
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

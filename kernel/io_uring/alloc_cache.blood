@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: GPL-2.0
+// io_uring/alloc_cache.c
+
+namespace unit_9f820fca78d4c4a9
+
+extern service Kernel {
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn const_null() -> u64 = "bk_const_null"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn offset_ptr(a0: u64, a1: u64) -> u64 = "bk_offset_ptr"
+    fn call_indirect(a0: u64, a1: u64) = "bk_call_indirect"
+    fn call_kvfree(a0: u64) = "bk_call_kvfree"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn call_kvmalloc_node_noprof(a0: u64, a1: u64, a2: u64, a3: u32, a4: u32) -> u64 = "bk_call_kvmalloc_node_noprof"
+    fn write_i32_2(a0: u32, a1: u64) = "bk_write_i32_2"
+    fn call_kmalloc_noprof(a0: u64, a1: u32) -> u64 = "bk_call_kmalloc_noprof"
+    fn read_i32_2(a0: u64) -> u32 = "bk_read_i32_2"
+    fn call_fortify_panic(a0: u8, a1: u64, a2: u64) = "bk_call_fortify_panic"
+    fn call_llvm_memset_p0_i64(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64"
+}
+
+@overflow(wrap)
+pub fn k_io_alloc_cache_free(v0_cache: u64, v1_free: u64) needs { Kernel } {
+    let v3: u64 = 0
+    let v6: u64 = 0
+    let v7: u32 = 0
+    let v11: u64 = 0
+    let v15_entry: u64 = 0
+    let v18: u32 = 0
+    let v21: u64 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = Kernel.read_ptr(v0_cache)
+                let v4: bool = v3 == Kernel.const_null()
+                if v4 { continue(24, 2) } else { continue(5, 2) }
+            }
+            5 => {
+                v6 = Kernel.offset_i8(v0_cache, 8u64)
+                v7 = Kernel.read_i32(v6)
+                let v8: bool = v7 == 0u32
+                if v8 { continue(22, 5) } else { continue(9, 5) }
+            }
+            9 => {
+                let t10: u32 = match prev { 17 => v18, 5 => v7, _ => 0 }
+                let v10: u32 = t10
+                v11 = Kernel.read_ptr(v0_cache)
+                let v12: u32 = v10 + 4294967295u32
+                Kernel.write_i32(v12, v6)
+                let v13: u64 = v12.to_u64()
+                let v14: u64 = Kernel.offset_ptr(v11, v13)
+                v15_entry = Kernel.read_ptr(v14)
+                let v16: bool = v15_entry == Kernel.const_null()
+                if v16 { continue(22, 9) } else { continue(17, 9) }
+            }
+            17 => {
+                Kernel.call_indirect(v1_free, v15_entry)
+                v18 = Kernel.read_i32(v6)
+                let v19: bool = v18 == 0u32
+                if v19 { continue(20, 17) } else { continue(9, 17) }
+            }
+            20 => {
+                v21 = Kernel.read_ptr(v0_cache)
+                continue(22, 20)
+            }
+            22 => {
+                let t23: u64 = match prev { 5 => v3, 20 => v21, 9 => v11, _ => 0 }
+                let v23: u64 = t23
+                Kernel.call_kvfree(v23)
+                Kernel.write_ptr(Kernel.const_null(), v0_cache)
+                continue(24, 22)
+            }
+            24 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_io_alloc_cache_init(v0_cache: u64, v1_max_nr: u32, v2_size: u32, v3_init_bytes: u32) -> bool needs { Kernel } {
+    let v8: bool = false
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                let v5: u64 = v1_max_nr.to_u64()
+                let v6: u64 = v5 << 3u64
+                let v7_res: u64 = Kernel.call_kvmalloc_node_noprof(v6, Kernel.const_null(), 1u64, 3264u32, 4294967295u32)
+                Kernel.write_ptr(v7_res, v0_cache)
+                v8 = v7_res == Kernel.const_null()
+                if v8 { continue(14, 4) } else { continue(9, 4) }
+            }
+            9 => {
+                let v10: u64 = Kernel.offset_i8(v0_cache, 8u64)
+                Kernel.write_i32(0u32, v10)
+                let v11: u64 = Kernel.offset_i8(v0_cache, 12u64)
+                Kernel.write_i32_2(v1_max_nr, v11)
+                let v12: u64 = Kernel.offset_i8(v0_cache, 16u64)
+                Kernel.write_i32(v2_size, v12)
+                let v13: u64 = Kernel.offset_i8(v0_cache, 20u64)
+                Kernel.write_i32_2(v3_init_bytes, v13)
+                continue(14, 9)
+            }
+            14 => {
+                return v8
+            }
+            _ => { assert false; return false }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_io_cache_alloc_new(v0_cache: u64, v1_gfp: u32) -> u64 needs { Kernel } {
+    let v4: u32 = 0
+    let v5: u64 = 0
+    let v6: u64 = 0
+    let v10: u32 = 0
+    let v13_fortify_size: u64 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3: u64 = Kernel.offset_i8(v0_cache, 16u64)
+                v4 = Kernel.read_i32(v3)
+                v5 = v4.to_u64()
+                v6 = Kernel.call_kmalloc_noprof(v5, v1_gfp)
+                let v7: bool = v6 == Kernel.const_null()
+                if v7 { continue(17, 2) } else { continue(8, 2) }
+            }
+            8 => {
+                let v9: u64 = Kernel.offset_i8(v0_cache, 20u64)
+                v10 = Kernel.read_i32_2(v9)
+                let v11: bool = v10 == 0u32
+                if v11 { continue(17, 8) } else { continue(12, 8) }
+            }
+            12 => {
+                v13_fortify_size = v10.to_u64()
+                let v14: bool = v4 < v10
+                if v14 { continue(15, 12) } else { continue(16, 12) }
+            }
+            15 => {
+                Kernel.call_fortify_panic(13u8, v5, v13_fortify_size)
+                assert false; return 0
+            }
+            16 => {
+                Kernel.call_llvm_memset_p0_i64(v6, 0u8, v13_fortify_size, false)
+                continue(17, 16)
+            }
+            17 => {
+                return v6
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

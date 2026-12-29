@@ -1,0 +1,709 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// tdo24m - SPI-based drivers for Toppoly TDO24M series LCD panels
+//
+// Copyright (C) 2008 Marvell International Ltd.
+// 	Eric Miao <eric.miao@marvell.com>
+// drivers/video/backlight/tdo24m.c
+
+namespace unit_9efa05ef6eb5ac6c
+
+extern service Kernel {
+    fn addr_this_module() -> u64 = "bk_addr_this_module"
+    fn addr_tdo24m_driver() -> u64 = "bk_addr_tdo24m_driver"
+    fn call_spi_register_driver(a0: u64, a1: u64) -> u32 = "bk_call_spi_register_driver"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_tdo24m() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_tdo24m"
+    fn call_driver_unregister(a0: u64) = "bk_call_driver_unregister"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn const_null() -> u64 = "bk_const_null"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn call_spi_setup(a0: u64) -> u32 = "bk_call_spi_setup"
+    fn call_devm_kmalloc(a0: u64, a1: u64, a2: u32) -> u64 = "bk_call_devm_kmalloc"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn write_i32_2(a0: u32, a1: u64) = "bk_write_i32_2"
+    fn call_devm_kmalloc_2(a0: u64, a1: u64, a2: u32) -> u64 = "bk_call_devm_kmalloc_2"
+    fn call_llvm_memset_p0_i64(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64"
+    fn write_volatile_ptr(a0: u64, a1: u64) = "bk_write_volatile_ptr"
+    fn read_i16(a0: u64) -> u16 = "bk_read_i16"
+    fn write_i16(a0: u16, a1: u64) = "bk_write_i16"
+    fn addr_tdo24m_adj_mode() -> u64 = "bk_addr_tdo24m_adj_mode"
+    fn addr_tdo35s_adj_mode() -> u64 = "bk_addr_tdo35s_adj_mode"
+    fn addr_str_2() -> u64 = "bk_addr_str_2"
+    fn call_dev_err(a0: u64, a1: u64) = "bk_call_dev_err"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn addr_tdo24m_ops() -> u64 = "bk_addr_tdo24m_ops"
+    fn call_devm_lcd_device_register(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 = "bk_call_devm_lcd_device_register"
+    fn const_inttoptr_i64_4096_to_ptr() -> u64 = "bk_const_inttoptr_i64_4096_to_ptr"
+    fn op_icmp_i1(a0: u64, a1: u64) -> bool = "bk_op_icmp_i1"
+    fn op_ptrtoint_i64(a0: u64) -> u64 = "bk_op_ptrtoint_i64"
+    fn addr_lcd_panel_on() -> u64 = "bk_addr_lcd_panel_on"
+    fn call_tdo24m_writes(a0: u64, a1: u64) -> u32 = "bk_call_tdo24m_writes"
+    fn addr_lcd_panel_reset() -> u64 = "bk_addr_lcd_panel_reset"
+    fn read_i32_2(a0: u64) -> u32 = "bk_read_i32_2"
+    fn call_indirect(a0: u64, a1: u64, a2: u32) -> u32 = "bk_call_indirect"
+    fn addr_lcd_panel_off() -> u64 = "bk_addr_lcd_panel_off"
+    fn call_tdo24m_writes_2(a0: u64, a1: u64) -> u32 = "bk_call_tdo24m_writes_2"
+    fn addr_lcd_qvga_pass_through_tdo24m() -> u64 = "bk_addr_lcd_qvga_pass_through_tdo24m"
+    fn addr_lcd_vga_pass_through_tdo24m() -> u64 = "bk_addr_lcd_vga_pass_through_tdo24m"
+    fn addr_lcd_qvga_transfer() -> u64 = "bk_addr_lcd_qvga_transfer"
+    fn addr_lcd_vga_transfer_tdo24m() -> u64 = "bk_addr_lcd_vga_transfer_tdo24m"
+    fn addr_lcd_panel_config() -> u64 = "bk_addr_lcd_panel_config"
+    fn addr_lcd_qvga_pass_through_tdo35s() -> u64 = "bk_addr_lcd_qvga_pass_through_tdo35s"
+    fn addr_lcd_vga_pass_through_tdo35s() -> u64 = "bk_addr_lcd_vga_pass_through_tdo35s"
+    fn addr_lcd_vga_transfer_tdo35s() -> u64 = "bk_addr_lcd_vga_transfer_tdo35s"
+    fn write_i8_2(a0: u8, a1: u64) = "bk_write_i8_2"
+    fn call_spi_sync(a0: u64, a1: u64) -> u32 = "bk_call_spi_sync"
+    fn call_indirect_2(a0: u64, a1: u64, a2: u32) -> u32 = "bk_call_indirect_2"
+    fn op_zext_i32(a0: bool) -> u32 = "bk_op_zext_i32"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_unique_id_addressable_init_module_393: str = "init_module"
+pub const init_unique_id_addressable_cleanup_module_394: str = "cleanup_module"
+pub const init_unique_id_modinfo_395: str = "author=Eric Miao <eric.miao@marvell.com>\x00"
+pub const init_unique_id_modinfo_396: str = "description=Driver for Toppoly TDO24M LCD Panel\x00"
+pub const init_unique_id_modinfo_397: str = "license=GPL\x00"
+pub const init_unique_id_modinfo_398: str = "alias=spi:tdo24m\x00"
+pub const init_str: str = "tdo24m\x00"
+pub const init_tdo24m_pm_ops: (u64, u64, str, str, str, str, str, str, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64) = (0, 0, "tdo24m_suspend", "tdo24m_resume", "tdo24m_suspend", "tdo24m_resume", "tdo24m_suspend", "tdo24m_resume", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+pub const init_tdo24m_driver: (u64, str, str, str, str, u64, u64, u64, u8, Fill, u32, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, str, u64, u64, Fill) = (0, "tdo24m_probe", "tdo24m_remove", "tdo24m_shutdown", ".str", 0, 0, 0, 0, Fill.zero, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "tdo24m_pm_ops", 0, 0, Fill.zero)
+pub const init_tdo24m_probe_entry: (str, str, str, u32, str, str) = (".str.2", ".str.3", ".str.4", 382, ".str.5", ".str.6")
+pub const init_str_2: str = "Unsupported model\x00"
+pub const init_str_3: str = "tdo24m_probe\x00"
+pub const init_str_4: str = "drivers/video/backlight/tdo24m.c\x00"
+pub const init_str_5: str = "\x013\x00"
+pub const init_str_6: str = "%s %s: \x00"
+pub const init_tdo24m_probe_entry_ptr: str = "tdo24m_probe._entry"
+pub const init_tdo24m_ops: (str, str, u64, u64, str, u64) = ("tdo24m_get_power", "tdo24m_set_power", 0, 0, "tdo24m_set_mode", 0)
+pub fn init_lcd_vga_pass_through_tdo24m() -> Vec<u32> { [1073832214, 1073838464, 1073857280, 1073769808, 1073772288, 4294967295] }
+pub fn init_lcd_panel_config() -> Vec<u32> { [2195980281, 17, 1073837313, 1073837824, 1073771872, 1073839888, 1073832790, 1073833267, 1073833745, 1073834242, 1073834805, 1073835328, 1073835779, 1073838848, 1073839360, 1073840401, 1073840913, 1073841425, 2198749504, 2199044544, 2199265568, 1073843648, 2199807811, 1073844548, 1073845043, 1073845504, 2209481712, 4294967295] }
+pub fn init_lcd_vga_transfer_tdo24m() -> Vec<u32> { [1073848066, 2202145028, 1073849089, 2202675456, 2202940687, 2203205551, 1073851156, 33, 41, 4294967295] }
+pub fn init_lcd_qvga_pass_through_tdo24m() -> Vec<u32> { [1073832214, 1073838465, 1073857280, 1073769808, 1073772322, 4294967295] }
+pub fn init_lcd_qvga_transfer() -> Vec<u32> { [1073851650, 2203980036, 1073852673, 2204500232, 2205813514, 2206078233, 1073856778, 33, 41, 4294967295] }
+pub fn init_lcd_vga_pass_through_tdo35s() -> Vec<u32> { [1073832214, 1073838464, 1073857280, 1073772288, 4294967295] }
+pub fn init_lcd_vga_transfer_tdo35s() -> Vec<u32> { [1073848066, 2202145028, 1073849089, 2202665246, 2202937640, 2203210084, 1073851176, 33, 41, 4294967295] }
+pub fn init_lcd_qvga_pass_through_tdo35s() -> Vec<u32> { [1073832214, 1073838465, 1073857280, 1073772322, 4294967295] }
+pub fn init_lcd_panel_on() -> Vec<u32> { [41, 2195980281, 17, 1073832214, 4294967295] }
+pub fn init_lcd_panel_reset() -> Vec<u32> { [1, 0, 0, 0, 4294967295] }
+pub fn init_lcd_panel_off() -> Vec<u32> { [40, 2195915010, 16, 1073832192, 4294967295] }
+
+@overflow(wrap)
+pub fn k_init_module() -> u32 needs { Kernel } {
+    let v1: u32 = Kernel.call_spi_register_driver(Kernel.addr_this_module(), Kernel.addr_tdo24m_driver())
+    return v1
+}
+
+@overflow(wrap)
+pub fn k_cleanup_module() needs { Kernel } {
+    Kernel.call_driver_unregister(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_tdo24m())
+    return
+}
+
+@overflow(wrap)
+pub fn k_tdo24m_probe(v0_spi: u64) -> u32 needs { Kernel } {
+    let v3_pdata: u64 = 0
+    let v6_model: u32 = 0
+    let v8_model: u32 = 0
+    let v11_err: u32 = 0
+    let v14_lcd: u64 = 0
+    let v17: u64 = 0
+    let v18: u64 = 0
+    let v19: u64 = 0
+    let v42: u64 = 0
+    let v47: u32 = 0
+    let v53: u32 = 0
+    let v56: u32 = 0
+    let v62: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.offset_i8(v0_spi, 112u64)
+                v3_pdata = Kernel.read_ptr(v2)
+                let v4: bool = v3_pdata == Kernel.const_null()
+                if v4 { continue(7, 1) } else { continue(5, 1) }
+            }
+            5 => {
+                v6_model = Kernel.read_i32(v3_pdata)
+                continue(7, 5)
+            }
+            7 => {
+                let t8: u32 = match prev { 5 => v6_model, 1 => 0u32, _ => 0 }
+                v8_model = t8
+                let v9: u64 = Kernel.offset_i8(v0_spi, 828u64)
+                Kernel.write_i8(8u8, v9)
+                let v10: u64 = Kernel.offset_i8(v0_spi, 832u64)
+                Kernel.write_i32(3u32, v10)
+                v11_err = Kernel.call_spi_setup(v0_spi)
+                let v12: bool = v11_err == 0u32
+                if v12 { continue(13, 7) } else { continue(65, 7) }
+            }
+            13 => {
+                v14_lcd = Kernel.call_devm_kmalloc(v0_spi, 296u64, 3520u32)
+                let v15: bool = v14_lcd == Kernel.const_null()
+                if v15 { continue(65, 13) } else { continue(16, 13) }
+            }
+            16 => {
+                Kernel.write_ptr(v0_spi, v14_lcd)
+                v17 = Kernel.offset_i8(v14_lcd, 284u64)
+                Kernel.write_i32_2(4u32, v17)
+                v18 = Kernel.offset_i8(v14_lcd, 288u64)
+                Kernel.write_i32(1u32, v18)
+                v19 = Kernel.call_devm_kmalloc_2(v0_spi, 4u64, 3520u32)
+                let v20: u64 = Kernel.offset_i8(v14_lcd, 264u64)
+                Kernel.write_ptr(v19, v20)
+                let v21: bool = v19 == Kernel.const_null()
+                if v21 { continue(65, 16) } else { continue(22, 16) }
+            }
+            22 => {
+                let v23_m: u64 = Kernel.offset_i8(v14_lcd, 16u64)
+                let v24_x: u64 = Kernel.offset_i8(v14_lcd, 128u64)
+                let v25: u64 = Kernel.offset_i8(v14_lcd, 32u64)
+                Kernel.call_llvm_memset_p0_i64(v25, 0u8, 80u64, false)
+                Kernel.write_volatile_ptr(v23_m, v23_m)
+                let v26: u64 = Kernel.offset_i8(v14_lcd, 24u64)
+                Kernel.write_volatile_ptr(v23_m, v26)
+                let v27: u64 = Kernel.offset_i8(v14_lcd, 112u64)
+                Kernel.write_volatile_ptr(v27, v27)
+                let v28: u64 = Kernel.offset_i8(v14_lcd, 120u64)
+                Kernel.write_volatile_ptr(v27, v28)
+                let v29: u64 = Kernel.offset_i8(v14_lcd, 200u64)
+                let v30: u16 = Kernel.read_i16(v29)
+                let v31: u16 = v30 & 65531u16
+                Kernel.write_i16(v31, v29)
+                Kernel.write_ptr(v19, v24_x)
+                let v32: u64 = Kernel.offset_i8(v14_lcd, 248u64)
+                Kernel.write_ptr(v32, v26)
+                Kernel.write_ptr(v23_m, v32)
+                let v33: u64 = Kernel.offset_i8(v14_lcd, 256u64)
+                Kernel.write_ptr(v23_m, v33)
+                Kernel.write_volatile_ptr(v32, v23_m)
+                match v8_model {
+                    0 => continue(34, 22)
+                    1 => continue(37, 22)
+                    _ => continue(40, 22)
+                }
+            }
+            34 => {
+                let v35: u64 = Kernel.offset_i8(v14_lcd, 280u64)
+                Kernel.write_i32(1u32, v35)
+                let v36: u64 = Kernel.offset_i8(v14_lcd, 272u64)
+                Kernel.write_ptr(Kernel.addr_tdo24m_adj_mode(), v36)
+                continue(41, 34)
+            }
+            37 => {
+                let v38: u64 = Kernel.offset_i8(v14_lcd, 272u64)
+                Kernel.write_ptr(Kernel.addr_tdo35s_adj_mode(), v38)
+                let v39: u64 = Kernel.offset_i8(v14_lcd, 280u64)
+                Kernel.write_i32(0u32, v39)
+                continue(41, 37)
+            }
+            40 => {
+                Kernel.call_dev_err(v0_spi, Kernel.addr_str_2())
+                continue(65, 40)
+            }
+            41 => {
+                v42 = Kernel.call_devm_lcd_device_register(v0_spi, Kernel.addr_str(), v0_spi, v14_lcd, Kernel.addr_tdo24m_ops())
+                let v43: u64 = Kernel.offset_i8(v14_lcd, 8u64)
+                Kernel.write_ptr(v42, v43)
+                let v44: bool = Kernel.op_icmp_i1(v42, Kernel.const_inttoptr_i64_4096_to_ptr())
+                if v44 { continue(45, 41) } else { continue(48, 41) }
+            }
+            45 => {
+                let v46: u64 = Kernel.op_ptrtoint_i64(v42)
+                v47 = v46.to_u32()
+                continue(65, 45)
+            }
+            48 => {
+                let v49: u64 = Kernel.offset_i8(v0_spi, 120u64)
+                Kernel.write_ptr(v14_lcd, v49)
+                let v50: u32 = Kernel.read_i32(v17)
+                let v51: bool = v50.to_i32() < 2u32.to_i32()
+                if v51 { continue(64, 48) } else { continue(52, 48) }
+            }
+            52 => {
+                v53 = Kernel.call_tdo24m_writes(v14_lcd, Kernel.addr_lcd_panel_on())
+                let v54: bool = v53 == 0u32
+                if v54 { continue(55, 52) } else { continue(65, 52) }
+            }
+            55 => {
+                v56 = Kernel.call_tdo24m_writes(v14_lcd, Kernel.addr_lcd_panel_reset())
+                let v57: bool = v56 == 0u32
+                if v57 { continue(58, 55) } else { continue(65, 55) }
+            }
+            58 => {
+                let v59: u64 = Kernel.offset_i8(v14_lcd, 272u64)
+                let v60: u64 = Kernel.read_ptr(v59)
+                let v61: u32 = Kernel.read_i32_2(v18)
+                v62 = Kernel.call_indirect(v60, v14_lcd, v61)
+                let v63: bool = v62 == 0u32
+                if v63 { continue(64, 58) } else { continue(65, 58) }
+            }
+            64 => {
+                Kernel.write_i32_2(0u32, v17)
+                continue(65, 64)
+            }
+            65 => {
+                let t66: u32 = match prev { 40 => 4294967274u32, 45 => v47, 7 => v11_err, 13 => 4294967284u32, 16 => 4294967284u32, 64 => 0u32, 58 => v62, 55 => v56, 52 => v53, _ => 0 }
+                let v66: u32 = t66
+                return v66
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_tdo24m_remove(v0_spi: u64) needs { Kernel } {
+    let v3_lcd: u64 = 0
+    let v4: u64 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.offset_i8(v0_spi, 120u64)
+                v3_lcd = Kernel.read_ptr(v2)
+                v4 = Kernel.offset_i8(v3_lcd, 284u64)
+                let v5: u32 = Kernel.read_i32(v4)
+                let v6: bool = v5.to_i32() < 2u32.to_i32()
+                if v6 { continue(7, 1) } else { continue(10, 1) }
+            }
+            7 => {
+                let v8: u32 = Kernel.call_tdo24m_writes_2(v3_lcd, Kernel.addr_lcd_panel_off())
+                let v9: bool = v8 == 0u32
+                if v9 { continue(10, 7) } else { continue(11, 7) }
+            }
+            10 => {
+                Kernel.write_i32_2(4u32, v4)
+                continue(11, 10)
+            }
+            11 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_tdo24m_shutdown(v0_spi: u64) needs { Kernel } {
+    let v3_lcd: u64 = 0
+    let v4: u64 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.offset_i8(v0_spi, 120u64)
+                v3_lcd = Kernel.read_ptr(v2)
+                v4 = Kernel.offset_i8(v3_lcd, 284u64)
+                let v5: u32 = Kernel.read_i32(v4)
+                let v6: bool = v5.to_i32() < 2u32.to_i32()
+                if v6 { continue(7, 1) } else { continue(10, 1) }
+            }
+            7 => {
+                let v8: u32 = Kernel.call_tdo24m_writes_2(v3_lcd, Kernel.addr_lcd_panel_off())
+                let v9: bool = v8 == 0u32
+                if v9 { continue(10, 7) } else { continue(11, 7) }
+            }
+            10 => {
+                Kernel.write_i32_2(4u32, v4)
+                continue(11, 10)
+            }
+            11 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_tdo24m_adj_mode(v0_lcd: u64, v1_mode: u32) -> u32 needs { Kernel } {
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                match v1_mode {
+                    1 => continue(4, 2)
+                    0 => continue(3, 2)
+                    _ => continue(11, 2)
+                }
+            }
+            3 => {
+                continue(4, 3)
+            }
+            4 => {
+                let t5: u64 = match prev { 3 => Kernel.addr_lcd_qvga_pass_through_tdo24m(), 2 => Kernel.addr_lcd_vga_pass_through_tdo24m(), _ => 0 }
+                let t6: u64 = match prev { 3 => Kernel.addr_lcd_qvga_transfer(), 2 => Kernel.addr_lcd_vga_transfer_tdo24m(), _ => 0 }
+                let v5: u64 = t5
+                let v6: u64 = t6
+                let v7: u32 = Kernel.call_tdo24m_writes_2(v0_lcd, v5)
+                let v8: u32 = Kernel.call_tdo24m_writes_2(v0_lcd, Kernel.addr_lcd_panel_config())
+                let v9: u32 = Kernel.call_tdo24m_writes_2(v0_lcd, v6)
+                let v10: u64 = Kernel.offset_i8(v0_lcd, 288u64)
+                Kernel.write_i32(v1_mode, v10)
+                continue(11, 4)
+            }
+            11 => {
+                let t12: u32 = match prev { 4 => 0u32, 2 => 4294967274u32, _ => 0 }
+                let v12: u32 = t12
+                return v12
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_tdo35s_adj_mode(v0_lcd: u64, v1_mode: u32) -> u32 needs { Kernel } {
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                match v1_mode {
+                    1 => continue(4, 2)
+                    0 => continue(3, 2)
+                    _ => continue(11, 2)
+                }
+            }
+            3 => {
+                continue(4, 3)
+            }
+            4 => {
+                let t5: u64 = match prev { 3 => Kernel.addr_lcd_qvga_pass_through_tdo35s(), 2 => Kernel.addr_lcd_vga_pass_through_tdo35s(), _ => 0 }
+                let t6: u64 = match prev { 3 => Kernel.addr_lcd_qvga_transfer(), 2 => Kernel.addr_lcd_vga_transfer_tdo35s(), _ => 0 }
+                let v5: u64 = t5
+                let v6: u64 = t6
+                let v7: u32 = Kernel.call_tdo24m_writes_2(v0_lcd, v5)
+                let v8: u32 = Kernel.call_tdo24m_writes_2(v0_lcd, Kernel.addr_lcd_panel_config())
+                let v9: u32 = Kernel.call_tdo24m_writes_2(v0_lcd, v6)
+                let v10: u64 = Kernel.offset_i8(v0_lcd, 288u64)
+                Kernel.write_i32(v1_mode, v10)
+                continue(11, 4)
+            }
+            11 => {
+                let t12: u32 = match prev { 4 => 0u32, 2 => 4294967274u32, _ => 0 }
+                let v12: u32 = t12
+                return v12
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_tdo24m_writes(v0_lcd: u64, v1: u64) -> u32 needs { Kernel } {
+    let v3: u32 = 0
+    let v6: u64 = 0
+    let v7: u64 = 0
+    let v8: u64 = 0
+    let v9: u64 = 0
+    let v11: u32 = 0
+    let v12_p: u64 = 0
+    let v18_nparams: u32 = 0
+    let v20_data: u32 = 0
+    let v52_err: u32 = 0
+    let v56_p: u64 = 0
+    let v57: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = Kernel.read_i32(v1)
+                let v4: bool = v3 == 4294967295u32
+                if v4 { continue(59, 2) } else { continue(5, 2) }
+            }
+            5 => {
+                v6 = Kernel.offset_i8(v0_lcd, 280u64)
+                v7 = Kernel.offset_i8(v0_lcd, 264u64)
+                v8 = Kernel.offset_i8(v0_lcd, 144u64)
+                v9 = Kernel.offset_i8(v0_lcd, 16u64)
+                continue(10, 5)
+            }
+            10 => {
+                let t11: u32 = match prev { 5 => v3, 55 => v57, _ => 0 }
+                let t12: u64 = match prev { 5 => v1, 55 => v56_p, _ => 0 }
+                v11 = t11
+                v12_p = t12
+                let v13: u32 = Kernel.read_i32_2(v6)
+                let v14: bool = v13 == 0u32
+                let v15: bool = v11 == 33u32
+                let v16: bool = v15 && v14
+                if v16 { continue(55, 10) } else { continue(17, 10) }
+            }
+            17 => {
+                v18_nparams = v11 >> 30u32
+                let v19: u32 = v18_nparams ^ 7u32
+                v20_data = v11 << v19
+                match v18_nparams {
+                    0 => continue(21, 17)
+                    1 => continue(25, 17)
+                    2 => continue(33, 17)
+                    3 => continue(55, 17)
+                    _ => continue(54, 17)
+                }
+            }
+            21 => {
+                let v22: u32 = v20_data >> 8u32
+                let v23: u8 = v22.to_u8()
+                let v24: u64 = Kernel.read_ptr(v7)
+                Kernel.write_i8_2(v23, v24)
+                continue(45, 21)
+            }
+            25 => {
+                let v26: u32 = v20_data >> 16u32
+                let v27: u8 = v26.to_u8()
+                let v28: u64 = Kernel.read_ptr(v7)
+                Kernel.write_i8_2(v27, v28)
+                let v29: u32 = v20_data >> 8u32
+                let v30: u8 = v29.to_u8()
+                let v31: u64 = Kernel.read_ptr(v7)
+                let v32: u64 = Kernel.offset_i8(v31, 1u64)
+                Kernel.write_i8_2(v30, v32)
+                continue(45, 25)
+            }
+            33 => {
+                let v34: u32 = v20_data >> 24u32
+                let v35: u8 = v34.to_u8()
+                let v36: u64 = Kernel.read_ptr(v7)
+                Kernel.write_i8_2(v35, v36)
+                let v37: u32 = v20_data >> 16u32
+                let v38: u8 = v37.to_u8()
+                let v39: u64 = Kernel.read_ptr(v7)
+                let v40: u64 = Kernel.offset_i8(v39, 1u64)
+                Kernel.write_i8_2(v38, v40)
+                let v41: u32 = v20_data >> 8u32
+                let v42: u8 = v41.to_u8()
+                let v43: u64 = Kernel.read_ptr(v7)
+                let v44: u64 = Kernel.offset_i8(v43, 2u64)
+                Kernel.write_i8_2(v42, v44)
+                continue(45, 33)
+            }
+            45 => {
+                let t46: u64 = match prev { 33 => 3u64, 25 => 2u64, 21 => 1u64, _ => 0 }
+                let v46: u64 = t46
+                let v47: u8 = v20_data.to_u8()
+                let v48: u64 = Kernel.read_ptr(v7)
+                let v49: u64 = Kernel.offset_i8(v48, v46)
+                Kernel.write_i8_2(v47, v49)
+                let v50: u32 = v18_nparams + 2u32
+                Kernel.write_i32(v50, v8)
+                let v51: u64 = Kernel.read_ptr(v0_lcd)
+                v52_err = Kernel.call_spi_sync(v51, v9)
+                let v53: bool = v52_err == 0u32
+                if v53 { continue(55, 45) } else { continue(59, 45) }
+            }
+            54 => {
+                assert false; return 0
+            }
+            55 => {
+                v56_p = Kernel.offset_i8(v12_p, 4u64)
+                v57 = Kernel.read_i32(v56_p)
+                let v58: bool = v57 == 4294967295u32
+                if v58 { continue(59, 55) } else { continue(10, 55) }
+            }
+            59 => {
+                let t60: u32 = match prev { 2 => 0u32, 45 => v52_err, 55 => 0u32, _ => 0 }
+                let v60_err: u32 = t60
+                return v60_err
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_tdo24m_get_power(v0_ld: u64) -> u32 needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_ld, 200u64)
+    let v3_lcd: u64 = Kernel.read_ptr(v2)
+    let v4: u64 = Kernel.offset_i8(v3_lcd, 284u64)
+    let v5: u32 = Kernel.read_i32(v4)
+    return v5
+}
+
+@overflow(wrap)
+pub fn k_tdo24m_set_power(v0_ld: u64, v1_power: u32) -> u32 needs { Kernel } {
+    let v4_lcd: u64 = 0
+    let v6: u64 = 0
+    let v8: bool = false
+    let v11: u32 = 0
+    let v14: u32 = 0
+    let v21: u32 = 0
+    let v24: u32 = 0
+    let v26: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3: u64 = Kernel.offset_i8(v0_ld, 200u64)
+                v4_lcd = Kernel.read_ptr(v3)
+                let v5: bool = v1_power.to_i32() < 2u32.to_i32()
+                v6 = Kernel.offset_i8(v4_lcd, 284u64)
+                let v7: u32 = Kernel.read_i32(v6)
+                v8 = v7.to_i32() < 2u32.to_i32()
+                if v5 { continue(9, 2) } else { continue(22, 2) }
+            }
+            9 => {
+                if v8 { continue(28, 9) } else { continue(10, 9) }
+            }
+            10 => {
+                v11 = Kernel.call_tdo24m_writes_2(v4_lcd, Kernel.addr_lcd_panel_on())
+                let v12: bool = v11 == 0u32
+                if v12 { continue(13, 10) } else { continue(29, 10) }
+            }
+            13 => {
+                v14 = Kernel.call_tdo24m_writes_2(v4_lcd, Kernel.addr_lcd_panel_reset())
+                let v15: bool = v14 == 0u32
+                if v15 { continue(16, 13) } else { continue(29, 13) }
+            }
+            16 => {
+                let v17: u64 = Kernel.offset_i8(v4_lcd, 272u64)
+                let v18: u64 = Kernel.read_ptr(v17)
+                let v19: u64 = Kernel.offset_i8(v4_lcd, 288u64)
+                let v20: u32 = Kernel.read_i32_2(v19)
+                v21 = Kernel.call_indirect_2(v18, v4_lcd, v20)
+                continue(25, 16)
+            }
+            22 => {
+                if v8 { continue(23, 22) } else { continue(28, 22) }
+            }
+            23 => {
+                v24 = Kernel.call_tdo24m_writes_2(v4_lcd, Kernel.addr_lcd_panel_off())
+                continue(25, 23)
+            }
+            25 => {
+                let t26: u32 = match prev { 23 => v24, 16 => v21, _ => 0 }
+                v26 = t26
+                let v27: bool = v26 == 0u32
+                if v27 { continue(28, 25) } else { continue(29, 25) }
+            }
+            28 => {
+                Kernel.write_i32_2(v1_power, v6)
+                continue(29, 28)
+            }
+            29 => {
+                let t30: u32 = match prev { 28 => 0u32, 25 => v26, 13 => v14, 10 => v11, _ => 0 }
+                let v30: u32 = t30
+                return v30
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_tdo24m_set_mode(v0_ld: u64, v1_xres: u32, v2: u32) -> u32 needs { Kernel } {
+    let v5_lcd: u64 = 0
+    let v9_mode: u32 = 0
+    let v16: u32 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                let v4: u64 = Kernel.offset_i8(v0_ld, 200u64)
+                v5_lcd = Kernel.read_ptr(v4)
+                let v6: bool = v1_xres == 640u32
+                let v7: bool = v1_xres == 480u32
+                let v8: bool = v6 || v7
+                v9_mode = Kernel.op_zext_i32(v8)
+                let v10: u64 = Kernel.offset_i8(v5_lcd, 288u64)
+                let v11: u32 = Kernel.read_i32_2(v10)
+                let v12: bool = v11 == v9_mode
+                if v12 { continue(17, 3) } else { continue(13, 3) }
+            }
+            13 => {
+                let v14: u64 = Kernel.offset_i8(v5_lcd, 272u64)
+                let v15: u64 = Kernel.read_ptr(v14)
+                v16 = Kernel.call_indirect_2(v15, v5_lcd, v9_mode)
+                continue(17, 13)
+            }
+            17 => {
+                let t18: u32 = match prev { 13 => v16, 3 => 0u32, _ => 0 }
+                let v18: u32 = t18
+                return v18
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_tdo24m_suspend(v0_dev: u64) -> u32 needs { Kernel } {
+    let v3_lcd: u64 = 0
+    let v4: u64 = 0
+    let v8: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.offset_i8(v0_dev, 120u64)
+                v3_lcd = Kernel.read_ptr(v2)
+                v4 = Kernel.offset_i8(v3_lcd, 284u64)
+                let v5: u32 = Kernel.read_i32(v4)
+                let v6: bool = v5.to_i32() < 2u32.to_i32()
+                if v6 { continue(7, 1) } else { continue(10, 1) }
+            }
+            7 => {
+                v8 = Kernel.call_tdo24m_writes_2(v3_lcd, Kernel.addr_lcd_panel_off())
+                let v9: bool = v8 == 0u32
+                if v9 { continue(10, 7) } else { continue(11, 7) }
+            }
+            10 => {
+                Kernel.write_i32_2(4u32, v4)
+                continue(11, 10)
+            }
+            11 => {
+                let t12: u32 = match prev { 10 => 0u32, 7 => v8, _ => 0 }
+                let v12: u32 = t12
+                return v12
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_tdo24m_resume(v0_dev: u64) -> u32 needs { Kernel } {
+    let v3_lcd: u64 = 0
+    let v4: u64 = 0
+    let v8: u32 = 0
+    let v11: u32 = 0
+    let v18: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.offset_i8(v0_dev, 120u64)
+                v3_lcd = Kernel.read_ptr(v2)
+                v4 = Kernel.offset_i8(v3_lcd, 284u64)
+                let v5: u32 = Kernel.read_i32(v4)
+                let v6: bool = v5.to_i32() < 2u32.to_i32()
+                if v6 { continue(20, 1) } else { continue(7, 1) }
+            }
+            7 => {
+                v8 = Kernel.call_tdo24m_writes_2(v3_lcd, Kernel.addr_lcd_panel_on())
+                let v9: bool = v8 == 0u32
+                if v9 { continue(10, 7) } else { continue(21, 7) }
+            }
+            10 => {
+                v11 = Kernel.call_tdo24m_writes_2(v3_lcd, Kernel.addr_lcd_panel_reset())
+                let v12: bool = v11 == 0u32
+                if v12 { continue(13, 10) } else { continue(21, 10) }
+            }
+            13 => {
+                let v14: u64 = Kernel.offset_i8(v3_lcd, 272u64)
+                let v15: u64 = Kernel.read_ptr(v14)
+                let v16: u64 = Kernel.offset_i8(v3_lcd, 288u64)
+                let v17: u32 = Kernel.read_i32_2(v16)
+                v18 = Kernel.call_indirect_2(v15, v3_lcd, v17)
+                let v19: bool = v18 == 0u32
+                if v19 { continue(20, 13) } else { continue(21, 13) }
+            }
+            20 => {
+                Kernel.write_i32_2(0u32, v4)
+                continue(21, 20)
+            }
+            21 => {
+                let t22: u32 = match prev { 20 => 0u32, 13 => v18, 10 => v11, 7 => v8, _ => 0 }
+                let v22: u32 = t22
+                return v22
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

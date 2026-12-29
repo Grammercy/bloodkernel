@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: GPL-2.0-only
+namespace linux_unit
+
+priv const TABLE_BASE: u64 = 0xFFFF_FFFF_FFFF_F000
+
+@export("bk_read_i8")
+pub fn read_byte(address: u64) -> u8 {
+    if address >= TABLE_BASE { return ctype[address - TABLE_BASE] }
+    provide { std.Unsafe } { std.ffi.Ptr.from_raw<u8>(address).read() }
+}
+
+@export("bk_write_i8")
+pub fn write_byte(value: u8, address: u64) {
+    provide { std.Unsafe } { std.ffi.MutPtr.from_raw<u8>(address).write(value) }
+}
+
+@export("bk_read_ptr")
+pub fn read_pointer(address: u64) -> u64 {
+    provide { std.Unsafe } { std.ffi.Ptr.from_raw<u64>(address).read() }
+}
+
+@export("bk_write_ptr")
+pub fn write_pointer(value: u64, address: u64) {
+    provide { std.Unsafe } { std.ffi.MutPtr.from_raw<u64>(address).write(value) }
+}
+
+@export("bk_read_i64")
+pub fn read_unaligned(address: u64) -> u64 {
+    let out: u64 = 0
+    for i in 0..8u64 {
+        out |= read_byte(address + i).to_u64() << (8u64 * i)
+    }
+    out
+}
+
+@export("bk_read_i64_2")
+pub fn read_aligned(address: u64) -> u64 { read_pointer(address) }
+
+@export("bk_offset_i8")
+@overflow(wrap)
+pub fn advance(base: u64, offset: u64) -> u64 { base + offset }
+
+@export("bk_op_ptrtoint_i64")
+pub fn as_number(address: u64) -> u64 { address }
+
+@export("bk_const_null")
+pub fn null_pointer() -> u64 { 0 }
+
+@export("bk_addr_ctype")
+pub fn table_address() -> u64 { TABLE_BASE }
+
+@export("bk_offset_0_x_i8")
+@overflow(wrap)
+pub fn index_table(base: u64, _: u64, index: u64) -> u64 { base + index }
+
+@export("bk_write_i64")
+pub fn write_word(value: u64, address: u64) {
+    for i in 0..8u64 {
+        write_byte((value >> (8u64 * i)).to_u8(), address + i)
+    }
+}
+
+@export("bk_asm_1_mov_1_0_2_pushsection_ex_t")
+pub fn read_mapped_word(address: u64) -> u64 { read_unaligned(address) }
+
+@export("bk_asm_tzcnt_1_0")
+pub fn trailing_zeros(value: u64) -> u64 {
+    let bits = value
+    let count: u64 = 0
+    while count < 64 && (bits & 1) == 0 {
+        count += 1
+        bits >>= 1
+    }
+    count
+}
+
+@export("bk_call_llvm_memcpy_p0_p0_i64")
+pub fn copy_bytes(dest: u64, src: u64, length: u64, volatile: bool) {
+    assert !volatile
+    for i in 0..length { write_byte(read_byte(src + i), dest + i) }
+}
+
+@export("bk_addr_str")
+pub fn warning_text() -> u64 { 1 }
+
+@export("bk_addr_str_1")
+pub fn file_name() -> u64 { 2 }
+
+@export("bk_addr_str_2")
+pub fn bug_text() -> u64 { 3 }
+
+@export("bk_asm_1_ud2_pushsection_bug_table_")
+pub fn unexpected_warning(_: u64, _: u64, _: u32, _: u32, _: u64) { assert false }
+
+@export("bk_asm_1_ud2_pushsection_bug_table__2")
+pub fn unexpected_bug(_: u64, _: u64, _: u32, _: u32, _: u64) { assert false }

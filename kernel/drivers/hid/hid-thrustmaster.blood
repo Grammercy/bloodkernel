@@ -1,0 +1,686 @@
+// SPDX-License-Identifier: GPL-2.0
+// When connected to the machine, the Thrustmaster wheels appear as
+// a «generic» hid gamepad called "Thrustmaster FFB Wheel".
+//
+// When in this mode not every functionality of the wheel, like the force feedback,
+// are available. To enable all functionalities of a Thrustmaster wheel we have to send
+// to it a specific USB CONTROL request with a code different for each wheel.
+//
+// This driver tries to understand which model of Thrustmaster wheel the generic
+// "Thrustmaster FFB Wheel" really is and then sends the appropriate control code.
+//
+// Copyright (c) 2020-2021 Dario Pagani <dario.pagani.146+linuxk@gmail.com>
+// Copyright (c) 2020-2021 Kim Kuparinen <kimi.h.kuparinen@gmail.com>
+// drivers/hid/hid-thrustmaster.c
+
+namespace unit_c4ab072bbedd7f0c
+
+extern service Kernel {
+    fn addr_thrustmaster_driver() -> u64 = "bk_addr_thrustmaster_driver"
+    fn addr_this_module() -> u64 = "bk_addr_this_module"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn call_hid_register_driver(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_hid_register_driver"
+    fn call_hid_unregister_driver(a0: u64) = "bk_call_hid_unregister_driver"
+    fn stack_i32(a0: u32) -> u64 = "bk_stack_i32"
+    fn stack_2_x_i8(a0: u32) -> u64 = "bk_stack_2_x_i8"
+    fn call_hid_is_usb(a0: u64) -> bool = "bk_call_hid_is_usb"
+    fn call_hid_open_report(a0: u64) -> u32 = "bk_call_hid_open_report"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn addr_str_4() -> u64 = "bk_addr_str_4"
+    fn call_dev_err(a0: u64, a1: u64, a2: u32) = "bk_call_dev_err"
+    fn call_hid_hw_start(a0: u64, a1: u32) -> u32 = "bk_call_hid_hw_start"
+    fn addr_str_10() -> u64 = "bk_addr_str_10"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_kmallo() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_kmallo"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn call_kmalloc_cache_noprof(a0: u64, a1: u32, a2: u64) -> u64 = "bk_call_kmalloc_cache_noprof"
+    fn const_null() -> u64 = "bk_const_null"
+    fn call_usb_alloc_urb(a0: u32, a1: u32) -> u64 = "bk_call_usb_alloc_urb"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn addr_model_request() -> u64 = "bk_addr_model_request"
+    fn call_kmemdup_noprof(a0: u64, a1: u64, a2: u32) -> u64 = "bk_call_kmemdup_noprof"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_kmallo_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_kmallo_2"
+    fn call_kmalloc_cache_noprof_2(a0: u64, a1: u32, a2: u64) -> u64 = "bk_call_kmalloc_cache_noprof_2"
+    fn addr_change_request() -> u64 = "bk_addr_change_request"
+    fn read_ptr_2(a0: u64) -> u64 = "bk_read_ptr_2"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_kmallo_3() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_kmallo_3"
+    fn call_kmalloc_cache_noprof_3(a0: u64, a1: u32, a2: u64) -> u64 = "bk_call_kmalloc_cache_noprof_3"
+    fn addr_str_17() -> u64 = "bk_addr_str_17"
+    fn call_dev_err_2(a0: u64, a1: u64) = "bk_call_dev_err_2"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn call_kfree(a0: u64) = "bk_call_kfree"
+    fn addr_str_20() -> u64 = "bk_addr_str_20"
+    fn read_i8_2(a0: u64) -> u8 = "bk_read_i8_2"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+    fn offset_i8_2(a0: u64, a1: u64) -> u64 = "bk_offset_i8_2"
+    fn call_usb_check_int_endpoints(a0: u64, a1: u64) -> bool = "bk_call_usb_check_int_endpoints"
+    fn call_kfree_2(a0: u64) = "bk_call_kfree_2"
+    fn addr_str_23() -> u64 = "bk_addr_str_23"
+    fn call_dev_err_3(a0: u64, a1: u64) = "bk_call_dev_err_3"
+    fn write_i64(a0: u64, a1: u64) = "bk_write_i64"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn call_usb_interrupt_msg(a0: u64, a1: u32, a2: u64, a3: u32, a4: u64, a5: u32) -> u32 = "bk_call_usb_interrupt_msg"
+    fn addr_setup_0() -> u64 = "bk_addr_setup_0"
+    fn call_llvm_memcpy_p0_p0_i64(a0: u64, a1: u64, a2: u64, a3: bool) = "bk_call_llvm_memcpy_p0_p0_i64"
+    fn addr_str_28() -> u64 = "bk_addr_str_28"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+    fn write_i32_2(a0: u32, a1: u64) = "bk_write_i32_2"
+    fn addr_thrustmaster_model_handler() -> u64 = "bk_addr_thrustmaster_model_handler"
+    fn call_usb_submit_urb(a0: u64, a1: u32) -> u32 = "bk_call_usb_submit_urb"
+    fn addr_str_13() -> u64 = "bk_addr_str_13"
+    fn call_dev_err_4(a0: u64, a1: u64, a2: u32) = "bk_call_dev_err_4"
+    fn call_kfree_3(a0: u64) = "bk_call_kfree_3"
+    fn call_usb_free_urb(a0: u64) = "bk_call_usb_free_urb"
+    fn call_hid_hw_stop(a0: u64) = "bk_call_hid_hw_stop"
+    fn call_usb_kill_urb(a0: u64) = "bk_call_usb_kill_urb"
+    fn call_kfree_4(a0: u64) = "bk_call_kfree_4"
+    fn call_usb_free_urb_2(a0: u64) = "bk_call_usb_free_urb_2"
+    fn call_hid_hw_stop_2(a0: u64) = "bk_call_hid_hw_stop_2"
+    fn addr_str_30() -> u64 = "bk_addr_str_30"
+    fn read_i16(a0: u64) -> u16 = "bk_read_i16"
+    fn addr_str_33() -> u64 = "bk_addr_str_33"
+    fn addr_tm_wheels_infos() -> u64 = "bk_addr_tm_wheels_infos"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_tm_whe() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_tm_whe"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_tm_whe_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_tm_whe_2"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_tm_whe_3() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_tm_whe_3"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_tm_whe_4() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_tm_whe_4"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_tm_whe_5() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_tm_whe_5"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_tm_whe_6() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_tm_whe_6"
+    fn addr_str_36() -> u64 = "bk_addr_str_36"
+    fn call_dev_info(a0: u64, a1: u64, a2: u32, a3: u64) = "bk_call_dev_info"
+    fn read_i16_2(a0: u64) -> u16 = "bk_read_i16_2"
+    fn write_i16(a0: u16, a1: u64) = "bk_write_i16"
+    fn addr_thrustmaster_change_handler() -> u64 = "bk_addr_thrustmaster_change_handler"
+    fn call_usb_submit_urb_2(a0: u64, a1: u32) -> u32 = "bk_call_usb_submit_urb_2"
+    fn addr_str_40() -> u64 = "bk_addr_str_40"
+    fn addr_str_43() -> u64 = "bk_addr_str_43"
+    fn addr_str_53() -> u64 = "bk_addr_str_53"
+    fn call_dev_info_2(a0: u64, a1: u64) = "bk_call_dev_info_2"
+    fn addr_str_56() -> u64 = "bk_addr_str_56"
+    fn call_dev_warn(a0: u64, a1: u64, a2: u32) = "bk_call_dev_warn"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_unique_id_addressable_init_module_530: str = "init_module"
+pub const init_unique_id_addressable_cleanup_module_531: str = "cleanup_module"
+pub const init_unique_id_modinfo_532: str = "author=Dario Pagani <dario.pagani.146+linuxk@gmail.com>\x00"
+pub const init_unique_id_modinfo_533: str = "license=GPL\x00"
+pub const init_unique_id_modinfo_534: str = "description=Driver to initialize some steering wheel joysticks from Thrustmaster\x00"
+pub const init_mod_device_table_kmod_hid_thrustmaster_hid_thrustmaster_devices: (u16, u16, u32, u32, Fill, u64, Fill) = (3, 0, 1103, 46685, Fill.zero, 0, Fill.zero)
+pub const init_str: str = "hid_thrustmaster\x00"
+pub const init_str_2: str = "hid-thrustmaster\x00"
+pub const init_thrustmaster_driver: (str, str, Fill, Fill, Fill, u64, str, str, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, Fill) = (".str.2", "__mod_device_table__kmod_hid_thrustmaster__hid__thrustmaster_devices", Fill.zero, Fill.zero, Fill.zero, 0, "thrustmaster_probe", "thrustmaster_remove", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero)
+pub const init_thrustmaster_probe_entry: (str, str, str, u32, str, str) = (".str.4", ".str.5", ".str.6", 300, ".str.7", ".str.8")
+pub const init_str_4: str = "parse failed with error %d\x0A\x00"
+pub const init_str_5: str = "thrustmaster_probe\x00"
+pub const init_str_6: str = "drivers/hid/hid-thrustmaster.c\x00"
+pub const init_str_7: str = "\x013\x00"
+pub const init_str_8: str = "%s %s: \x00"
+pub const init_thrustmaster_probe_entry_ptr: str = "thrustmaster_probe._entry"
+pub const init_thrustmaster_probe_entry_9: (str, str, str, u32, str, str) = (".str.10", ".str.5", ".str.6", 306, ".str.7", ".str.8")
+pub const init_str_10: str = "hw start failed with error %d\x0A\x00"
+pub const init_thrustmaster_probe_entry_ptr_11: str = "thrustmaster_probe._entry.9"
+pub const init_model_request: (u8, u8, u16, u16, u16) = (193, 73, 0, 0, 16)
+pub const init_change_request: (u8, u8, u16, u16, u16) = (65, 83, 0, 0, 0)
+pub const init_thrustmaster_probe_entry_12: (str, str, str, u32, str, str) = (".str.13", ".str.5", ".str.6", 363, ".str.7", ".str.8")
+pub const init_str_13: str = "Error %d while submitting the URB. I am unable to initialize this wheel...\x0A\x00"
+pub const init_thrustmaster_probe_entry_ptr_14: str = "thrustmaster_probe._entry.12"
+pub const init_thrustmaster_interrupts_entry: (str, str, str, u32, str, str) = (".str.17", ".str.18", ".str.6", 160, ".str.7", ".str.8")
+pub const init_str_17: str = "failed allocating send buffer\x0A\x00"
+pub const init_str_18: str = "thrustmaster_interrupts\x00"
+pub const init_thrustmaster_interrupts_entry_ptr: str = "thrustmaster_interrupts._entry"
+pub const init_thrustmaster_interrupts_entry_19: (str, str, str, u32, str, str) = (".str.20", ".str.18", ".str.6", 166, ".str.7", ".str.8")
+pub const init_str_20: str = "Wrong number of endpoints?\x0A\x00"
+pub const init_thrustmaster_interrupts_entry_ptr_21: str = "thrustmaster_interrupts._entry.19"
+pub const init_thrustmaster_interrupts_entry_22: (str, str, str, u32, str, str) = (".str.23", ".str.18", ".str.6", 178, ".str.7", ".str.8")
+pub const init_str_23: str = "Unexpected non-int endpoint\x0A\x00"
+pub const init_thrustmaster_interrupts_entry_ptr_24: str = "thrustmaster_interrupts._entry.22"
+pub const init_thrustmaster_interrupts_entry_27: (str, str, str, u32, str, str) = (".str.28", ".str.18", ".str.6", 193, ".str.7", ".str.8")
+pub const init_str_28: str = "setup data couldn't be sent\x0A\x00"
+pub const init_thrustmaster_interrupts_entry_ptr_29: str = "thrustmaster_interrupts._entry.27"
+pub const init_setup_0: str = "B\x01\x00\x00\x00\x00\x00\x00\x00"
+pub const init_thrustmaster_model_handler_entry: (str, str, str, u32, str, str) = (".str.30", ".str.31", ".str.6", 229, ".str.7", ".str.8")
+pub const init_str_30: str = "URB to get model id failed with error %d\x0A\x00"
+pub const init_str_31: str = "thrustmaster_model_handler\x00"
+pub const init_thrustmaster_model_handler_entry_ptr: str = "thrustmaster_model_handler._entry"
+pub const init_thrustmaster_model_handler_entry_32: (str, str, str, u32, str, str) = (".str.33", ".str.31", ".str.6", 238, ".str.7", ".str.8")
+pub const init_str_33: str = "Unknown packet type 0x%x\x2C unable to proceed further with wheel init\x0A\x00"
+pub const init_thrustmaster_model_handler_entry_ptr_34: str = "thrustmaster_model_handler._entry.32"
+pub const init_thrustmaster_model_handler_entry_35: (str, str, str, u32, str, str) = (".str.36", ".str.31", ".str.6", 247, ".str.37", ".str.8")
+pub const init_str_36: str = "Wheel with model id 0x%x is a %s\x0A\x00"
+pub const init_str_37: str = "\x016\x00"
+pub const init_thrustmaster_model_handler_entry_ptr_38: str = "thrustmaster_model_handler._entry.35"
+pub const init_thrustmaster_model_handler_entry_39: (str, str, str, u32, str, str) = (".str.40", ".str.31", ".str.6", 249, ".str.7", ".str.8")
+pub const init_str_40: str = "Unknown wheel's model id 0x%x\x2C unable to proceed further with wheel init\x0A\x00"
+pub const init_thrustmaster_model_handler_entry_ptr_41: str = "thrustmaster_model_handler._entry.39"
+pub const init_thrustmaster_model_handler_entry_42: (str, str, str, u32, str, str) = (".str.43", ".str.31", ".str.6", 266, ".str.7", ".str.8")
+pub const init_str_43: str = "Error %d while submitting the change URB. I am unable to initialize this wheel...\x0A\x00"
+pub const init_thrustmaster_model_handler_entry_ptr_44: str = "thrustmaster_model_handler._entry.42"
+pub const init_str_45: str = "Thrustmaster T150RS\x00"
+pub const init_str_46: str = "Thrustmaster T300RS (Missing Attachment)\x00"
+pub const init_str_47: str = "Thrustmaster T300RS\x00"
+pub const init_str_48: str = "Thrustmaster T300RS (Open Wheel Attachment)\x00"
+pub const init_str_49: str = "Thrustmaster T300RS (Sparco R383 Mod)\x00"
+pub const init_str_50: str = "Thrustmaster T300 Ferrari Alcantara Edition\x00"
+pub const init_str_51: str = "Thrustmaster T500RS\x00"
+pub const init_tm_wheels_infos: (u16, u16, Fill, str, u16, u16, Fill, str, u16, u16, Fill, str, u16, u16, Fill, str, u16, u16, Fill, str, u16, u16, Fill, str, u16, u16, Fill, str) = (774, 6, Fill.zero, ".str.45", 512, 5, Fill.zero, ".str.46", 518, 5, Fill.zero, ".str.47", 521, 5, Fill.zero, ".str.48", 522, 5, Fill.zero, ".str.49", 516, 5, Fill.zero, ".str.50", 2, 2, Fill.zero, ".str.51")
+pub const init_thrustmaster_change_handler_entry: (str, str, str, u32, str, str) = (".str.53", ".str.54", ".str.6", 208, ".str.37", ".str.8")
+pub const init_str_53: str = "Success?! The wheel should have been initialized!\x0A\x00"
+pub const init_str_54: str = "thrustmaster_change_handler\x00"
+pub const init_thrustmaster_change_handler_entry_ptr: str = "thrustmaster_change_handler._entry"
+pub const init_thrustmaster_change_handler_entry_55: (str, str, str, u32, str, str) = (".str.56", ".str.54", ".str.6", 210, ".str.57", ".str.8")
+pub const init_str_56: str = "URB to change wheel mode seems to have failed with error %d\x0A\x00"
+pub const init_str_57: str = "\x014\x00"
+pub const init_thrustmaster_change_handler_entry_ptr_58: str = "thrustmaster_change_handler._entry.55"
+
+@overflow(wrap)
+pub fn k_init_module() -> u32 needs { Kernel } {
+    let v1: u32 = Kernel.call_hid_register_driver(Kernel.addr_thrustmaster_driver(), Kernel.addr_this_module(), Kernel.addr_str())
+    return v1
+}
+
+@overflow(wrap)
+pub fn k_cleanup_module() needs { Kernel } {
+    Kernel.call_hid_unregister_driver(Kernel.addr_thrustmaster_driver())
+    return
+}
+
+@overflow(wrap)
+pub fn k_thrustmaster_probe(v0_hdev: u64, v1: u64) -> u32 needs { Kernel } {
+    let v3: u64 = 0
+    let v4: u64 = 0
+    let v7_ret: u32 = 0
+    let v12_ret: u32 = 0
+    let v18: u64 = 0
+    let v22: u64 = 0
+    let v26: u64 = 0
+    let v31: u64 = 0
+    let v35: u64 = 0
+    let v45: u64 = 0
+    let v46: u64 = 0
+    let v47: u64 = 0
+    let v48: u64 = 0
+    let v51: u64 = 0
+    let v56: u64 = 0
+    let v65: u8 = 0
+    let v100: u32 = 0
+    let v125_ret: u32 = 0
+    let v130_ret: u32 = 0
+    let v133_ret: u32 = 0
+    let v136_ret: u32 = 0
+    let v139_ret: u32 = 0
+    let v141_ret: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = Kernel.stack_i32(1u32)
+                v4 = Kernel.stack_2_x_i8(1u32)
+                let v5: bool = Kernel.call_hid_is_usb(v0_hdev)
+                if v5 { continue(6, 2) } else { continue(142, 2) }
+            }
+            6 => {
+                v7_ret = Kernel.call_hid_open_report(v0_hdev)
+                let v8: bool = v7_ret == 0u32
+                if v8 { continue(11, 6) } else { continue(9, 6) }
+            }
+            9 => {
+                let v10: u64 = Kernel.offset_i8(v0_hdev, 6352u64)
+                Kernel.call_dev_err(v10, Kernel.addr_str_4(), v7_ret)
+                continue(142, 9)
+            }
+            11 => {
+                v12_ret = Kernel.call_hid_hw_start(v0_hdev, 13u32)
+                let v13: bool = v12_ret == 0u32
+                if v13 { continue(16, 11) } else { continue(14, 11) }
+            }
+            14 => {
+                let v15: u64 = Kernel.offset_i8(v0_hdev, 6352u64)
+                Kernel.call_dev_err(v15, Kernel.addr_str_10(), v12_ret)
+                continue(142, 14)
+            }
+            16 => {
+                let v17: u64 = Kernel.read_ptr(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_kmallo())
+                v18 = Kernel.call_kmalloc_cache_noprof(v17, 3520u32, 40u64)
+                let v19: bool = v18 == Kernel.const_null()
+                if v19 { continue(140, 16) } else { continue(20, 16) }
+            }
+            20 => {
+                let v21: u64 = Kernel.call_usb_alloc_urb(0u32, 2080u32)
+                v22 = Kernel.offset_i8(v18, 8u64)
+                Kernel.write_ptr(v21, v22)
+                let v23: bool = v21 == Kernel.const_null()
+                if v23 { continue(138, 20) } else { continue(24, 20) }
+            }
+            24 => {
+                let v25_res: u64 = Kernel.call_kmemdup_noprof(Kernel.addr_model_request(), 8u64, 3264u32)
+                v26 = Kernel.offset_i8(v18, 16u64)
+                Kernel.write_ptr(v25_res, v26)
+                let v27: bool = v25_res == Kernel.const_null()
+                if v27 { continue(135, 24) } else { continue(28, 24) }
+            }
+            28 => {
+                let v29: u64 = Kernel.read_ptr(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_kmallo_2())
+                let v30_res: u64 = Kernel.call_kmalloc_cache_noprof_2(v29, 3520u32, 16u64)
+                v31 = Kernel.offset_i8(v18, 24u64)
+                Kernel.write_ptr(v30_res, v31)
+                let v32: bool = v30_res == Kernel.const_null()
+                if v32 { continue(132, 28) } else { continue(33, 28) }
+            }
+            33 => {
+                let v34_res: u64 = Kernel.call_kmemdup_noprof(Kernel.addr_change_request(), 8u64, 3264u32)
+                v35 = Kernel.offset_i8(v18, 32u64)
+                Kernel.write_ptr(v34_res, v35)
+                let v36: bool = v34_res == Kernel.const_null()
+                if v36 { continue(129, 33) } else { continue(37, 33) }
+            }
+            37 => {
+                let v38: u64 = Kernel.offset_i8(v0_hdev, 6416u64)
+                let v39: u64 = Kernel.read_ptr_2(v38)
+                let v40: u64 = Kernel.offset_i8(v39, 64u64)
+                let v41: u64 = Kernel.read_ptr_2(v40)
+                let v42: u64 = Kernel.offset_i8(v41, 18446744073709551440u64)
+                Kernel.write_ptr(v42, v18)
+                let v43: u64 = Kernel.offset_i8(v0_hdev, 6472u64)
+                Kernel.write_ptr(v18, v43)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v3)
+                let v44: u64 = Kernel.read_ptr(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_kmallo_3())
+                v45 = Kernel.call_kmalloc_cache_noprof_3(v44, 3264u32, 256u64)
+                v46 = Kernel.offset_i8(v0_hdev, 6352u64)
+                v47 = Kernel.read_ptr_2(v38)
+                v48 = Kernel.offset_i8(v47, 18446744073709551536u64)
+                let v49: u64 = Kernel.offset_i8(v47, 64u64)
+                let v50: u64 = Kernel.read_ptr_2(v49)
+                v51 = Kernel.offset_i8(v50, 18446744073709551440u64)
+                let v52: bool = v45 == Kernel.const_null()
+                if v52 { continue(53, 37) } else { continue(54, 37) }
+            }
+            53 => {
+                Kernel.call_dev_err_2(v46, Kernel.addr_str_17())
+                continue(109, 53)
+            }
+            54 => {
+                Kernel.write_i32(0u32, v3)
+                let v55: u64 = Kernel.offset_i8(v47, 18446744073709551544u64)
+                v56 = Kernel.read_ptr_2(v55)
+                let v57: u64 = Kernel.offset_i8(v56, 4u64)
+                let v58: u8 = Kernel.read_i8(v57)
+                let v59: bool = v58 < 2u8
+                if v59 { continue(60, 54) } else { continue(61, 54) }
+            }
+            60 => {
+                Kernel.call_kfree(v45)
+                Kernel.call_dev_err_2(v46, Kernel.addr_str_20())
+                continue(109, 60)
+            }
+            61 => {
+                let v62: u64 = Kernel.offset_i8(v56, 24u64)
+                let v63: u64 = Kernel.read_ptr_2(v62)
+                let v64: u64 = Kernel.offset_i8(v63, 90u64)
+                v65 = Kernel.read_i8_2(v64)
+                Kernel.call_llvm_lifetime_start_p0(2u64, v4)
+                Kernel.write_i8(v65, v4)
+                let v66: u64 = Kernel.offset_i8_2(v4, 1u64)
+                Kernel.write_i8(0u8, v66)
+                let v67: bool = Kernel.call_usb_check_int_endpoints(v48, v4)
+                if v67 { continue(98, 61) } else { continue(68, 61) }
+            }
+            68 => {
+                Kernel.call_kfree_2(v45)
+                Kernel.call_dev_err_3(v46, Kernel.addr_str_23())
+                continue(108, 68)
+            }
+            69 => {
+                Kernel.write_i64(59769866u64, v45)
+                let v70: u32 = Kernel.read_i32(v51)
+                let v71: u32 = v70 << 8u32
+                let v72: u32 = v100 | v71
+                let v73: u32 = v72 | 1073741824u32
+                let v74: u32 = Kernel.call_usb_interrupt_msg(v51, v73, v45, 8u32, v3, 5000u32)
+                let v75: bool = v74 == 0u32
+                if v75 { continue(76, 69) } else { continue(107, 69) }
+            }
+            76 => {
+                Kernel.write_i64(201327626u64, v45)
+                let v77: u32 = Kernel.read_i32(v51)
+                let v78: u32 = v77 << 8u32
+                let v79: u32 = v100 | v78
+                let v80: u32 = v79 | 1073741824u32
+                let v81: u32 = Kernel.call_usb_interrupt_msg(v51, v80, v45, 8u32, v3, 5000u32)
+                let v82: bool = v81 == 0u32
+                if v82 { continue(83, 76) } else { continue(107, 76) }
+            }
+            83 => {
+                Kernel.write_i64(269616138u64, v45)
+                let v84: u32 = Kernel.read_i32(v51)
+                let v85: u32 = v84 << 8u32
+                let v86: u32 = v100 | v85
+                let v87: u32 = v86 | 1073741824u32
+                let v88: u32 = Kernel.call_usb_interrupt_msg(v51, v87, v45, 8u32, v3, 5000u32)
+                let v89: bool = v88 == 0u32
+                if v89 { continue(90, 83) } else { continue(107, 83) }
+            }
+            90 => {
+                Kernel.write_i64(100664330u64, v45)
+                let v91: u32 = Kernel.read_i32(v51)
+                let v92: u32 = v91 << 8u32
+                let v93: u32 = v100 | v92
+                let v94: u32 = v93 | 1073741824u32
+                let v95: u32 = Kernel.call_usb_interrupt_msg(v51, v94, v45, 8u32, v3, 5000u32)
+                let v96: bool = v95 == 0u32
+                if v96 { continue(97, 90) } else { continue(107, 90) }
+            }
+            97 => {
+                Kernel.call_kfree_2(v45)
+                continue(108, 97)
+            }
+            98 => {
+                let v99: u32 = v65.to_u32()
+                v100 = v99 << 15u32
+                Kernel.call_llvm_memcpy_p0_p0_i64(v45, Kernel.addr_setup_0(), 9u64, false)
+                let v101: u32 = Kernel.read_i32(v51)
+                let v102: u32 = v101 << 8u32
+                let v103: u32 = v100 | v102
+                let v104: u32 = v103 | 1073741824u32
+                let v105: u32 = Kernel.call_usb_interrupt_msg(v51, v104, v45, 9u32, v3, 5000u32)
+                let v106: bool = v105 == 0u32
+                if v106 { continue(69, 98) } else { continue(107, 98) }
+            }
+            107 => {
+                Kernel.call_dev_err_3(v46, Kernel.addr_str_28())
+                Kernel.call_kfree_2(v45)
+                continue(108, 107)
+            }
+            108 => {
+                Kernel.call_llvm_lifetime_end_p0(2u64, v4)
+                continue(109, 108)
+            }
+            109 => {
+                Kernel.call_llvm_lifetime_end_p0(4u64, v3)
+                let v110: u64 = Kernel.read_ptr_2(v22)
+                let v111: u64 = Kernel.read_ptr_2(v18)
+                let v112: u32 = Kernel.read_i32(v111)
+                let v113: u32 = v112 << 8u32
+                let v114: u32 = v113 | 2147483776u32
+                let v115: u64 = Kernel.read_ptr_2(v26)
+                let v116: u64 = Kernel.read_ptr_2(v31)
+                let v117: u64 = Kernel.offset_i8(v110, 64u64)
+                Kernel.write_ptr(v111, v117)
+                let v118: u64 = Kernel.offset_i8(v110, 80u64)
+                Kernel.write_i32_2(v114, v118)
+                let v119: u64 = Kernel.offset_i8(v110, 144u64)
+                Kernel.write_ptr(v115, v119)
+                let v120: u64 = Kernel.offset_i8(v110, 96u64)
+                Kernel.write_ptr(v116, v120)
+                let v121: u64 = Kernel.offset_i8(v110, 136u64)
+                Kernel.write_i32_2(16u32, v121)
+                let v122: u64 = Kernel.offset_i8(v110, 184u64)
+                Kernel.write_ptr(Kernel.addr_thrustmaster_model_handler(), v122)
+                let v123: u64 = Kernel.offset_i8(v110, 176u64)
+                Kernel.write_ptr(v0_hdev, v123)
+                let v124: u64 = Kernel.read_ptr_2(v22)
+                v125_ret = Kernel.call_usb_submit_urb(v124, 2080u32)
+                let v126: bool = v125_ret == 0u32
+                if v126 { continue(142, 109) } else { continue(127, 109) }
+            }
+            127 => {
+                Kernel.call_dev_err_4(v46, Kernel.addr_str_13(), v125_ret)
+                let v128: u64 = Kernel.read_ptr_2(v35)
+                Kernel.call_kfree_3(v128)
+                continue(129, 127)
+            }
+            129 => {
+                let t130: u32 = match prev { 127 => v125_ret, 33 => 4294967284u32, _ => 0 }
+                v130_ret = t130
+                let v131: u64 = Kernel.read_ptr_2(v31)
+                Kernel.call_kfree_3(v131)
+                continue(132, 129)
+            }
+            132 => {
+                let t133: u32 = match prev { 129 => v130_ret, 28 => 4294967284u32, _ => 0 }
+                v133_ret = t133
+                let v134: u64 = Kernel.read_ptr_2(v26)
+                Kernel.call_kfree_3(v134)
+                continue(135, 132)
+            }
+            135 => {
+                let t136: u32 = match prev { 132 => v133_ret, 24 => 4294967284u32, _ => 0 }
+                v136_ret = t136
+                let v137: u64 = Kernel.read_ptr_2(v22)
+                Kernel.call_usb_free_urb(v137)
+                continue(138, 135)
+            }
+            138 => {
+                let t139: u32 = match prev { 135 => v136_ret, 20 => 4294967284u32, _ => 0 }
+                v139_ret = t139
+                Kernel.call_kfree_2(v18)
+                continue(140, 138)
+            }
+            140 => {
+                let t141: u32 = match prev { 138 => v139_ret, 16 => 4294967284u32, _ => 0 }
+                v141_ret = t141
+                Kernel.call_hid_hw_stop(v0_hdev)
+                continue(142, 140)
+            }
+            142 => {
+                let t143: u32 = match prev { 2 => 4294967274u32, 109 => 0u32, 9 => v7_ret, 14 => v12_ret, 140 => v141_ret, _ => 0 }
+                let v143: u32 = t143
+                return v143
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_thrustmaster_remove(v0_hdev: u64) needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_hdev, 6472u64)
+    let v3_tm_wheel: u64 = Kernel.read_ptr_2(v2)
+    let v4: u64 = Kernel.offset_i8(v3_tm_wheel, 8u64)
+    let v5: u64 = Kernel.read_ptr_2(v4)
+    Kernel.call_usb_kill_urb(v5)
+    let v6: u64 = Kernel.offset_i8(v3_tm_wheel, 32u64)
+    let v7: u64 = Kernel.read_ptr_2(v6)
+    Kernel.call_kfree_4(v7)
+    let v8: u64 = Kernel.offset_i8(v3_tm_wheel, 24u64)
+    let v9: u64 = Kernel.read_ptr_2(v8)
+    Kernel.call_kfree_4(v9)
+    let v10: u64 = Kernel.offset_i8(v3_tm_wheel, 16u64)
+    let v11: u64 = Kernel.read_ptr_2(v10)
+    Kernel.call_kfree_4(v11)
+    let v12: u64 = Kernel.read_ptr_2(v4)
+    Kernel.call_usb_free_urb_2(v12)
+    Kernel.call_kfree_4(v3_tm_wheel)
+    Kernel.call_hid_hw_stop_2(v0_hdev)
+    return
+}
+
+@overflow(wrap)
+pub fn k_thrustmaster_model_handler(v0_urb: u64) needs { Kernel } {
+    let v3_hdev: u64 = 0
+    let v5_tm_wheel: u64 = 0
+    let v7: u32 = 0
+    let v13: u64 = 0
+    let v14: u16 = 0
+    let v20_model: u16 = 0
+    let v22_twi: u64 = 0
+    let v25_twi: u64 = 0
+    let v28_twi: u64 = 0
+    let v31_twi: u64 = 0
+    let v34_twi: u64 = 0
+    let v37_twi: u64 = 0
+    let v39: bool = false
+    let v40_twi: u64 = 0
+    let v42: u64 = 0
+    let v44: u64 = 0
+    let v45: u32 = 0
+    let v69_ret: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.offset_i8(v0_urb, 176u64)
+                v3_hdev = Kernel.read_ptr_2(v2)
+                let v4: u64 = Kernel.offset_i8(v3_hdev, 6472u64)
+                v5_tm_wheel = Kernel.read_ptr_2(v4)
+                let v6: u64 = Kernel.offset_i8(v0_urb, 88u64)
+                v7 = Kernel.read_i32(v6)
+                let v8: bool = v7 == 0u32
+                if v8 { continue(11, 1) } else { continue(9, 1) }
+            }
+            9 => {
+                let v10: u64 = Kernel.offset_i8(v3_hdev, 6352u64)
+                Kernel.call_dev_err(v10, Kernel.addr_str_30(), v7)
+                continue(73, 9)
+            }
+            11 => {
+                let v12: u64 = Kernel.offset_i8(v5_tm_wheel, 24u64)
+                v13 = Kernel.read_ptr_2(v12)
+                v14 = Kernel.read_i16(v13)
+                match v14 {
+                    73 => continue(18, 11)
+                    71 => continue(18, 11)
+                    _ => continue(15, 11)
+                }
+            }
+            15 => {
+                let v16: u32 = v14.to_u32()
+                let v17: u64 = Kernel.offset_i8(v3_hdev, 6352u64)
+                Kernel.call_dev_err(v17, Kernel.addr_str_33(), v16)
+                continue(73, 15)
+            }
+            18 => {
+                let v19: u64 = Kernel.offset_i8(v13, 6u64)
+                v20_model = Kernel.read_i16(v19)
+                let v21: bool = v20_model == 774u16
+                v22_twi = if v21 { Kernel.addr_tm_wheels_infos() } else { Kernel.const_null() }
+                if v21 { continue(41, 18) } else { continue(23, 18) }
+            }
+            23 => {
+                let v24: bool = v20_model == 512u16
+                v25_twi = if v24 { Kernel.const_getelementptr_inbounds_nuw_i8_ptr_tm_whe() } else { Kernel.const_null() }
+                if v24 { continue(41, 23) } else { continue(26, 23) }
+            }
+            26 => {
+                let v27: bool = v20_model == 518u16
+                v28_twi = if v27 { Kernel.const_getelementptr_inbounds_nuw_i8_ptr_tm_whe_2() } else { Kernel.const_null() }
+                if v27 { continue(41, 26) } else { continue(29, 26) }
+            }
+            29 => {
+                let v30: bool = v20_model == 521u16
+                v31_twi = if v30 { Kernel.const_getelementptr_inbounds_nuw_i8_ptr_tm_whe_3() } else { Kernel.const_null() }
+                if v30 { continue(41, 29) } else { continue(32, 29) }
+            }
+            32 => {
+                let v33: bool = v20_model == 522u16
+                v34_twi = if v33 { Kernel.const_getelementptr_inbounds_nuw_i8_ptr_tm_whe_4() } else { Kernel.const_null() }
+                if v33 { continue(41, 32) } else { continue(35, 32) }
+            }
+            35 => {
+                let v36: bool = v20_model == 516u16
+                v37_twi = if v36 { Kernel.const_getelementptr_inbounds_nuw_i8_ptr_tm_whe_5() } else { Kernel.const_null() }
+                if v36 { continue(41, 35) } else { continue(38, 35) }
+            }
+            38 => {
+                v39 = v20_model != 2u16
+                v40_twi = if v39 { Kernel.const_null() } else { Kernel.const_getelementptr_inbounds_nuw_i8_ptr_tm_whe_6() }
+                continue(41, 38)
+            }
+            41 => {
+                let t42: u64 = match prev { 18 => v22_twi, 23 => v25_twi, 26 => v28_twi, 29 => v31_twi, 32 => v34_twi, 35 => v37_twi, 38 => v40_twi, _ => 0 }
+                let t43: bool = match prev { 18 => false, 23 => false, 26 => false, 29 => false, 32 => false, 35 => false, 38 => v39, _ => false }
+                v42 = t42
+                let v43: bool = t43
+                v44 = Kernel.offset_i8(v3_hdev, 6352u64)
+                v45 = v20_model.to_u32()
+                if v43 { continue(71, 41) } else { continue(46, 41) }
+            }
+            46 => {
+                let v47: u64 = Kernel.offset_i8(v42, 8u64)
+                let v48: u64 = Kernel.read_ptr_2(v47)
+                Kernel.call_dev_info(v44, Kernel.addr_str_36(), v45, v48)
+                let v49: u64 = Kernel.offset_i8(v42, 2u64)
+                let v50: u16 = Kernel.read_i16_2(v49)
+                let v51: u64 = Kernel.offset_i8(v5_tm_wheel, 32u64)
+                let v52: u64 = Kernel.read_ptr_2(v51)
+                let v53: u64 = Kernel.offset_i8(v52, 2u64)
+                Kernel.write_i16(v50, v53)
+                let v54: u64 = Kernel.offset_i8(v5_tm_wheel, 8u64)
+                let v55: u64 = Kernel.read_ptr_2(v54)
+                let v56: u64 = Kernel.read_ptr_2(v5_tm_wheel)
+                let v57: u32 = Kernel.read_i32(v56)
+                let v58: u32 = v57 << 8u32
+                let v59: u32 = v58 | 2147483648u32
+                let v60: u64 = Kernel.read_ptr_2(v51)
+                let v61: u64 = Kernel.offset_i8(v55, 64u64)
+                Kernel.write_ptr(v56, v61)
+                let v62: u64 = Kernel.offset_i8(v55, 80u64)
+                Kernel.write_i32_2(v59, v62)
+                let v63: u64 = Kernel.offset_i8(v55, 144u64)
+                Kernel.write_ptr(v60, v63)
+                let v64: u64 = Kernel.offset_i8(v55, 96u64)
+                Kernel.write_ptr(Kernel.const_null(), v64)
+                let v65: u64 = Kernel.offset_i8(v55, 136u64)
+                Kernel.write_i32_2(0u32, v65)
+                let v66: u64 = Kernel.offset_i8(v55, 184u64)
+                Kernel.write_ptr(Kernel.addr_thrustmaster_change_handler(), v66)
+                let v67: u64 = Kernel.offset_i8(v55, 176u64)
+                Kernel.write_ptr(v3_hdev, v67)
+                let v68: u64 = Kernel.read_ptr_2(v54)
+                v69_ret = Kernel.call_usb_submit_urb_2(v68, 2080u32)
+                let v70: bool = v69_ret == 0u32
+                if v70 { continue(73, 46) } else { continue(72, 46) }
+            }
+            71 => {
+                Kernel.call_dev_err(v44, Kernel.addr_str_40(), v45)
+                continue(73, 71)
+            }
+            72 => {
+                Kernel.call_dev_err(v44, Kernel.addr_str_43(), v69_ret)
+                continue(73, 72)
+            }
+            73 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_thrustmaster_change_handler(v0_urb: u64) needs { Kernel } {
+    let v3_hdev: u64 = 0
+    let v5: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.offset_i8(v0_urb, 176u64)
+                v3_hdev = Kernel.read_ptr_2(v2)
+                let v4: u64 = Kernel.offset_i8(v0_urb, 88u64)
+                v5 = Kernel.read_i32(v4)
+                match v5 {
+                    0 => continue(6, 1)
+                    4294967225 => continue(6, 1)
+                    4294967264 => continue(6, 1)
+                    _ => continue(8, 1)
+                }
+            }
+            6 => {
+                let v7: u64 = Kernel.offset_i8(v3_hdev, 6352u64)
+                Kernel.call_dev_info_2(v7, Kernel.addr_str_53())
+                continue(10, 6)
+            }
+            8 => {
+                let v9: u64 = Kernel.offset_i8(v3_hdev, 6352u64)
+                Kernel.call_dev_warn(v9, Kernel.addr_str_56(), v5)
+                continue(10, 8)
+            }
+            10 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+

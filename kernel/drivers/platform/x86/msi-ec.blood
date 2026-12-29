@@ -1,0 +1,601 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// msi-ec: MSI laptops' embedded controller driver.
+//
+// This driver allows various MSI laptops' functionalities to be
+// controlled from userspace.
+//
+// It contains EC memory configurations for different firmware versions
+// and exports battery charge thresholds to userspace.
+//
+// Copyright (C) 2023 Jose Angel Pastrana <japp0005@red.ujaen.es>
+// Copyright (C) 2023 Aakash Singh <mail@singhaakash.dev>
+// Copyright (C) 2023 Nikita Kravets <teackot@gmail.com>
+// drivers/platform/x86/msi-ec.c
+
+namespace unit_5a1e85e75c9735b5
+
+extern service Kernel {
+    fn call_load_configuration() -> u32 = "bk_call_load_configuration"
+    fn addr_battery_hook() -> u64 = "bk_addr_battery_hook"
+    fn call_battery_hook_register(a0: u64) = "bk_call_battery_hook_register"
+    fn call_battery_hook_unregister(a0: u64) = "bk_call_battery_hook_unregister"
+    fn stack_13_x_i8(a0: u32) -> u64 = "bk_stack_13_x_i8"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn call_llvm_memset_p0_i64(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64"
+    fn call_ec_read(a0: u8, a1: u64) -> u32 = "bk_call_ec_read"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn addr_configs() -> u64 = "bk_addr_configs"
+    fn offset_16_x_ptr(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_16_x_ptr"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn call_match_string(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_match_string"
+    fn addr_conf() -> u64 = "bk_addr_conf"
+    fn call_llvm_memcpy_p0_p0_i64(a0: u64, a1: u64, a2: u64, a3: bool) = "bk_call_llvm_memcpy_p0_p0_i64"
+    fn const_null() -> u64 = "bk_const_null"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn offset_13_x_i8(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_13_x_i8"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn addr_ctype() -> u64 = "bk_addr_ctype"
+    fn offset_0_x_i8(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_0_x_i8"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn call_printk(a0: u64) -> u32 = "bk_call_printk"
+    fn addr_str_4() -> u64 = "bk_addr_str_4"
+    fn call_printk_2(a0: u64, a1: u64) -> u32 = "bk_call_printk_2"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+    fn offset_i8_2(a0: u64, a1: u64) -> u64 = "bk_offset_i8_2"
+    fn addr_msi_battery_groups() -> u64 = "bk_addr_msi_battery_groups"
+    fn call_device_add_groups(a0: u64, a1: u64) -> u32 = "bk_call_device_add_groups"
+    fn call_device_remove_groups(a0: u64, a1: u64) = "bk_call_device_remove_groups"
+    fn stack_i8(a0: u32) -> u64 = "bk_stack_i8"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_conf_i() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_conf_i"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_conf_i_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_conf_i_2"
+    fn read_i32_2(a0: u64) -> u32 = "bk_read_i32_2"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_conf_i_3() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_conf_i_3"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_conf_i_4() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_conf_i_4"
+    fn addr_str_63() -> u64 = "bk_addr_str_63"
+    fn call_sysfs_emit(a0: u64, a1: u64, a2: u32) -> u32 = "bk_call_sysfs_emit"
+    fn op_sext_i64(a0: u32) -> u64 = "bk_op_sext_i64"
+    fn call_kstrtou8(a0: u64, a1: u32, a2: u64) -> u32 = "bk_call_kstrtou8"
+    fn call_ec_write(a0: u8, a1: u8) -> u32 = "bk_call_ec_write"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_conf_i_5() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_conf_i_5"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_mod_device_table_kmod_msi_ec_dmi_msi_dmi_table: (u64, u64, u8, str, Fill, Fill, Fill, u64, u64, u64, u8, str, Fill, Fill, Fill, u64, Fill) = (0, 0, 6, "MICRO-STAR INT\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, Fill.zero, 0, 0, 0, 6, "Micro-Star International\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, Fill.zero, 0, Fill.zero)
+pub const init_unique_id_modinfo_362: str = "license=GPL\x00"
+pub const init_unique_id_modinfo_363: str = "author=Jose Angel Pastrana <japp0005@red.ujaen.es>\x00"
+pub const init_unique_id_modinfo_364: str = "author=Aakash Singh <mail@singhaakash.dev>\x00"
+pub const init_unique_id_modinfo_365: str = "author=Nikita Kravets <teackot@gmail.com>\x00"
+pub const init_unique_id_modinfo_366: str = "description=MSI Embedded Controller\x00"
+pub const init_unique_id_addressable_init_module_367: str = "init_module"
+pub const init_unique_id_addressable_cleanup_module_368: str = "cleanup_module"
+pub const init_battery_hook: (str, str, str, Fill) = (".str.60", "msi_battery_add", "msi_battery_remove", Fill.zero)
+pub const init_configs: (str, str, str, str, str, str, str, str, str, str, str, str, str, str, str, u64) = ("CONF0", "CONF1", "CONF2", "CONF3", "CONF4", "CONF5", "CONF6", "CONF7", "CONF8", "CONF9", "CONF10", "CONF11", "CONF12", "CONF13", "CONF14", 0)
+pub const init_conf: Fill = Fill.zero
+pub const init_load_configuration_entry: (str, str, str, u32, u64, u64) = (".str", ".str.1", ".str.2", 1423, 0, 0)
+pub const init_str: str = "\x014msi_ec: Unable to find a valid firmware version!\x0A\x00"
+pub const init_str_1: str = "load_configuration\x00"
+pub const init_str_2: str = "drivers/platform/x86/msi-ec.c\x00"
+pub const init_load_configuration_entry_ptr: str = "load_configuration._entry"
+pub const init_load_configuration_entry_3: (str, str, str, u32, u64, u64) = (".str.4", ".str.1", ".str.2", 1428, 0, 0)
+pub const init_str_4: str = "\x014msi_ec: Firmware version is not supported: '%s'\x0A\x00"
+pub const init_load_configuration_entry_ptr_5: str = "load_configuration._entry.3"
+pub const init_allowed_fw_0: (str, str, str, u64) = (".str.14", ".str.15", ".str.16", 0)
+pub const init_str_6: str = "eco\x00"
+pub const init_str_7: str = "comfort\x00"
+pub const init_str_8: str = "sport\x00"
+pub const init_str_9: str = "auto\x00"
+pub const init_str_10: str = "silent\x00"
+pub const init_str_11: str = "basic\x00"
+pub const init_str_12: str = "advanced\x00"
+pub fn init_conf0() -> (str, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill, str, u32, Fill, str, u32, Fill, str, u32, Fill, Fill, Fill, u32, u32, u32, Fill, str, u32) { ("ALLOWED_FW_0", 239, 138, 128, 138, 228, 46, 47, 1, 191, 4, 152, 7, 242, Fill.zero, ".str.6", 194, Fill.zero, ".str.7", 193, Fill.zero, ".str.8", 192, Fill.zero, Fill.zero, Fill.zero, 65281, 0, 244, Fill.zero, ".str.9", 13) }
+pub fn init_conf0_at_32() -> (Fill, str, u32, Fill, str, u32, Fill, str, u32, Fill, Fill, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill) { (Fill.zero, ".str.10", 29, Fill.zero, ".str.11", 77, Fill.zero, ".str.12", 141, Fill.zero, Fill.zero, 104, 113, 25, 55, 137, 0, 15, 128, 137, 43, 44, 2, 44, 0, 8, 1, 243, 128, 3, Fill.zero) }
+pub const init_str_14: str = "14C1EMS1.012\x00"
+pub const init_str_15: str = "14C1EMS1.101\x00"
+pub const init_str_16: str = "14C1EMS1.102\x00"
+pub const init_allowed_fw_1: (str, str, str, str, u64) = (".str.19", ".str.20", ".str.21", ".str.22", 0)
+pub const init_str_17: str = "turbo\x00"
+pub fn init_conf1() -> (str, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill, str, u32, Fill, str, u32, Fill, str, u32, Fill, str, u32, Fill, Fill, u32, u32, u32, Fill) { ("ALLOWED_FW_1", 239, 138, 128, 138, 228, 46, 47, 1, 191, 4, 152, 7, 242, Fill.zero, ".str.6", 194, Fill.zero, ".str.7", 193, Fill.zero, ".str.8", 192, Fill.zero, ".str.17", 196, Fill.zero, Fill.zero, 65281, 0, 244, Fill.zero) }
+pub fn init_conf1_at_32() -> (str, u32, Fill, str, u32, Fill, str, u32, Fill, Fill, Fill, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill) { (".str.9", 13, Fill.zero, ".str.11", 77, Fill.zero, ".str.12", 141, Fill.zero, Fill.zero, Fill.zero, 104, 113, 25, 55, 137, 0, 15, 128, 137, 43, 44, 2, 44, 0, 8, 1, 243, 128, 3, Fill.zero) }
+pub const init_str_19: str = "17F2EMS1.103\x00"
+pub const init_str_20: str = "17F2EMS1.104\x00"
+pub const init_str_21: str = "17F2EMS1.106\x00"
+pub const init_str_22: str = "17F2EMS1.107\x00"
+pub const init_allowed_fw_2: (str, u64) = (".str.24", 0)
+pub fn init_conf2() -> (str, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill, str, u32, Fill, str, u32, Fill, str, u32, Fill, Fill, Fill, u32, u32, u32, Fill, str, u32) { ("ALLOWED_FW_2", 215, 138, 128, 138, 228, 46, 47, 1, 232, 4, 152, 7, 242, Fill.zero, ".str.6", 194, Fill.zero, ".str.7", 193, Fill.zero, ".str.8", 192, Fill.zero, Fill.zero, Fill.zero, 235, 15, 212, Fill.zero, ".str.9", 13) }
+pub fn init_conf2_at_32() -> (Fill, str, u32, Fill, str, u32, Fill, str, u32, Fill, Fill, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill) { (Fill.zero, ".str.10", 29, Fill.zero, ".str.11", 77, Fill.zero, ".str.12", 141, Fill.zero, Fill.zero, 104, 113, 25, 55, 137, 0, 15, 128, 137, 44, 45, 1, 44, 0, 8, 1, 211, 128, 3, Fill.zero) }
+pub const init_str_24: str = "1552EMS1.118\x00"
+pub const init_allowed_fw_3: (str, u64) = (".str.26", 0)
+pub fn init_conf3() -> (str, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill, str, u32, Fill, str, u32, Fill, str, u32, Fill, Fill, Fill, u32, u32, u32, Fill, str, u32) { ("ALLOWED_FW_3", 215, 138, 128, 138, 228, 46, 47, 1, 232, 4, 152, 7, 210, Fill.zero, ".str.6", 194, Fill.zero, ".str.7", 193, Fill.zero, ".str.8", 192, Fill.zero, Fill.zero, Fill.zero, 235, 15, 212, Fill.zero, ".str.9", 13) }
+pub fn init_conf3_at_32() -> (Fill, str, u32, Fill, str, u32, Fill, str, u32, Fill, Fill, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill) { (Fill.zero, ".str.10", 29, Fill.zero, ".str.11", 77, Fill.zero, ".str.12", 141, Fill.zero, Fill.zero, 104, 201, 25, 55, 137, 0, 15, 128, 137, 43, 44, 1, 44, 0, 8, 1, 211, 128, 3, Fill.zero) }
+pub const init_str_26: str = "1592EMS1.111\x00"
+pub const init_allowed_fw_4: (str, u64) = (".str.28", 0)
+pub fn init_conf4() -> (str, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill, str, u32, Fill, str, u32, Fill, str, u32, Fill, Fill, Fill, u32, u32, u32, Fill, str, u32) { ("ALLOWED_FW_4", 215, 138, 128, 138, 228, 46, 47, 1, 65281, 4, 152, 7, 210, Fill.zero, ".str.6", 194, Fill.zero, ".str.7", 193, Fill.zero, ".str.8", 192, Fill.zero, Fill.zero, Fill.zero, 65281, 15, 212, Fill.zero, ".str.9", 13) }
+pub fn init_conf4_at_32() -> (Fill, str, u32, Fill, str, u32, Fill, Fill, Fill, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill) { (Fill.zero, ".str.10", 29, Fill.zero, ".str.12", 141, Fill.zero, Fill.zero, Fill.zero, 104, 113, 25, 55, 65281, 0, 15, 128, 65281, 65281, 65281, 1, 65281, 0, 8, 1, 65281, 128, 3, Fill.zero) }
+pub const init_str_28: str = "16V4EMS1.114\x00"
+pub const init_allowed_fw_5: (str, str, str, u64) = (".str.30", ".str.31", ".str.32", 0)
+pub fn init_conf5() -> (str, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill, str, u32, Fill, str, u32, Fill, str, u32, Fill, Fill, Fill, u32, u32, u32, Fill, str, u32) { ("ALLOWED_FW_5", 239, 138, 128, 138, 228, 46, 47, 1, 191, 4, 152, 7, 242, Fill.zero, ".str.6", 194, Fill.zero, ".str.7", 193, Fill.zero, ".str.17", 196, Fill.zero, Fill.zero, Fill.zero, 65281, 15, 244, Fill.zero, ".str.9", 13) }
+pub fn init_conf5_at_32() -> (Fill, str, u32, Fill, str, u32, Fill, Fill, Fill, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill) { (Fill.zero, ".str.10", 29, Fill.zero, ".str.12", 141, Fill.zero, Fill.zero, Fill.zero, 104, 113, 25, 55, 65281, 0, 15, 65281, 65281, 43, 44, 2, 65281, 0, 8, 1, 65281, 128, 3, Fill.zero) }
+pub const init_str_30: str = "158LEMS1.103\x00"
+pub const init_str_31: str = "158LEMS1.105\x00"
+pub const init_str_32: str = "158LEMS1.106\x00"
+pub const init_allowed_fw_6: (str, str, u64) = (".str.34", ".str.35", 0)
+pub fn init_conf6() -> (str, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill, str, u32, Fill, str, u32, Fill, str, u32, Fill, str, u32, Fill, Fill, u32, u32, u32, Fill) { ("ALLOWED_FW_6", 239, 138, 128, 138, 228, 46, 65281, 1, 191, 4, 152, 7, 242, Fill.zero, ".str.6", 194, Fill.zero, ".str.7", 193, Fill.zero, ".str.8", 192, Fill.zero, ".str.17", 196, Fill.zero, Fill.zero, 213, 15, 244, Fill.zero) }
+pub fn init_conf6_at_32() -> (str, u32, Fill, str, u32, Fill, str, u32, Fill, Fill, Fill, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill) { (".str.9", 13, Fill.zero, ".str.10", 29, Fill.zero, ".str.12", 141, Fill.zero, Fill.zero, Fill.zero, 104, 201, 25, 55, 65281, 0, 15, 128, 65281, 65281, 65281, 2, 65281, 0, 8, 1, 65281, 128, 3, Fill.zero) }
+pub const init_str_34: str = "1542EMS1.102\x00"
+pub const init_str_35: str = "1542EMS1.104\x00"
+pub const init_allowed_fw_7: (str, str, str, u64) = (".str.37", ".str.38", ".str.39", 0)
+pub fn init_conf7() -> (str, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill, str, u32, Fill, str, u32, Fill, str, u32, Fill, str, u32, Fill, Fill, u32, u32, u32, Fill) { ("ALLOWED_FW_7", 239, 138, 128, 138, 228, 46, 65281, 1, 191, 4, 152, 7, 242, Fill.zero, ".str.6", 194, Fill.zero, ".str.7", 193, Fill.zero, ".str.8", 192, Fill.zero, ".str.17", 196, Fill.zero, Fill.zero, 65281, 15, 244, Fill.zero) }
+pub fn init_conf7_at_32() -> (str, u32, Fill, str, u32, Fill, str, u32, Fill, Fill, Fill, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill) { (".str.9", 13, Fill.zero, ".str.10", 29, Fill.zero, ".str.12", 141, Fill.zero, Fill.zero, Fill.zero, 104, 201, 25, 55, 65281, 0, 15, 65281, 65281, 65281, 44, 2, 65281, 0, 8, 1, 243, 128, 3, Fill.zero) }
+pub const init_str_37: str = "17FKEMS1.108\x00"
+pub const init_str_38: str = "17FKEMS1.109\x00"
+pub const init_str_39: str = "17FKEMS1.10A\x00"
+pub const init_allowed_fw_8: (str, u64) = (".str.41", 0)
+pub fn init_conf8() -> (str, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill, str, u32, Fill, str, u32, Fill, str, u32, Fill, Fill, Fill, u32, u32, u32, Fill, str, u32) { ("ALLOWED_FW_8", 215, 138, 128, 138, 228, 46, 65281, 1, 232, 4, 152, 7, 210, Fill.zero, ".str.6", 194, Fill.zero, ".str.7", 193, Fill.zero, ".str.8", 192, Fill.zero, Fill.zero, Fill.zero, 235, 15, 212, Fill.zero, ".str.9", 13) }
+pub fn init_conf8_at_32() -> (Fill, str, u32, Fill, str, u32, Fill, Fill, Fill, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill) { (Fill.zero, ".str.10", 29, Fill.zero, ".str.11", 77, Fill.zero, Fill.zero, Fill.zero, 104, 113, 25, 55, 65281, 0, 15, 65281, 65281, 65281, 45, 1, 65281, 0, 8, 1, 65281, 128, 3, Fill.zero) }
+pub const init_str_41: str = "14F1EMS1.115\x00"
+pub const init_allowed_fw_9: (str, u64) = (".str.43", 0)
+pub fn init_conf9() -> (str, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill, str, u32, Fill, str, u32, Fill, str, u32, Fill, Fill, Fill, u32, u32, u32, Fill, str, u32) { ("ALLOWED_FW_9", 239, 138, 128, 138, 228, 46, 47, 1, 191, 4, 152, 7, 242, Fill.zero, ".str.6", 194, Fill.zero, ".str.7", 193, Fill.zero, ".str.8", 192, Fill.zero, Fill.zero, Fill.zero, 65281, 15, 244, Fill.zero, ".str.9", 13) }
+pub fn init_conf9_at_32() -> (Fill, str, u32, Fill, str, u32, Fill, Fill, Fill, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill) { (Fill.zero, ".str.10", 29, Fill.zero, ".str.12", 141, Fill.zero, Fill.zero, Fill.zero, 104, 113, 0, 150, 65281, 0, 15, 65281, 65281, 43, 44, 2, 65281, 0, 8, 1, 243, 128, 3, Fill.zero) }
+pub const init_str_43: str = "14JKEMS1.104\x00"
+pub const init_allowed_fw_10: (str, str, u64) = (".str.45", ".str.46", 0)
+pub fn init_conf10() -> (str, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill, str, u32, Fill, str, u32, Fill, str, u32, Fill, str, u32, Fill, Fill, u32, u32, u32, Fill) { ("ALLOWED_FW_10", 215, 138, 128, 138, 228, 46, 47, 1, 65281, 4, 152, 7, 210, Fill.zero, ".str.6", 194, Fill.zero, ".str.7", 193, Fill.zero, ".str.8", 192, Fill.zero, ".str.17", 196, Fill.zero, Fill.zero, 229, 15, 212, Fill.zero) }
+pub fn init_conf10_at_32() -> (str, u32, Fill, str, u32, Fill, str, u32, Fill, Fill, Fill, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill) { (".str.9", 13, Fill.zero, ".str.10", 29, Fill.zero, ".str.12", 141, Fill.zero, Fill.zero, Fill.zero, 104, 113, 25, 55, 65281, 0, 15, 128, 137, 44, 45, 1, 44, 0, 8, 1, 211, 128, 3, Fill.zero) }
+pub const init_str_45: str = "1582EMS1.107\x00"
+pub const init_str_46: str = "1583EMS1.109\x00"
+pub const init_allowed_fw_11: (str, str, u64) = (".str.48", ".str.49", 0)
+pub fn init_conf11() -> (str, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill, str, u32, Fill, str, u32, Fill, str, u32, Fill, Fill, Fill, u32, u32, u32, Fill, str, u32) { ("ALLOWED_FW_11", 215, 138, 128, 138, 228, 46, 65281, 1, 232, 4, 152, 7, 210, Fill.zero, ".str.6", 194, Fill.zero, ".str.7", 193, Fill.zero, ".str.8", 192, Fill.zero, Fill.zero, Fill.zero, 235, 15, 212, Fill.zero, ".str.9", 13) }
+pub fn init_conf11_at_32() -> (Fill, str, u32, Fill, str, u32, Fill, Fill, Fill, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill, u32, u32, u32, u32, Fill) { (Fill.zero, ".str.10", 29, Fill.zero, ".str.12", 77, Fill.zero, Fill.zero, Fill.zero, 104, 65281, 0, 0, 65281, 0, 0, 65281, 65281, 44, 45, 1, 65281, Fill.zero, 1, 211, 128, 3, Fill.zero) }
+pub const init_str_48: str = "16S6EMS1.111\x00"
+pub const init_str_49: str = "1552EMS1.115\x00"
+pub const init_allowed_fw_12: (str, u64) = (".str.51", 0)
+pub fn init_conf12() -> (str, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill, str, u32, Fill, str, u32, Fill, str, u32, Fill, str, u32, Fill, Fill, u32, u32, u32, Fill) { ("ALLOWED_FW_12", 215, 138, 128, 138, 228, 46, 47, 1, 232, 4, 152, 7, 210, Fill.zero, ".str.6", 194, Fill.zero, ".str.7", 193, Fill.zero, ".str.8", 192, Fill.zero, ".str.17", 196, Fill.zero, Fill.zero, 65281, 15, 212, Fill.zero) }
+pub fn init_conf12_at_32() -> (str, u32, Fill, str, u32, Fill, str, u32, Fill, Fill, Fill, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill) { (".str.9", 13, Fill.zero, ".str.10", 29, Fill.zero, ".str.12", 141, Fill.zero, Fill.zero, Fill.zero, 104, 113, 25, 55, 65281, 0, 15, 65281, 137, 65281, 45, 1, 65281, 0, 8, 1, 211, 128, 3, Fill.zero) }
+pub const init_str_51: str = "16R6EMS1.104\x00"
+pub const init_allowed_fw_13: (str, str, u64) = (".str.53", ".str.54", 0)
+pub fn init_conf13() -> (str, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill, str, u32, Fill, str, u32, Fill, str, u32, Fill, Fill, Fill, u32, u32, u32, Fill, str, u32) { ("ALLOWED_FW_13", 215, 138, 128, 138, 228, 46, 47, 1, 232, 4, 152, 7, 210, Fill.zero, ".str.6", 194, Fill.zero, ".str.7", 193, Fill.zero, ".str.17", 196, Fill.zero, Fill.zero, Fill.zero, 65281, 15, 212, Fill.zero, ".str.9", 13) }
+pub fn init_conf13_at_32() -> (Fill, str, u32, Fill, str, u32, Fill, Fill, Fill, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill) { (Fill.zero, ".str.10", 29, Fill.zero, ".str.12", 141, Fill.zero, Fill.zero, Fill.zero, 104, 113, 0, 150, 65281, 0, 15, 128, 137, 44, 45, 1, 44, 0, 8, 1, 211, 128, 3, Fill.zero) }
+pub const init_str_53: str = "1594EMS1.109\x00"
+pub const init_str_54: str = "17L1EMS1.107\x00"
+pub const init_allowed_fw_14: (str, str, str, str, u64) = (".str.56", ".str.57", ".str.58", ".str.59", 0)
+pub fn init_conf14() -> (str, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill, str, u32, Fill, str, u32, Fill, str, u32, Fill, Fill, Fill, u32, u32, u32, Fill, str, u32) { ("ALLOWED_FW_14", 215, 138, 128, 138, 228, 46, 47, 1, 232, 4, 152, 7, 210, Fill.zero, ".str.6", 194, Fill.zero, ".str.7", 193, Fill.zero, ".str.17", 196, Fill.zero, Fill.zero, Fill.zero, 235, 15, 212, Fill.zero, ".str.9", 13) }
+pub fn init_conf14_at_32() -> (Fill, str, u32, Fill, str, u32, Fill, Fill, Fill, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, Fill) { (Fill.zero, ".str.10", 29, Fill.zero, ".str.12", 141, Fill.zero, Fill.zero, Fill.zero, 104, 113, 0, 150, 65281, 0, 15, 128, 137, 44, 45, 1, 65281, 0, 8, 1, 65281, 128, 3, Fill.zero) }
+pub const init_str_56: str = "1824EMS1.108\x00"
+pub const init_str_57: str = "182LIMS1.108\x00"
+pub const init_str_58: str = "182LIMS1.111\x00"
+pub const init_str_59: str = "182KIMS1.113\x00"
+pub const init_str_60: str = "msi-ec\x00"
+pub const init_msi_battery_groups: (str, u64) = ("msi_battery_group", 0)
+pub const init_msi_battery_group: (u64, Fill, u64, u64, str, u64) = (0, Fill.zero, 0, 0, "msi_battery_attrs", 0)
+pub const init_msi_battery_attrs: (str, str, u64) = ("dev_attr_charge_control_start_threshold", "dev_attr_charge_control_end_threshold", 0)
+pub const init_str_61: str = "charge_control_start_threshold\x00"
+pub const init_dev_attr_charge_control_start_threshold: (str, u16, Fill, str, str) = (".str.61", 420, Fill.zero, "charge_control_start_threshold_show", "charge_control_start_threshold_store")
+pub const init_str_63: str = "%i\x0A\x00"
+pub const init_str_64: str = "charge_control_end_threshold\x00"
+pub const init_dev_attr_charge_control_end_threshold: (str, u16, Fill, str, str) = (".str.64", 420, Fill.zero, "charge_control_end_threshold_show", "charge_control_end_threshold_store")
+
+@overflow(wrap)
+pub fn k_init_module() -> u32 needs { Kernel } {
+    let v1_result: u32 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                v1_result = Kernel.call_load_configuration()
+                let v2: bool = v1_result.to_i32() < 0u32.to_i32()
+                if v2 { continue(4, 0) } else { continue(3, 0) }
+            }
+            3 => {
+                Kernel.call_battery_hook_register(Kernel.addr_battery_hook())
+                continue(4, 3)
+            }
+            4 => {
+                return v1_result
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_cleanup_module() needs { Kernel } {
+    Kernel.call_battery_hook_unregister(Kernel.addr_battery_hook())
+    return
+}
+
+@overflow(wrap)
+pub fn k_load_configuration() -> u32 needs { Kernel } {
+    let v1: u64 = 0
+    let v2: u32 = 0
+    let v6: u32 = 0
+    let v10: u32 = 0
+    let v14: u32 = 0
+    let v18: u32 = 0
+    let v22: u32 = 0
+    let v26: u32 = 0
+    let v30: u32 = 0
+    let v34: u32 = 0
+    let v38: u32 = 0
+    let v42: u32 = 0
+    let v46: u32 = 0
+    let v49_i: u64 = 0
+    let v52_i: u64 = 0
+    let v54: u64 = 0
+    let v60_i: u64 = 0
+    let v63_i: u64 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                v1 = Kernel.stack_13_x_i8(1u32)
+                Kernel.call_llvm_lifetime_start_p0(13u64, v1)
+                Kernel.call_llvm_memset_p0_i64(v1, 0u8, 13u64, false)
+                v2 = Kernel.call_ec_read(160u8, v1)
+                let v3: bool = v2.to_i32() < 0u32.to_i32()
+                if v3 { continue(75, 0) } else { continue(4, 0) }
+            }
+            4 => {
+                let v5: u64 = Kernel.offset_i8(v1, 1u64)
+                v6 = Kernel.call_ec_read(161u8, v5)
+                let v7: bool = v6.to_i32() < 0u32.to_i32()
+                if v7 { continue(75, 4) } else { continue(8, 4) }
+            }
+            8 => {
+                let v9: u64 = Kernel.offset_i8(v1, 2u64)
+                v10 = Kernel.call_ec_read(162u8, v9)
+                let v11: bool = v10.to_i32() < 0u32.to_i32()
+                if v11 { continue(75, 8) } else { continue(12, 8) }
+            }
+            12 => {
+                let v13: u64 = Kernel.offset_i8(v1, 3u64)
+                v14 = Kernel.call_ec_read(163u8, v13)
+                let v15: bool = v14.to_i32() < 0u32.to_i32()
+                if v15 { continue(75, 12) } else { continue(16, 12) }
+            }
+            16 => {
+                let v17: u64 = Kernel.offset_i8(v1, 4u64)
+                v18 = Kernel.call_ec_read(164u8, v17)
+                let v19: bool = v18.to_i32() < 0u32.to_i32()
+                if v19 { continue(75, 16) } else { continue(20, 16) }
+            }
+            20 => {
+                let v21: u64 = Kernel.offset_i8(v1, 5u64)
+                v22 = Kernel.call_ec_read(165u8, v21)
+                let v23: bool = v22.to_i32() < 0u32.to_i32()
+                if v23 { continue(75, 20) } else { continue(24, 20) }
+            }
+            24 => {
+                let v25: u64 = Kernel.offset_i8(v1, 6u64)
+                v26 = Kernel.call_ec_read(166u8, v25)
+                let v27: bool = v26.to_i32() < 0u32.to_i32()
+                if v27 { continue(75, 24) } else { continue(28, 24) }
+            }
+            28 => {
+                let v29: u64 = Kernel.offset_i8(v1, 7u64)
+                v30 = Kernel.call_ec_read(167u8, v29)
+                let v31: bool = v30.to_i32() < 0u32.to_i32()
+                if v31 { continue(75, 28) } else { continue(32, 28) }
+            }
+            32 => {
+                let v33: u64 = Kernel.offset_i8(v1, 8u64)
+                v34 = Kernel.call_ec_read(168u8, v33)
+                let v35: bool = v34.to_i32() < 0u32.to_i32()
+                if v35 { continue(75, 32) } else { continue(36, 32) }
+            }
+            36 => {
+                let v37: u64 = Kernel.offset_i8(v1, 9u64)
+                v38 = Kernel.call_ec_read(169u8, v37)
+                let v39: bool = v38.to_i32() < 0u32.to_i32()
+                if v39 { continue(75, 36) } else { continue(40, 36) }
+            }
+            40 => {
+                let v41: u64 = Kernel.offset_i8(v1, 10u64)
+                v42 = Kernel.call_ec_read(170u8, v41)
+                let v43: bool = v42.to_i32() < 0u32.to_i32()
+                if v43 { continue(75, 40) } else { continue(44, 40) }
+            }
+            44 => {
+                let v45: u64 = Kernel.offset_i8(v1, 11u64)
+                v46 = Kernel.call_ec_read(171u8, v45)
+                let v47: bool = v46.to_i32() < 0u32.to_i32()
+                if v47 { continue(75, 44) } else { continue(51, 44) }
+            }
+            48 => {
+                v49_i = v52_i + 1u64
+                let v50: bool = v49_i == 15u64
+                if v50 { continue(62, 48) } else { continue(51, 48) }
+            }
+            51 => {
+                let t52: u64 = match prev { 48 => v49_i, 44 => 0u64, _ => 0 }
+                v52_i = t52
+                let v53: u64 = Kernel.offset_16_x_ptr(Kernel.addr_configs(), 0u64, v52_i)
+                v54 = Kernel.read_ptr(v53)
+                let v55: u64 = Kernel.read_ptr(v54)
+                let v56: u32 = Kernel.call_match_string(v55, 18446744073709551615u64, v1)
+                let v57: bool = v56 == 4294967274u32
+                if v57 { continue(48, 51) } else { continue(58, 51) }
+            }
+            58 => {
+                Kernel.call_llvm_memcpy_p0_p0_i64(Kernel.addr_conf(), v54, 320u64, false)
+                Kernel.write_ptr(Kernel.const_null(), Kernel.addr_conf())
+                continue(75, 58)
+            }
+            59 => {
+                v60_i = v63_i + 1u64
+                let v61: bool = v60_i == 12u64
+                if v61 { continue(73, 59) } else { continue(62, 59) }
+            }
+            62 => {
+                let t63: u64 = match prev { 59 => v60_i, 48 => 0u64, _ => 0 }
+                v63_i = t63
+                let v64: u64 = Kernel.offset_13_x_i8(v1, 0u64, v63_i)
+                let v65: u8 = Kernel.read_i8(v64)
+                let v66: u64 = v65.to_u64()
+                let v67: u64 = Kernel.offset_0_x_i8(Kernel.addr_ctype(), 0u64, v66)
+                let v68: u8 = Kernel.read_i8(v67)
+                let v69: u8 = v68 & 23u8
+                let v70: bool = v69 == 0u8
+                if v70 { continue(71, 62) } else { continue(59, 62) }
+            }
+            71 => {
+                let v72: u32 = Kernel.call_printk(Kernel.addr_str())
+                continue(75, 71)
+            }
+            73 => {
+                let v74: u32 = Kernel.call_printk_2(Kernel.addr_str_4(), v1)
+                continue(75, 73)
+            }
+            75 => {
+                let t76: u32 = match prev { 73 => 4294967201u32, 71 => 4294967201u32, 58 => 0u32, 44 => v46, 40 => v42, 36 => v38, 32 => v34, 28 => v30, 24 => v26, 20 => v22, 16 => v18, 12 => v14, 8 => v10, 4 => v6, 0 => v2, _ => 0 }
+                let v76: u32 = t76
+                Kernel.call_llvm_lifetime_end_p0(13u64, v1)
+                return v76
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_msi_battery_add(v0_battery: u64, v1: u64) -> u32 needs { Kernel } {
+    let v3: u64 = Kernel.offset_i8_2(v0_battery, 48u64)
+    let v4: u32 = Kernel.call_device_add_groups(v3, Kernel.addr_msi_battery_groups())
+    return v4
+}
+
+@overflow(wrap)
+pub fn k_msi_battery_remove(v0_battery: u64, v1: u64) -> u32 needs { Kernel } {
+    let v3: u64 = Kernel.offset_i8_2(v0_battery, 48u64)
+    Kernel.call_device_remove_groups(v3, Kernel.addr_msi_battery_groups())
+    return 0u32
+}
+
+@overflow(wrap)
+pub fn k_charge_control_start_threshold_show(v0: u64, v1: u64, v2_buf: u64) -> u64 needs { Kernel } {
+    let v4: u64 = 0
+    let v5: u32 = 0
+    let v8: u32 = 0
+    let v12: u32 = 0
+    let v15: u32 = 0
+    let v20: u32 = 0
+    let v25: u32 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                v4 = Kernel.stack_i8(1u32)
+                v5 = Kernel.read_i32(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_conf_i())
+                Kernel.call_llvm_lifetime_start_p0(1u64, v4)
+                Kernel.write_i8(0u8, v4)
+                let v6: u32 = Kernel.read_i32_2(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_conf_i_2())
+                let v7: u8 = v6.to_u8()
+                v8 = Kernel.call_ec_read(v7, v4)
+                let v9: bool = v8.to_i32() < 0u32.to_i32()
+                if v9 { continue(26, 3) } else { continue(10, 3) }
+            }
+            10 => {
+                let v11: u8 = Kernel.read_i8(v4)
+                v12 = v11.to_u32()
+                let v13: u32 = Kernel.read_i32(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_conf_i_3())
+                let v14: bool = v13.to_i32() > v12.to_i32()
+                v15 = Kernel.read_i32_2(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_conf_i_4())
+                let v16: bool = v15.to_i32() < v12.to_i32()
+                let v17: bool = if v14 { true } else { v16 }
+                if v17 { continue(18, 10) } else { continue(21, 10) }
+            }
+            18 => {
+                let v19: u8 = v15.to_u8()
+                Kernel.write_i8(v19, v4)
+                v20 = v15 & 255u32
+                continue(21, 18)
+            }
+            21 => {
+                let t22: u32 = match prev { 10 => v12, 18 => v20, _ => 0 }
+                let v22: u32 = t22
+                let v23: u32 = v5 & 255u32
+                let v24: u32 = v22 - v23
+                v25 = Kernel.call_sysfs_emit(v2_buf, Kernel.addr_str_63(), v24)
+                continue(26, 21)
+            }
+            26 => {
+                let t27: u32 = match prev { 21 => v25, 3 => v8, _ => 0 }
+                let v27: u32 = t27
+                let v28: u64 = Kernel.op_sext_i64(v27)
+                Kernel.call_llvm_lifetime_end_p0(1u64, v4)
+                return v28
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_charge_control_start_threshold_store(v0: u64, v1: u64, v2_buf: u64, v3_count: u64) -> u64 needs { Kernel } {
+    let v5: u64 = 0
+    let v6: u32 = 0
+    let v7: u32 = 0
+    let v10: u64 = 0
+    let v14: u8 = 0
+    let v27: u64 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                v5 = Kernel.stack_i8(1u32)
+                v6 = Kernel.read_i32(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_conf_i())
+                Kernel.call_llvm_lifetime_start_p0(1u64, v5)
+                Kernel.write_i8(0u8, v5)
+                v7 = Kernel.call_kstrtou8(v2_buf, 10u32, v5)
+                let v8: bool = v7.to_i32() < 0u32.to_i32()
+                if v8 { continue(9, 4) } else { continue(11, 4) }
+            }
+            9 => {
+                v10 = Kernel.op_sext_i64(v7)
+                continue(28, 9)
+            }
+            11 => {
+                let v12: u8 = v6.to_u8()
+                let v13: u8 = Kernel.read_i8(v5)
+                v14 = v13 + v12
+                Kernel.write_i8(v14, v5)
+                let v15: u32 = v14.to_u32()
+                let v16: u32 = Kernel.read_i32(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_conf_i_3())
+                let v17: bool = v16.to_i32() > v15.to_i32()
+                let v18: u32 = Kernel.read_i32_2(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_conf_i_4())
+                let v19: bool = v18.to_i32() < v15.to_i32()
+                let v20: bool = if v17 { true } else { v19 }
+                if v20 { continue(28, 11) } else { continue(21, 11) }
+            }
+            21 => {
+                let v22: u32 = Kernel.read_i32_2(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_conf_i_2())
+                let v23: u8 = v22.to_u8()
+                let v24: u32 = Kernel.call_ec_write(v23, v14)
+                let v25: bool = v24.to_i32() < 0u32.to_i32()
+                let v26: u64 = Kernel.op_sext_i64(v24)
+                v27 = if v25 { v26 } else { v3_count }
+                continue(28, 21)
+            }
+            28 => {
+                let t29: u64 = match prev { 9 => v10, 11 => 18446744073709551594u64, 21 => v27, _ => 0 }
+                let v29: u64 = t29
+                Kernel.call_llvm_lifetime_end_p0(1u64, v5)
+                return v29
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_charge_control_end_threshold_show(v0: u64, v1: u64, v2_buf: u64) -> u64 needs { Kernel } {
+    let v4: u64 = 0
+    let v5: u32 = 0
+    let v8: u32 = 0
+    let v12: u32 = 0
+    let v15: u32 = 0
+    let v20: u32 = 0
+    let v25: u32 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                v4 = Kernel.stack_i8(1u32)
+                v5 = Kernel.read_i32_2(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_conf_i_5())
+                Kernel.call_llvm_lifetime_start_p0(1u64, v4)
+                Kernel.write_i8(0u8, v4)
+                let v6: u32 = Kernel.read_i32_2(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_conf_i_2())
+                let v7: u8 = v6.to_u8()
+                v8 = Kernel.call_ec_read(v7, v4)
+                let v9: bool = v8.to_i32() < 0u32.to_i32()
+                if v9 { continue(26, 3) } else { continue(10, 3) }
+            }
+            10 => {
+                let v11: u8 = Kernel.read_i8(v4)
+                v12 = v11.to_u32()
+                let v13: u32 = Kernel.read_i32(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_conf_i_3())
+                let v14: bool = v13.to_i32() > v12.to_i32()
+                v15 = Kernel.read_i32_2(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_conf_i_4())
+                let v16: bool = v15.to_i32() < v12.to_i32()
+                let v17: bool = if v14 { true } else { v16 }
+                if v17 { continue(18, 10) } else { continue(21, 10) }
+            }
+            18 => {
+                let v19: u8 = v15.to_u8()
+                Kernel.write_i8(v19, v4)
+                v20 = v15 & 255u32
+                continue(21, 18)
+            }
+            21 => {
+                let t22: u32 = match prev { 10 => v12, 18 => v20, _ => 0 }
+                let v22: u32 = t22
+                let v23: u32 = v5 & 255u32
+                let v24: u32 = v22 - v23
+                v25 = Kernel.call_sysfs_emit(v2_buf, Kernel.addr_str_63(), v24)
+                continue(26, 21)
+            }
+            26 => {
+                let t27: u32 = match prev { 21 => v25, 3 => v8, _ => 0 }
+                let v27: u32 = t27
+                let v28: u64 = Kernel.op_sext_i64(v27)
+                Kernel.call_llvm_lifetime_end_p0(1u64, v4)
+                return v28
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_charge_control_end_threshold_store(v0: u64, v1: u64, v2_buf: u64, v3_count: u64) -> u64 needs { Kernel } {
+    let v5: u64 = 0
+    let v6: u32 = 0
+    let v7: u32 = 0
+    let v10: u64 = 0
+    let v14: u8 = 0
+    let v27: u64 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                v5 = Kernel.stack_i8(1u32)
+                v6 = Kernel.read_i32_2(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_conf_i_5())
+                Kernel.call_llvm_lifetime_start_p0(1u64, v5)
+                Kernel.write_i8(0u8, v5)
+                v7 = Kernel.call_kstrtou8(v2_buf, 10u32, v5)
+                let v8: bool = v7.to_i32() < 0u32.to_i32()
+                if v8 { continue(9, 4) } else { continue(11, 4) }
+            }
+            9 => {
+                v10 = Kernel.op_sext_i64(v7)
+                continue(28, 9)
+            }
+            11 => {
+                let v12: u8 = v6.to_u8()
+                let v13: u8 = Kernel.read_i8(v5)
+                v14 = v13 + v12
+                Kernel.write_i8(v14, v5)
+                let v15: u32 = v14.to_u32()
+                let v16: u32 = Kernel.read_i32(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_conf_i_3())
+                let v17: bool = v16.to_i32() > v15.to_i32()
+                let v18: u32 = Kernel.read_i32_2(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_conf_i_4())
+                let v19: bool = v18.to_i32() < v15.to_i32()
+                let v20: bool = if v17 { true } else { v19 }
+                if v20 { continue(28, 11) } else { continue(21, 11) }
+            }
+            21 => {
+                let v22: u32 = Kernel.read_i32_2(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_conf_i_2())
+                let v23: u8 = v22.to_u8()
+                let v24: u32 = Kernel.call_ec_write(v23, v14)
+                let v25: bool = v24.to_i32() < 0u32.to_i32()
+                let v26: u64 = Kernel.op_sext_i64(v24)
+                v27 = if v25 { v26 } else { v3_count }
+                continue(28, 21)
+            }
+            28 => {
+                let t29: u64 = match prev { 9 => v10, 11 => 18446744073709551594u64, 21 => v27, _ => 0 }
+                let v29: u64 = t29
+                Kernel.call_llvm_lifetime_end_p0(1u64, v5)
+                return v29
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

@@ -1,0 +1,673 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Battery driver for the coulomb-counter of the Intel Dollar Cove TI PMIC
+//
+// Note the Intel Dollar Cove TI PMIC coulomb-counter is not a full-featured
+// autonomous fuel-gauge. It is intended to work together with an always on
+// micro-controller monitoring it.
+//
+// Since Linux does not monitor coulomb-counter changes while the device
+// is off or suspended, voltage based capacity estimation from
+// the adc-battery-helper code is used.
+//
+// Copyright (C) 2024 Hans de Goede <hansg@kernel.org>
+//
+// Register definitions and calibration code was taken from
+// kernel/drivers/platform/x86/dc_ti_cc.c from the Acer A1-840 Android kernel
+// which has the following copyright header:
+//
+// Copyright (C) 2014 Intel Corporation
+// Author: Ramakrishna Pallala <ramakrishna.pallala@intel.com>
+//
+// dc_ti_cc.c is part of the Acer A1-840 Android kernel source-code archive
+// named: "App. Guide_Acer_20151221_A_A.zip"
+// which is distributed by Acer from the Acer A1-840 support page:
+// https://www.acer.com/us-en/support/product-support/A1-840/downloads
+// drivers/power/supply/intel_dc_ti_battery.c
+
+namespace unit_f6d1a6f31736ef5
+
+pub const text_asm_goto_1_jmp_2_l_objtool_nops_this_: str = "1: jmp $${2:l} # objtool NOPs this \n\t.pushsection __jump_table,  \x22aw\x22 \n\t .balign 8 \n\t912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n.long 1b - . \n\t.long $${2:l} - . \n\t .quad  $${0:c} + $${1:c} + 2 - . \n\t.popsection \n\t"
+
+extern service Kernel {
+    fn addr_dc_ti_battery_driver() -> u64 = "bk_addr_dc_ti_battery_driver"
+    fn addr_this_module() -> u64 = "bk_addr_this_module"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn call_platform_driver_register(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_platform_driver_register"
+    fn call_platform_driver_unregister(a0: u64) = "bk_call_platform_driver_unregister"
+    fn stack_i32(a0: u32) -> u64 = "bk_stack_i32"
+    fn stack_struct_power_supply_config(a0: u32) -> u64 = "bk_stack_struct_power_supply_config"
+    fn stack_struct_fwnode_reference_args(a0: u32) -> u64 = "bk_stack_struct_fwnode_reference_args"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn call_llvm_memset_p0_i64(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64"
+    fn call_acpi_quirk_skip_acpi_ac_and_battery() -> bool = "bk_call_acpi_quirk_skip_acpi_ac_and_battery"
+    fn call_llvm_memset_p0_i64_2(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64_2"
+    fn call_dev_fwnode(a0: u64) -> u64 = "bk_call_dev_fwnode"
+    fn addr_str_3() -> u64 = "bk_addr_str_3"
+    fn const_null() -> u64 = "bk_const_null"
+    fn call_fwnode_property_get_reference_args(a0: u64, a1: u64, a2: u64, a3: u32, a4: u32, a5: u64) -> u32 = "bk_call_fwnode_property_get_reference_args"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_dc_ti_() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_dc_ti_"
+    fn asm_goto_1_jmp_2_l_objtool_nops_this_(a0: u64, a1: bool) = "bk_asm_goto_1_jmp_2_l_objtool_nops_this_"
+    fn jump_index() -> u32 = "bk_jump_index"
+    fn addr_dc_ti_battery_probe_unique_id_ddebug_399() -> u64 = "bk_addr_dc_ti_battery_probe_unique_id_ddebug_399"
+    fn addr_str_6() -> u64 = "bk_addr_str_6"
+    fn call_dynamic_dev_dbg(a0: u64, a1: u64, a2: u64, a3: u32) = "bk_call_dynamic_dev_dbg"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_dc_ti__2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_dc_ti__2"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn call_dump_stack() = "bk_call_dump_stack"
+    fn addr_str_7() -> u64 = "bk_addr_str_7"
+    fn call_dev_err_probe(a0: u64, a1: u32, a2: u64) -> u32 = "bk_call_dev_err_probe"
+    fn const_inttoptr_i64_4096_to_ptr() -> u64 = "bk_const_inttoptr_i64_4096_to_ptr"
+    fn op_icmp_i1(a0: u64, a1: u64) -> bool = "bk_op_icmp_i1"
+    fn call_indirect(a0: u64, a1: u64) = "bk_call_indirect"
+    fn call_devm_kmalloc(a0: u64, a1: u64, a2: u32) -> u64 = "bk_call_devm_kmalloc"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn addr_str_8() -> u64 = "bk_addr_str_8"
+    fn call_devm_iio_channel_get(a0: u64, a1: u64) -> u64 = "bk_call_devm_iio_channel_get"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_dc_ti__3() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_dc_ti__3"
+    fn op_ptrtoint_i64(a0: u64) -> u64 = "bk_op_ptrtoint_i64"
+    fn addr_dc_ti_battery_probe_unique_id_ddebug_401() -> u64 = "bk_addr_dc_ti_battery_probe_unique_id_ddebug_401"
+    fn addr_str_9() -> u64 = "bk_addr_str_9"
+    fn call_dynamic_dev_dbg_2(a0: u64, a1: u64, a2: u64, a3: u64) = "bk_call_dynamic_dev_dbg_2"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_dc_ti__4() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_dc_ti__4"
+    fn addr_str_10() -> u64 = "bk_addr_str_10"
+    fn addr_str_11() -> u64 = "bk_addr_str_11"
+    fn call_devm_gpiod_get_optional(a0: u64, a1: u64, a2: u32) -> u64 = "bk_call_devm_gpiod_get_optional"
+    fn addr_str_12() -> u64 = "bk_addr_str_12"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn call_regmap_write(a0: u64, a1: u32, a2: u32) -> u32 = "bk_call_regmap_write"
+    fn call_msleep(a0: u32) = "bk_call_msleep"
+    fn call_regmap_read(a0: u64, a1: u32, a2: u64) -> u32 = "bk_call_regmap_read"
+    fn read_i32_2(a0: u64) -> u32 = "bk_read_i32_2"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_dc_ti__5() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_dc_ti__5"
+    fn addr_dc_ti_battery_hw_init_unique_id_ddebug_388() -> u64 = "bk_addr_dc_ti_battery_hw_init_unique_id_ddebug_388"
+    fn addr_str_14() -> u64 = "bk_addr_str_14"
+    fn call_dynamic_dev_dbg_3(a0: u64, a1: u64, a2: u64, a3: u32, a4: u32) = "bk_call_dynamic_dev_dbg_3"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_dc_ti__6() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_dc_ti__6"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_dc_ti__7() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_dc_ti__7"
+    fn addr_dc_ti_battery_hw_init_unique_id_ddebug_390() -> u64 = "bk_addr_dc_ti_battery_hw_init_unique_id_ddebug_390"
+    fn addr_str_15() -> u64 = "bk_addr_str_15"
+    fn call_dynamic_dev_dbg_4(a0: u64, a1: u64, a2: u64) = "bk_call_dynamic_dev_dbg_4"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_dc_ti__8() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_dc_ti__8"
+    fn write_i32_2(a0: u32, a1: u64) = "bk_write_i32_2"
+    fn op_ashr_i32(a0: u32, a1: u32) -> u32 = "bk_op_ashr_i32"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_dc_ti__9() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_dc_ti__9"
+    fn addr_dc_ti_battery_hw_init_unique_id_ddebug_397() -> u64 = "bk_addr_dc_ti_battery_hw_init_unique_id_ddebug_397"
+    fn addr_str_16() -> u64 = "bk_addr_str_16"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_dc_ti__10() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_dc_ti__10"
+    fn addr_str_17() -> u64 = "bk_addr_str_17"
+    fn call_dev_err(a0: u64, a1: u64, a2: u32) = "bk_call_dev_err"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+    fn offset_i8_2(a0: u64, a1: u64) -> u64 = "bk_offset_i8_2"
+    fn addr_dc_ti_battery_psy_desc() -> u64 = "bk_addr_dc_ti_battery_psy_desc"
+    fn call_devm_power_supply_register(a0: u64, a1: u64, a2: u64) -> u64 = "bk_call_devm_power_supply_register"
+    fn addr_dc_ti_battery_get_voltage_and_current_now() -> u64 = "bk_addr_dc_ti_battery_get_voltage_and_current_now"
+    fn call_adc_battery_helper_init(a0: u64, a1: u64, a2: u64, a3: u64) -> u32 = "bk_call_adc_battery_helper_init"
+    fn call_power_supply_get_drvdata(a0: u64) -> u64 = "bk_call_power_supply_get_drvdata"
+    fn call_regmap_write_2(a0: u64, a1: u32, a2: u32) -> u32 = "bk_call_regmap_write_2"
+    fn call_ktime_get() -> u64 = "bk_call_ktime_get"
+    fn call_iio_read_channel_processed_scale(a0: u64, a1: u64, a2: u32) -> u32 = "bk_call_iio_read_channel_processed_scale"
+    fn op_sdiv_i64(a0: u64, a1: u64) -> u64 = "bk_op_sdiv_i64"
+    fn call_usleep_range_state(a0: u64, a1: u64, a2: u32) = "bk_call_usleep_range_state"
+    fn op_sext_i64(a0: u32) -> u64 = "bk_op_sext_i64"
+    fn op_sdiv_i32(a0: u32, a1: u32) -> u32 = "bk_op_sdiv_i32"
+    fn addr_str_21() -> u64 = "bk_addr_str_21"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_unique_id_addressable_init_module_403: str = "init_module"
+pub const init_unique_id_addressable_cleanup_module_404: str = "cleanup_module"
+pub const init_unique_id_modinfo_405: str = "alias=platform:chtdc_ti_battery\x00"
+pub const init_unique_id_modinfo_406: str = "author=Hans de Goede <hansg@kernel.org>\x00"
+pub const init_unique_id_modinfo_407: str = "description=Intel Dollar Cove (TI) battery driver\x00"
+pub const init_unique_id_modinfo_408: str = "license=GPL\x00"
+pub const init_unique_id_modinfo_409: str = "import_ns=IIO_CONSUMER\x00"
+pub const init_str: str = "intel_dc_ti_battery\x00"
+pub const init_str_1: str = "chtdc_ti_battery\x00"
+pub const init_dc_ti_battery_pm_ops: (u64, u64, str, str, str, str, str, str, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, str, str, u64) = (0, 0, "pm_runtime_force_suspend", "pm_runtime_force_resume", "pm_runtime_force_suspend", "pm_runtime_force_resume", "pm_runtime_force_suspend", "pm_runtime_force_resume", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "adc_battery_helper_suspend", "adc_battery_helper_resume", 0)
+pub const init_dc_ti_battery_driver: (str, u64, u64, u64, u64, str, u64, u64, u64, u8, Fill, u32, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, str, u64, u64, Fill, u64, u8, u8, Fill) = ("dc_ti_battery_probe", 0, 0, 0, 0, ".str.1", 0, 0, 0, 0, Fill.zero, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "dc_ti_battery_pm_ops", 0, 0, Fill.zero, 0, 0, 0, Fill.zero)
+pub const init_str_3: str = "monitored-battery\x00"
+pub const init_dc_ti_battery_probe_unique_id_ddebug_399: (str, str, str, str, u8, u8, u8, u8, Fill, Fill) = (".str", ".str.4", ".str.5", ".str.6", 81, 1, 252, 0, Fill.zero, Fill.zero)
+pub const init_str_4: str = "dc_ti_battery_probe\x00"
+pub const init_str_5: str = "drivers/power/supply/intel_dc_ti_battery.c\x00"
+pub const init_str_6: str = "fwnode_property_get_ref() ret %d\x0A\x00"
+pub const init_str_7: str = "Waiting for monitored-battery fwnode\x0A\x00"
+pub const init_str_8: str = "VBAT\x00"
+pub const init_dc_ti_battery_probe_unique_id_ddebug_401: (str, str, str, str, u8, u8, u8, u8, Fill, Fill) = (".str", ".str.4", ".str.5", ".str.9", 96, 1, 252, 0, Fill.zero, Fill.zero)
+pub const init_str_9: str = "devm_iio_channel_get() ret %ld\x0A\x00"
+pub const init_str_10: str = "Waiting for VBAT IIO channel\x0A\x00"
+pub const init_str_11: str = "charged\x00"
+pub const init_str_12: str = "Getting charged GPIO\x0A\x00"
+pub const init_dc_ti_battery_hw_init_unique_id_ddebug_388: (str, str, str, str, u8, u8, u8, u8, Fill, Fill) = (".str", ".str.13", ".str.5", ".str.14", 30, 1, 252, 0, Fill.zero, Fill.zero)
+pub const init_str_13: str = "dc_ti_battery_hw_init\x00"
+pub const init_str_14: str = "pmic-ver 0x%02x trim-rev %d\x0A\x00"
+pub const init_dc_ti_battery_hw_init_unique_id_ddebug_390: (str, str, str, str, u8, u8, u8, u8, Fill, Fill) = (".str", ".str.13", ".str.5", ".str.15", 34, 1, 252, 0, Fill.zero, Fill.zero)
+pub const init_str_15: str = "unsupported trim-revision\x2C using uncalibrated CC values\x0A\x00"
+pub const init_dc_ti_battery_hw_init_unique_id_ddebug_397: (str, str, str, str, u8, u8, u8, u8, Fill, Fill) = (".str", ".str.13", ".str.5", ".str.16", 51, 1, 252, 0, Fill.zero, Fill.zero)
+pub const init_str_16: str = "cc-offset %d cc-gain %d\x0A\x00"
+pub const init_dc_ti_battery_hw_init_entry: (str, str, str, u32, str, str) = (".str.17", ".str.13", ".str.5", 314, ".str.18", ".str.19")
+pub const init_str_17: str = "IO-error %d initializing PMIC\x0A\x00"
+pub const init_str_18: str = "\x013\x00"
+pub const init_str_19: str = "%s %s: \x00"
+pub const init_dc_ti_battery_hw_init_entry_ptr: str = "dc_ti_battery_hw_init._entry"
+pub const init_dc_ti_battery_psy_desc: (str, u32, u8, Fill, u32, u32, str, u64, str, u64, u64, str, u64, u8, Fill, u32) = (".str", 1, 0, Fill.zero, 0, 0, "adc_battery_helper_properties", 7, "adc_battery_helper_get_property", 0, 0, "adc_battery_helper_external_power_changed", 0, 0, Fill.zero, 0)
+pub const init_dc_ti_battery_get_voltage_and_current_now_entry: (str, str, str, u32, str, str) = (".str.21", ".str.22", ".str.5", 223, ".str.18", ".str.19")
+pub const init_str_21: str = "IO-error %d communicating with PMIC\x0A\x00"
+pub const init_str_22: str = "dc_ti_battery_get_voltage_and_current_now\x00"
+pub const init_dc_ti_battery_get_voltage_and_current_now_entry_ptr: str = "dc_ti_battery_get_voltage_and_current_now._entry"
+
+@overflow(wrap)
+pub fn k_init_module() -> u32 needs { Kernel } {
+    let v1: u32 = Kernel.call_platform_driver_register(Kernel.addr_dc_ti_battery_driver(), Kernel.addr_this_module(), Kernel.addr_str())
+    return v1
+}
+
+@overflow(wrap)
+pub fn k_cleanup_module() needs { Kernel } {
+    Kernel.call_platform_driver_unregister(Kernel.addr_dc_ti_battery_driver())
+    return
+}
+
+@overflow(wrap)
+pub fn k_dc_ti_battery_probe(v0_pdev: u64) -> u32 needs { Kernel } {
+    let v2: u64 = 0
+    let v3: u64 = 0
+    let v4: u64 = 0
+    let v5_dev: u64 = 0
+    let v9_pmic: u64 = 0
+    let v13_ret: u32 = 0
+    let v22: u32 = 0
+    let v24: u64 = 0
+    let v30: u64 = 0
+    let v34: u64 = 0
+    let v38_chip: u64 = 0
+    let v43: u64 = 0
+    let v45: u64 = 0
+    let v56: u32 = 0
+    let v58_charge_finished: u64 = 0
+    let v63: u32 = 0
+    let v65: u32 = 0
+    let v68: u32 = 0
+    let v71: u32 = 0
+    let v74: u32 = 0
+    let v75: u32 = 0
+    let v78: u32 = 0
+    let v81: u32 = 0
+    let v85: u32 = 0
+    let v87: u32 = 0
+    let v89: u32 = 0
+    let v95: u32 = 0
+    let v112: u32 = 0
+    let v114: u32 = 0
+    let v117: u32 = 0
+    let v122: u32 = 0
+    let v130: u32 = 0
+    let v133_ret: u32 = 0
+    let v138: u64 = 0
+    let v143: u32 = 0
+    let v145: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2 = Kernel.stack_i32(1u32)
+                v3 = Kernel.stack_struct_power_supply_config(1u32)
+                v4 = Kernel.stack_struct_fwnode_reference_args(1u32)
+                v5_dev = Kernel.offset_i8(v0_pdev, 16u64)
+                let v6: u64 = Kernel.offset_i8(v0_pdev, 80u64)
+                let v7: u64 = Kernel.read_ptr(v6)
+                let v8: u64 = Kernel.offset_i8(v7, 120u64)
+                v9_pmic = Kernel.read_ptr(v8)
+                Kernel.call_llvm_lifetime_start_p0(48u64, v3)
+                Kernel.call_llvm_memset_p0_i64(v3, 0u8, 48u64, false)
+                Kernel.call_llvm_lifetime_start_p0(144u64, v4)
+                let v10: bool = Kernel.call_acpi_quirk_skip_acpi_ac_and_battery()
+                if v10 { continue(11, 1) } else { continue(146, 1) }
+            }
+            11 => {
+                Kernel.call_llvm_memset_p0_i64_2(v4, 0u8, 144u64, false)
+                let v12: u64 = Kernel.call_dev_fwnode(v5_dev)
+                v13_ret = Kernel.call_fwnode_property_get_reference_args(v12, Kernel.addr_str_3(), Kernel.const_null(), 0u32, 0u32, v4)
+                let v14: bool = v13_ret == 0u32
+                if v14 { continue(23, 11) } else { continue(15, 11) }
+            }
+            15 => {
+                Kernel.asm_goto_1_jmp_2_l_objtool_nops_this_(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_dc_ti_(), false)
+                match Kernel.jump_index() {
+                    0 => continue(21, 15)
+                    _ => continue(16, 15)
+                }
+            }
+            16 => {
+                Kernel.call_dynamic_dev_dbg(Kernel.addr_dc_ti_battery_probe_unique_id_ddebug_399(), v5_dev, Kernel.addr_str_6(), v13_ret)
+                let v17: u32 = Kernel.read_i32(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_dc_ti__2())
+                let v18: u32 = v17 & 1073741824u32
+                let v19: bool = v18 == 0u32
+                if v19 { continue(21, 16) } else { continue(20, 16) }
+            }
+            20 => {
+                Kernel.call_dump_stack()
+                continue(21, 20)
+            }
+            21 => {
+                v22 = Kernel.call_dev_err_probe(v5_dev, 4294966779u32, Kernel.addr_str_7())
+                continue(146, 21)
+            }
+            23 => {
+                v24 = Kernel.read_ptr(v4)
+                let v25: bool = v24 == Kernel.const_null()
+                let v26: bool = Kernel.op_icmp_i1(v24, Kernel.const_inttoptr_i64_4096_to_ptr())
+                let v27: bool = v25 || v26
+                if v27 { continue(37, 23) } else { continue(28, 23) }
+            }
+            28 => {
+                let v29: u64 = Kernel.offset_i8(v24, 8u64)
+                v30 = Kernel.read_ptr(v29)
+                let v31: bool = v30 == Kernel.const_null()
+                if v31 { continue(37, 28) } else { continue(32, 28) }
+            }
+            32 => {
+                let v33: u64 = Kernel.offset_i8(v30, 8u64)
+                v34 = Kernel.read_ptr(v33)
+                let v35: bool = v34 == Kernel.const_null()
+                if v35 { continue(37, 32) } else { continue(36, 32) }
+            }
+            36 => {
+                Kernel.call_indirect(v34, v24)
+                continue(37, 36)
+            }
+            37 => {
+                v38_chip = Kernel.call_devm_kmalloc(v5_dev, 288u64, 3520u32)
+                let v39: bool = v38_chip == Kernel.const_null()
+                if v39 { continue(146, 37) } else { continue(40, 37) }
+            }
+            40 => {
+                let v41: u64 = Kernel.offset_i8(v38_chip, 248u64)
+                Kernel.write_ptr(v5_dev, v41)
+                let v42: u64 = Kernel.offset_i8(v9_pmic, 8u64)
+                v43 = Kernel.read_ptr(v42)
+                let v44: u64 = Kernel.offset_i8(v38_chip, 256u64)
+                Kernel.write_ptr(v43, v44)
+                v45 = Kernel.call_devm_iio_channel_get(v5_dev, Kernel.addr_str_8())
+                let v46: u64 = Kernel.offset_i8(v38_chip, 264u64)
+                Kernel.write_ptr(v45, v46)
+                let v47: bool = Kernel.op_icmp_i1(v45, Kernel.const_inttoptr_i64_4096_to_ptr())
+                if v47 { continue(48, 40) } else { continue(57, 40) }
+            }
+            48 => {
+                Kernel.asm_goto_1_jmp_2_l_objtool_nops_this_(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_dc_ti__3(), false)
+                match Kernel.jump_index() {
+                    0 => continue(55, 48)
+                    _ => continue(49, 48)
+                }
+            }
+            49 => {
+                let v50: u64 = Kernel.op_ptrtoint_i64(v45)
+                Kernel.call_dynamic_dev_dbg_2(Kernel.addr_dc_ti_battery_probe_unique_id_ddebug_401(), v5_dev, Kernel.addr_str_9(), v50)
+                let v51: u32 = Kernel.read_i32(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_dc_ti__4())
+                let v52: u32 = v51 & 1073741824u32
+                let v53: bool = v52 == 0u32
+                if v53 { continue(55, 49) } else { continue(54, 49) }
+            }
+            54 => {
+                Kernel.call_dump_stack()
+                continue(55, 54)
+            }
+            55 => {
+                v56 = Kernel.call_dev_err_probe(v5_dev, 4294966779u32, Kernel.addr_str_10())
+                continue(146, 55)
+            }
+            57 => {
+                v58_charge_finished = Kernel.call_devm_gpiod_get_optional(v5_dev, Kernel.addr_str_11(), 1u32)
+                let v59: bool = Kernel.op_icmp_i1(v58_charge_finished, Kernel.const_inttoptr_i64_4096_to_ptr())
+                if v59 { continue(60, 57) } else { continue(64, 57) }
+            }
+            60 => {
+                let v61: u64 = Kernel.op_ptrtoint_i64(v58_charge_finished)
+                let v62: u32 = v61.to_u32()
+                v63 = Kernel.call_dev_err_probe(v5_dev, v62, Kernel.addr_str_12())
+                continue(146, 60)
+            }
+            64 => {
+                Kernel.call_llvm_lifetime_start_p0(4u64, v2)
+                Kernel.write_i32(0u32, v2)
+                v65 = Kernel.call_regmap_write(v43, 96u32, 13u32)
+                let v66: bool = v65 == 0u32
+                if v66 { continue(67, 64) } else { continue(132, 64) }
+            }
+            67 => {
+                Kernel.call_msleep(150u32)
+                v68 = Kernel.call_regmap_write(v43, 96u32, 8u32)
+                let v69: bool = v68 == 0u32
+                if v69 { continue(70, 67) } else { continue(132, 67) }
+            }
+            70 => {
+                v71 = Kernel.call_regmap_read(v43, 0u32, v2)
+                let v72: bool = v71 == 0u32
+                if v72 { continue(73, 70) } else { continue(132, 70) }
+            }
+            73 => {
+                v74 = Kernel.read_i32_2(v2)
+                v75 = Kernel.call_regmap_write(v43, 136u32, 218u32)
+                let v76: bool = v75 == 0u32
+                if v76 { continue(77, 73) } else { continue(132, 73) }
+            }
+            77 => {
+                v78 = Kernel.call_regmap_write(v43, 254u32, 2u32)
+                let v79: bool = v78 == 0u32
+                if v79 { continue(80, 77) } else { continue(132, 77) }
+            }
+            80 => {
+                v81 = Kernel.call_regmap_read(v43, 244u32, v2)
+                let v82: bool = v81 == 0u32
+                if v82 { continue(83, 80) } else { continue(132, 80) }
+            }
+            83 => {
+                let v84: u32 = Kernel.read_i32_2(v2)
+                v85 = v84 & 15u32
+                Kernel.asm_goto_1_jmp_2_l_objtool_nops_this_(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_dc_ti__5(), false)
+                match Kernel.jump_index() {
+                    0 => continue(86, 83)
+                    _ => continue(88, 83)
+                }
+            }
+            86 => {
+                v87 = v74 & 255u32
+                continue(94, 86)
+            }
+            88 => {
+                v89 = v74 & 255u32
+                Kernel.call_dynamic_dev_dbg_3(Kernel.addr_dc_ti_battery_hw_init_unique_id_ddebug_388(), v5_dev, Kernel.addr_str_14(), v89, v85)
+                let v90: u32 = Kernel.read_i32(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_dc_ti__6())
+                let v91: u32 = v90 & 1073741824u32
+                let v92: bool = v91 == 0u32
+                if v92 { continue(94, 88) } else { continue(93, 88) }
+            }
+            93 => {
+                Kernel.call_dump_stack()
+                continue(94, 93)
+            }
+            94 => {
+                let t95: u32 = match prev { 86 => v87, 88 => v89, 93 => v89, _ => 0 }
+                v95 = t95
+                let v96: bool = v95 == 192u32
+                let v97: bool = v85 == 3u32
+                let v98: bool = if v96 { v97 } else { false }
+                if v98 { continue(108, 94) } else { continue(99, 94) }
+            }
+            99 => {
+                let v100: bool = v95 == 193u32
+                let v101: bool = v85 != 0u32
+                let v102: bool = if v100 { v101 } else { false }
+                if v102 { continue(108, 99) } else { continue(103, 99) }
+            }
+            103 => {
+                Kernel.asm_goto_1_jmp_2_l_objtool_nops_this_(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_dc_ti__7(), false)
+                match Kernel.jump_index() {
+                    0 => continue(134, 103)
+                    _ => continue(104, 103)
+                }
+            }
+            104 => {
+                Kernel.call_dynamic_dev_dbg_4(Kernel.addr_dc_ti_battery_hw_init_unique_id_ddebug_390(), v5_dev, Kernel.addr_str_15())
+                let v105: u32 = Kernel.read_i32(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_dc_ti__8())
+                let v106: u32 = v105 & 1073741824u32
+                let v107: bool = v106 == 0u32
+                if v107 { continue(134, 104) } else { continue(128, 104) }
+            }
+            108 => {
+                let v109: u32 = Kernel.read_i32_2(v2)
+                let v110: u32 = v109 >> 4u32
+                let v111: u32 = v110 & 15u32
+                v112 = 1u32 - v111
+                let v113: u64 = Kernel.offset_i8(v38_chip, 280u64)
+                Kernel.write_i32_2(v112, v113)
+                v114 = Kernel.call_regmap_write(v43, 254u32, 1u32)
+                let v115: bool = v114 == 0u32
+                if v115 { continue(116, 108) } else { continue(129, 108) }
+            }
+            116 => {
+                v117 = Kernel.call_regmap_read(v43, 253u32, v2)
+                let v118: bool = v117 == 0u32
+                if v118 { continue(119, 116) } else { continue(129, 116) }
+            }
+            119 => {
+                let v120: u32 = Kernel.read_i32_2(v2)
+                let v121: u32 = v120 << 24u32
+                v122 = Kernel.op_ashr_i32(v121, 24u32)
+                let v123: u64 = Kernel.offset_i8(v38_chip, 284u64)
+                Kernel.write_i32(v122, v123)
+                Kernel.asm_goto_1_jmp_2_l_objtool_nops_this_(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_dc_ti__9(), false)
+                match Kernel.jump_index() {
+                    0 => continue(134, 119)
+                    _ => continue(124, 119)
+                }
+            }
+            124 => {
+                Kernel.call_dynamic_dev_dbg_3(Kernel.addr_dc_ti_battery_hw_init_unique_id_ddebug_397(), v5_dev, Kernel.addr_str_16(), v122, v112)
+                let v125: u32 = Kernel.read_i32(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_dc_ti__10())
+                let v126: u32 = v125 & 1073741824u32
+                let v127: bool = v126 == 0u32
+                if v127 { continue(134, 124) } else { continue(128, 124) }
+            }
+            128 => {
+                Kernel.call_dump_stack()
+                continue(134, 128)
+            }
+            129 => {
+                let t130: u32 = match prev { 108 => v114, 116 => v117, _ => 0 }
+                v130 = t130
+                let v131: u32 = Kernel.call_regmap_write(v43, 136u32, 0u32)
+                continue(132, 129)
+            }
+            132 => {
+                let t133: u32 = match prev { 129 => v130, 80 => v81, 77 => v78, 73 => v75, 70 => v71, 67 => v68, 64 => v65, _ => 0 }
+                v133_ret = t133
+                Kernel.call_dev_err(v5_dev, Kernel.addr_str_17(), v133_ret)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v2)
+                continue(146, 132)
+            }
+            134 => {
+                let v135: u32 = Kernel.call_regmap_write(v43, 136u32, 0u32)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v2)
+                let v136: u64 = Kernel.offset_i8(v0_pdev, 136u64)
+                Kernel.write_ptr(v38_chip, v136)
+                let v137: u64 = Kernel.offset_i8_2(v3, 8u64)
+                Kernel.write_ptr(v38_chip, v137)
+                v138 = Kernel.call_devm_power_supply_register(v5_dev, Kernel.addr_dc_ti_battery_psy_desc(), v3)
+                let v139: u64 = Kernel.offset_i8(v38_chip, 272u64)
+                Kernel.write_ptr(v138, v139)
+                let v140: bool = Kernel.op_icmp_i1(v138, Kernel.const_inttoptr_i64_4096_to_ptr())
+                if v140 { continue(141, 134) } else { continue(144, 134) }
+            }
+            141 => {
+                let v142: u64 = Kernel.op_ptrtoint_i64(v138)
+                v143 = v142.to_u32()
+                continue(146, 141)
+            }
+            144 => {
+                v145 = Kernel.call_adc_battery_helper_init(v38_chip, v138, Kernel.addr_dc_ti_battery_get_voltage_and_current_now(), v58_charge_finished)
+                continue(146, 144)
+            }
+            146 => {
+                let t147: u32 = match prev { 21 => v22, 55 => v56, 60 => v63, 141 => v143, 144 => v145, 1 => 4294967277u32, 37 => 4294967284u32, 132 => v133_ret, _ => 0 }
+                let v147: u32 = t147
+                Kernel.call_llvm_lifetime_end_p0(144u64, v4)
+                Kernel.call_llvm_lifetime_end_p0(48u64, v3)
+                return v147
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_dc_ti_battery_get_voltage_and_current_now(v0_psy: u64, v1_volt: u64, v2_curr: u64) -> u32 needs { Kernel } {
+    let v4: u64 = 0
+    let v5_chip: u64 = 0
+    let v6: u64 = 0
+    let v8_ret: u32 = 0
+    let v11_ktime: u64 = 0
+    let v14_ret: u32 = 0
+    let v19: u64 = 0
+    let v27_ret: u32 = 0
+    let v30_acc: u32 = 0
+    let v32_ret: u32 = 0
+    let v35: u32 = 0
+    let v37_ret: u32 = 0
+    let v40: u32 = 0
+    let v42_ret: u32 = 0
+    let v51_acc: u32 = 0
+    let v53_ret: u32 = 0
+    let v56_smpl_ctr: u32 = 0
+    let v58_ret: u32 = 0
+    let v61: u32 = 0
+    let v63_ret: u32 = 0
+    let v66: u32 = 0
+    let v68_ret: u32 = 0
+    let v96_ret: u32 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                v4 = Kernel.stack_i32(1u32)
+                v5_chip = Kernel.call_power_supply_get_drvdata(v0_psy)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v4)
+                Kernel.write_i32(0u32, v4)
+                v6 = Kernel.offset_i8(v5_chip, 256u64)
+                let v7: u64 = Kernel.read_ptr(v6)
+                v8_ret = Kernel.call_regmap_write_2(v7, 96u32, 9u32)
+                let v9: bool = v8_ret == 0u32
+                if v9 { continue(10, 3) } else { continue(95, 3) }
+            }
+            10 => {
+                v11_ktime = Kernel.call_ktime_get()
+                let v12: u64 = Kernel.offset_i8(v5_chip, 264u64)
+                let v13: u64 = Kernel.read_ptr(v12)
+                v14_ret = Kernel.call_iio_read_channel_processed_scale(v13, v1_volt, 1000u32)
+                let v15: bool = v14_ret.to_i32() < 0u32.to_i32()
+                if v15 { continue(95, 10) } else { continue(16, 10) }
+            }
+            16 => {
+                let v17: u64 = Kernel.call_ktime_get()
+                let v18_ktime: u64 = v17 - v11_ktime
+                v19 = Kernel.op_sdiv_i64(v18_ktime, 1000u64)
+                let v20: u64 = v19 + 952499u64
+                let v21: bool = v20 < 999999u64
+                if v21 { continue(22, 16) } else { continue(25, 16) }
+            }
+            22 => {
+                let v23_sleep_usec: u64 = 47500u64 - v19
+                let v24: u64 = 50000u64 - v19
+                Kernel.call_usleep_range_state(v23_sleep_usec, v24, 2u32)
+                continue(25, 22)
+            }
+            25 => {
+                let v26: u64 = Kernel.read_ptr(v6)
+                v27_ret = Kernel.call_regmap_read(v26, 102u32, v4)
+                let v28: bool = v27_ret == 0u32
+                if v28 { continue(29, 25) } else { continue(95, 25) }
+            }
+            29 => {
+                v30_acc = Kernel.read_i32_2(v4)
+                let v31: u64 = Kernel.read_ptr(v6)
+                v32_ret = Kernel.call_regmap_read(v31, 101u32, v4)
+                let v33: bool = v32_ret == 0u32
+                if v33 { continue(34, 29) } else { continue(95, 29) }
+            }
+            34 => {
+                v35 = Kernel.read_i32_2(v4)
+                let v36: u64 = Kernel.read_ptr(v6)
+                v37_ret = Kernel.call_regmap_read(v36, 100u32, v4)
+                let v38: bool = v37_ret == 0u32
+                if v38 { continue(39, 34) } else { continue(95, 34) }
+            }
+            39 => {
+                v40 = Kernel.read_i32_2(v4)
+                let v41: u64 = Kernel.read_ptr(v6)
+                v42_ret = Kernel.call_regmap_read(v41, 99u32, v4)
+                let v43: bool = v42_ret == 0u32
+                if v43 { continue(44, 39) } else { continue(95, 39) }
+            }
+            44 => {
+                let v45: u32 = v35 << 8u32
+                let v46: u32 = v45 | v30_acc
+                let v47: u32 = v40 << 16u32
+                let v48_acc: u32 = v46 | v47
+                let v49: u32 = Kernel.read_i32_2(v4)
+                let v50: u32 = v49 << 24u32
+                v51_acc = v48_acc | v50
+                let v52: u64 = Kernel.read_ptr(v6)
+                v53_ret = Kernel.call_regmap_read(v52, 105u32, v4)
+                let v54: bool = v53_ret == 0u32
+                if v54 { continue(55, 44) } else { continue(95, 44) }
+            }
+            55 => {
+                v56_smpl_ctr = Kernel.read_i32_2(v4)
+                let v57: u64 = Kernel.read_ptr(v6)
+                v58_ret = Kernel.call_regmap_read(v57, 104u32, v4)
+                let v59: bool = v58_ret == 0u32
+                if v59 { continue(60, 55) } else { continue(95, 55) }
+            }
+            60 => {
+                v61 = Kernel.read_i32_2(v4)
+                let v62: u64 = Kernel.read_ptr(v6)
+                v63_ret = Kernel.call_regmap_read(v62, 103u32, v4)
+                let v64: bool = v63_ret == 0u32
+                if v64 { continue(65, 60) } else { continue(95, 60) }
+            }
+            65 => {
+                v66 = Kernel.read_i32_2(v4)
+                let v67: u64 = Kernel.read_ptr(v6)
+                v68_ret = Kernel.call_regmap_write(v67, 96u32, 8u32)
+                let v69: bool = v68_ret == 0u32
+                if v69 { continue(70, 65) } else { continue(95, 65) }
+            }
+            70 => {
+                let v71: u32 = v61 << 8u32
+                let v72: u32 = v71 | v56_smpl_ctr
+                let v73: u32 = v66 << 16u32
+                let v74_smpl_ctr: u32 = v72 | v73
+                let v75: u64 = Kernel.offset_i8(v5_chip, 284u64)
+                let v76: u32 = Kernel.read_i32_2(v75)
+                let v77: u32 = v76 * v74_smpl_ctr
+                let v78: u64 = Kernel.op_sext_i64(v77)
+                let v79: u64 = v78 * 15u64
+                let v80: u64 = Kernel.op_sdiv_i64(v79, 18446744073709551116u64)
+                let v81: u32 = v80.to_u32()
+                let v82_acc: u32 = v51_acc + v81
+                let v83: u64 = Kernel.offset_i8(v5_chip, 280u64)
+                let v84: u32 = Kernel.read_i32(v83)
+                let v85: u32 = v84 * 4294967271u32
+                let v86: u32 = v85 + 10000u32
+                let v87: u32 = v82_acc * v86
+                let v88_acc: u32 = Kernel.op_sdiv_i32(v87, 10000u32)
+                let v89: u64 = Kernel.op_sext_i64(v88_acc)
+                let v90: u64 = v89 * 366200u64
+                let v91: u64 = Kernel.op_sext_i64(v74_smpl_ctr)
+                let v92: u64 = v91 * 15u64
+                let v93: u64 = Kernel.op_sdiv_i64(v90, v92)
+                let v94: u32 = v93.to_u32()
+                Kernel.write_i32(v94, v2_curr)
+                continue(99, 70)
+            }
+            95 => {
+                let t96: u32 = match prev { 3 => v8_ret, 10 => v14_ret, 25 => v27_ret, 29 => v32_ret, 34 => v37_ret, 39 => v42_ret, 44 => v53_ret, 55 => v58_ret, 60 => v63_ret, 65 => v68_ret, _ => 0 }
+                v96_ret = t96
+                let v97: u64 = Kernel.offset_i8(v5_chip, 248u64)
+                let v98: u64 = Kernel.read_ptr(v97)
+                Kernel.call_dev_err(v98, Kernel.addr_str_21(), v96_ret)
+                continue(99, 95)
+            }
+            99 => {
+                let t100: u32 = match prev { 95 => v96_ret, 70 => 0u32, _ => 0 }
+                let v100: u32 = t100
+                Kernel.call_llvm_lifetime_end_p0(4u64, v4)
+                return v100
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

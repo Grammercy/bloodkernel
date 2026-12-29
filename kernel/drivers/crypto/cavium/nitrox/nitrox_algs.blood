@@ -1,0 +1,48 @@
+// drivers/crypto/cavium/nitrox/nitrox_algs.c
+
+namespace unit_54a2e8aca670059d
+
+extern service Kernel {
+    fn call_nitrox_register_skciphers() -> u32 = "bk_call_nitrox_register_skciphers"
+    fn call_nitrox_register_aeads() -> u32 = "bk_call_nitrox_register_aeads"
+    fn call_nitrox_unregister_skciphers() = "bk_call_nitrox_unregister_skciphers"
+    fn call_nitrox_unregister_aeads() = "bk_call_nitrox_unregister_aeads"
+}
+
+@overflow(wrap)
+pub fn k_nitrox_crypto_register() -> u32 needs { Kernel } {
+    let v1_err: u32 = 0
+    let v4_err: u32 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                v1_err = Kernel.call_nitrox_register_skciphers()
+                let v2: bool = v1_err == 0u32
+                if v2 { continue(3, 0) } else { continue(7, 0) }
+            }
+            3 => {
+                v4_err = Kernel.call_nitrox_register_aeads()
+                let v5: bool = v4_err == 0u32
+                if v5 { continue(7, 3) } else { continue(6, 3) }
+            }
+            6 => {
+                Kernel.call_nitrox_unregister_skciphers()
+                continue(7, 6)
+            }
+            7 => {
+                let t8: u32 = match prev { 6 => v4_err, 0 => v1_err, 3 => 0u32, _ => 0 }
+                let v8: u32 = t8
+                return v8
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_nitrox_crypto_unregister() needs { Kernel } {
+    Kernel.call_nitrox_unregister_aeads()
+    Kernel.call_nitrox_unregister_skciphers()
+    return
+}
+

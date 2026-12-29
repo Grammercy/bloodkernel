@@ -1,0 +1,269 @@
+// generated/.tmp_vmlinux2.kallsyms.S
+
+// SPDX-License-Identifier: GPL-2.0-only
+// From scripts/kallsyms.c, Copyright 2002 by Kai Germaschewski
+namespace ksyms
+
+@derive(Copy)
+priv struct Address { value: u64 }
+priv struct Symbol {
+    addr: Address
+    kind: u8
+    name: str
+    rank: u64
+    order: u64
+}
+
+priv struct Symbols {
+    base: Address
+    rows: Vec<Symbol>
+}
+
+priv struct BadMap { detail: str }
+
+priv fn keep(kind: u8, name: str) -> bool {
+    match kind {
+        117 | 110 => false,
+        65 | 97 => name == "__kernel_syscall_via_break" || name == "__kernel_syscall_via_epc"
+            || name == "__kernel_sigtramp" || name == "__gp",
+        _ => true,
+    }
+}
+
+priv fn priority(kind: u8, name: str) -> u64 {
+    let r: u64 = 0
+    if kind == 119 || kind == 87 { r += 2048 }
+    if name.len() >= 8 && name.starts_with("__") && (
+        name.starts_with("__start_") || name.starts_with("__stop_") || name.starts_with("__end_")
+        || name.ends_with("_start") || name.ends_with("_end")
+    ) { r += 1024 }
+    let i: u64 = 0
+    while i < name.len() && name.byte(i) == 95 { i += 1 }
+    r + i
+}
+
+priv fn read_map(input: str) -> Symbols fails { BadMap } {
+    let result = Symbols { base: Address { value: 0 }, rows: [] }
+    for line in input.lines() {
+        if line.is_empty() { continue }
+        let entry = std.text.split_once(line, " ") ?? { fail BadMap { detail: line.clone() } }
+        let addr = std.num.parse_u64_radix(entry.before, 16) ?? { fail BadMap { detail: line.clone() } }
+        let rest = entry.after.clone()
+        if rest.len() < 3 || rest.byte(1) != 32 || rest.len() - 2 >= 512 {
+            fail BadMap { detail: line.clone() }
+        }
+        let name = rest[2..rest.len()].clone()
+        let kind = rest.byte(0)
+        if name == "_text" { result.base = Address { value: addr } }
+        if !keep(kind, name) { continue }
+        for c in std.bytes.of_str(rest) {
+            if c >= 128 || c == 34 || c == 92 || c == 0 { fail BadMap { detail: line.clone() } }
+        }
+        let rank = priority(kind, name)
+        let order = result.rows.len()
+        result.rows.push(Symbol { addr: Address { value: addr }, kind, name: move name, rank, order })
+    }
+    result.rows.sort_by(|a: Symbol, b: Symbol| -> std.Ordering {
+        a.addr.value.cmp(b.addr.value).then(a.rank.cmp(b.rank)).then(a.order.cmp(b.order))
+    })
+    if result.rows.len() > 16777216 { fail BadMap { detail: "24-bit name index overflow" } }
+    move result
+}
+
+@overflow(wrap)
+priv fn offset(addr: Address, base: Address) -> i32 fails { BadMap } {
+    let delta = (addr.value - base.value).to_i64()
+    if delta < -2147483648i64 || delta > 2147483647i64 { fail BadMap { detail: "offset out of range" } }
+    delta.to_i32()
+}
+
+@derive(Copy)
+priv struct Span { start: u64, end: u64 }
+priv struct Packed {
+    names: Vec<Span>
+    bytes: Vec<u8>
+    tokens: Vec<str>
+}
+
+priv fn pair(a: u8, b: u8) -> u64 { a.to_u64() | (b.to_u64() << 8) }
+
+priv fn count(mut profit: Vec<i32>, data: [u8], s: Span, delta: i32) {
+    let i = s.start + 1
+    while i < s.end {
+        profit[pair(data[i - 1], data[i])] += delta
+        i += 1
+    }
+}
+
+priv fn substitute(mut data: Vec<u8>, s: Span, key: u64, code: u8, mut profit: Vec<i32>) -> u64 {
+    let i = s.start
+    while i + 1 < s.end && pair(data[i], data[i + 1]) != key { i += 1 }
+    if i + 1 == s.end { return s.end }
+    count(mut profit, data, s, -1)
+    let out = i
+    while i < s.end {
+        if i + 1 < s.end && pair(data[i], data[i + 1]) == key {
+            data[out] = code
+            i += 2
+        } else {
+            data[out] = data[i]
+            i += 1
+        }
+        out += 1
+    }
+    count(mut profit, data, Span { start: s.start, end: out }, 1)
+    out
+}
+
+priv fn compress(rows: Vec<Symbol>) -> Packed {
+    let p = Packed { names: [], bytes: [], tokens: Vec.filled<str>(256, "") }
+    let profit = Vec.filled<i32>(65536, 0)
+    for entry in rows {
+        let start = p.bytes.len()
+        p.bytes.push(entry.kind)
+        p.bytes.push_str(entry.name)
+        let s = Span { start, end: p.bytes.len() }
+        count(mut profit, p.bytes, s, 1)
+        p.names.push(s)
+    }
+    for c in p.bytes {
+        let slot = c.to_u64()
+        if p.tokens[slot].is_empty() { p.tokens[slot].push_byte(c & 127) }
+    }
+    for step in 0..256u64 {
+        let slot = 255u64 - step
+        if !p.tokens[slot].is_empty() { continue }
+        let key: u64 = 0
+        for k in 1..65536u64 {
+            if profit[k] > profit[key] { key = k }
+        }
+        if profit[key] == 0 { break }
+        let left = p.tokens[key & 255].clone()
+        let right = p.tokens[key >> 8].clone()
+        p.tokens[slot] = "$left$right"
+        for span in mut p.names {
+            span.end = substitute(mut p.bytes, span, key, slot.to_u8(), mut profit)
+        }
+    }
+    move p
+}
+
+priv fn label(mut out: str, name: str) {
+    out.push(".globl kallsyms_$name\n\t.balign 4\nkallsyms_$name:\n")
+}
+
+priv fn size(mut out: str, name: str) {
+    out.push(".size kallsyms_$name, . - kallsyms_$name\n\n")
+}
+
+priv fn comment(mut out: str, row: Symbol) {
+    out.push("\t/* ")
+    out.push_byte(row.kind & 127)
+    out.push(row.name)
+    out.push(" */\n")
+}
+
+priv fn hex_table() -> Vec<str> {
+    let digits = "0123456789abcdef"
+    let table: Vec<str> = []
+    for i in 0..256u64 {
+        let text = "0x"
+        text.push_byte(digits.byte(i >> 4) & 127)
+        text.push_byte(digits.byte(i & 15) & 127)
+        table.push(move text)
+    }
+    move table
+}
+
+priv fn write_names(mut out: str, rows: Vec<Symbol>, p: Packed, hex: Vec<str>) {
+    label(mut out, "names")
+    let markers: Vec<u64> = []
+    let used: u64 = 0
+    for i in 0..rows.len() {
+        if (i & 255) == 0 { markers.push(used) }
+        let s = p.names[i]
+        let n = s.end - s.start
+        out.push("\t.byte ")
+        if n < 128 {
+            out.push(hex[n])
+            used += 1
+        } else {
+            out.push(hex[128 | (n & 127)])
+            out.push(", ")
+            out.push(hex[n >> 7])
+            used += 2
+        }
+        for j in s.start..s.end {
+            out.push(", ")
+            out.push(hex[p.bytes[j].to_u64()])
+        }
+        used += n
+        comment(mut out, rows[i])
+    }
+    size(mut out, "names")
+    label(mut out, "markers")
+    for marker in markers { out.push("\t.long\t$marker\n") }
+    size(mut out, "markers")
+    label(mut out, "token_table")
+    let indices: Vec<u64> = []
+    used = 0
+    for token in p.tokens {
+        indices.push(used)
+        out.push("\t.asciz\t\"$token\"\n")
+        used += token.len() + 1
+    }
+    size(mut out, "token_table")
+    label(mut out, "token_index")
+    for pos in indices { out.push("\t.short\t$pos\n") }
+    out.push("\n")
+}
+
+priv fn render(map: Symbols) -> str fails { BadMap } {
+    let pool = compress(map.rows)
+    let hex = hex_table()
+    let out = std.text.with_capacity(8192 + 240 * map.rows.len())
+    out.push("\t.section .rodata, \"a\"\n")
+    label(mut out, "num_syms")
+    out.push("\t.long\t${map.rows.len()}\n\n")
+    write_names(mut out, map.rows, pool, hex)
+    label(mut out, "offsets")
+    let order: Vec<u64> = []
+    for i in 0..map.rows.len() {
+        let delta = offset(map.rows[i].addr, map.base)?
+        out.push("\t.long\t_text - . + ($delta)")
+        comment(mut out, map.rows[i])
+        order.push(i)
+    }
+    size(mut out, "offsets")
+    label(mut out, "seqs_of_names")
+    order.sort_by(|a: u64, b: u64| -> std.Ordering {
+        map.rows[a].name.cmp(map.rows[b].name)
+            .then(map.rows[a].addr.value.cmp(map.rows[b].addr.value)).then(a.cmp(b))
+    })
+    for seq in order {
+        out.push("\t.byte ${hex[seq >> 16]}, ${hex[(seq >> 8) & 255]}, ${hex[seq & 255]}")
+        comment(mut out, map.rows[seq])
+    }
+    out.push("\n")
+    move out
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        if args.len() != 1 {
+            std.sys.Stdio.eprintln("usage: ksyms System.map")
+            return 2
+        }
+        try {
+            let map = read_map(std.sys.Fs.read_text(args[0])?)?
+            let result = render(map)?
+            std.sys.Stdio.write_out(std.bytes.of_str(result))?
+            0
+        } catch {
+            BadMap { detail } => { std.sys.Stdio.eprintln("invalid symbol map entry $detail"); 1 }
+            std.sys.IoError { kind, path } => { std.sys.Stdio.eprintln("$path: ${std.sys.IoKind.message(kind)}"); 1 }
+            std.Malformed { .. } => { std.sys.Stdio.eprintln("invalid symbol encoding"); 1 }
+        }
+    }
+}

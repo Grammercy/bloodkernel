@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: GPL-2.0
+// arch/x86/kernel/fpu/bugs.c
+
+namespace unit_ad4067f50d6c7394
+
+pub const text_asm_fninit_fldl_1_fdivl_2_fmull_: str = "fninit\n\tfldl $$1\n\tfdivl $$2\n\tfmull $$2\n\tfldl $$1\n\tfsubp %st,%st(1)\n\tfistpl $$0\n\tfwait\n\tfninit"
+pub const text_asm_lock_orb_1_b_0: str = "lock orb $${1:b},$$0"
+
+extern service Kernel {
+    fn stack_i32(a0: u32) -> u64 = "bk_stack_i32"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn call_kernel_fpu_begin_mask(a0: u32) = "bk_call_kernel_fpu_begin_mask"
+    fn addr_x() -> u64 = "bk_addr_x"
+    fn addr_y() -> u64 = "bk_addr_y"
+    fn asm_fninit_fldl_1_fdivl_2_fmull_(a0: u64, a1: u64, a2: u64) = "bk_asm_fninit_fldl_1_fdivl_2_fmull_"
+    fn call_kernel_fpu_end() = "bk_call_kernel_fpu_end"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_boot_c() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_boot_c"
+    fn asm_lock_orb_1_b_0(a0: u64, a1: u32, a2: u64) = "bk_asm_lock_orb_1_b_0"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn call_printk(a0: u64) -> u32 = "bk_call_printk"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+}
+
+pub const init_x: u64 = 4706263254500900864
+pub const init_y: u64 = 4704009808640999424
+pub const init_fpu_init_check_bugs_entry: (str, str, str, u32, u64, u64) = (".str", ".str.1", ".str.2", 60, 0, 0)
+pub const init_str: str = "\x014Hmm\x2C FPU with FDIV bug\x0A\x00"
+pub const init_str_1: str = "fpu__init_check_bugs\x00"
+pub const init_str_2: str = "arch/x86/kernel/fpu/bugs.c\x00"
+pub const init_fpu_init_check_bugs_entry_ptr: str = "fpu__init_check_bugs._entry"
+
+@overflow(wrap)
+pub fn k_fpu_init_check_bugs() needs { Kernel } {
+    let v1: u64 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                v1 = Kernel.stack_i32(1u32)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v1)
+                Kernel.write_i32(0u32, v1)
+                Kernel.call_kernel_fpu_begin_mask(2u32)
+                Kernel.asm_fninit_fldl_1_fdivl_2_fmull_(v1, Kernel.addr_x(), Kernel.addr_y())
+                Kernel.call_kernel_fpu_end()
+                let v2: u32 = Kernel.read_i32(v1)
+                let v3: bool = v2 == 0u32
+                if v3 { continue(6, 0) } else { continue(4, 0) }
+            }
+            4 => {
+                Kernel.asm_lock_orb_1_b_0(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c(), 2u32, Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c())
+                let v5: u32 = Kernel.call_printk(Kernel.addr_str())
+                continue(6, 4)
+            }
+            6 => {
+                Kernel.call_llvm_lifetime_end_p0(4u64, v1)
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+

@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: GPL-2.0
+// kernel/irq/kexec.c
+
+namespace unit_7a70ca808a79af8
+
+extern service Kernel {
+    fn call_irq_get_nr_irqs() -> u32 = "bk_call_irq_get_nr_irqs"
+    fn call_irq_to_desc(a0: u32) -> u64 = "bk_call_irq_to_desc"
+    fn const_null() -> u64 = "bk_const_null"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn call_indirect(a0: u64, a1: u64) = "bk_call_indirect"
+    fn call_irq_shutdown(a0: u64) = "bk_call_irq_shutdown"
+}
+
+@overflow(wrap)
+pub fn k_machine_kexec_mask_interrupts() needs { Kernel } {
+    let v1_nr_irqs: u32 = 0
+    let v4_desc: u64 = 0
+    let v7_desc: u64 = 0
+    let v8_i: u32 = 0
+    let v12_chip: u64 = 0
+    let v15: u64 = 0
+    let v18: u32 = 0
+    let v23: u64 = 0
+    let v31_i: u32 = 0
+    let v32_desc: u64 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                v1_nr_irqs = Kernel.call_irq_get_nr_irqs()
+                let v2: bool = v1_nr_irqs == 0u32
+                if v2 { continue(5, 0) } else { continue(3, 0) }
+            }
+            3 => {
+                v4_desc = Kernel.call_irq_to_desc(0u32)
+                continue(6, 3)
+            }
+            5 => {
+                return
+            }
+            6 => {
+                let t7: u64 = match prev { 3 => v4_desc, 30 => v32_desc, _ => 0 }
+                let t8: u32 = match prev { 3 => 0u32, 30 => v31_i, _ => 0 }
+                v7_desc = t7
+                v8_i = t8
+                let v9: bool = v7_desc == Kernel.const_null()
+                if v9 { continue(30, 6) } else { continue(10, 6) }
+            }
+            10 => {
+                let v11: u64 = Kernel.offset_i8(v7_desc, 64u64)
+                v12_chip = Kernel.read_ptr(v11)
+                let v13: bool = v12_chip == Kernel.const_null()
+                if v13 { continue(30, 10) } else { continue(14, 10) }
+            }
+            14 => {
+                v15 = Kernel.offset_i8(v7_desc, 40u64)
+                let v16: u64 = Kernel.offset_i8(v7_desc, 56u64)
+                let v17: u64 = Kernel.read_ptr(v16)
+                v18 = Kernel.read_i32(v17)
+                let v19: u32 = v18 & 4194304u32
+                let v20: bool = v19 == 0u32
+                if v20 { continue(30, 14) } else { continue(21, 14) }
+            }
+            21 => {
+                let v22: u64 = Kernel.offset_i8(v12_chip, 72u64)
+                v23 = Kernel.read_ptr(v22)
+                let v24: bool = v23 != Kernel.const_null()
+                let v25: u32 = v18 & 262144u32
+                let v26: bool = v25 != 0u32
+                let v27: bool = v26 && v24
+                if v27 { continue(28, 21) } else { continue(29, 21) }
+            }
+            28 => {
+                Kernel.call_indirect(v23, v15)
+                continue(29, 28)
+            }
+            29 => {
+                Kernel.call_irq_shutdown(v7_desc)
+                continue(30, 29)
+            }
+            30 => {
+                v31_i = v8_i + 1u32
+                v32_desc = Kernel.call_irq_to_desc(v31_i)
+                let v33: bool = v31_i == v1_nr_irqs
+                if v33 { continue(5, 30) } else { continue(6, 30) }
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+

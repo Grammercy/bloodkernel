@@ -1,0 +1,70 @@
+// Copyright 2012-15 Advanced Micro Devices, Inc.
+//
+// Permission is hereby granted, free of charge, to any person obtaining a
+// copy of this software and associated documentation files (the "Software"),
+// to deal in the Software without restriction, including without limitation
+// the rights to use, copy, modify, merge, publish, distribute, sublicense,
+// and/or sell copies of the Software, and to permit persons to whom the
+// Software is furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+// THE COPYRIGHT HOLDER(S) OR AUTHOR(S) BE LIABLE FOR ANY CLAIM, DAMAGES OR
+// OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+// ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+// OTHER DEALINGS IN THE SOFTWARE.
+//
+// Authors: AMD
+//
+// drivers/gpu/drm/amd/display/dc/bios/bios_parser_interface.c
+
+namespace unit_9ab0d07e9f0c35dd
+
+extern service Kernel {
+    fn call_firmware_parser_create(a0: u64, a1: u32) -> u64 = "bk_call_firmware_parser_create"
+    fn const_null() -> u64 = "bk_const_null"
+    fn call_bios_parser_create(a0: u64, a1: u32) -> u64 = "bk_call_bios_parser_create"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn call_indirect(a0: u64, a1: u64) = "bk_call_indirect"
+}
+
+@overflow(wrap)
+pub fn k_dal_bios_parser_create(v0_init: u64, v1_dce_version: u32) -> u64 needs { Kernel } {
+    let v3_bios: u64 = 0
+    let v6_bios: u64 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3_bios = Kernel.call_firmware_parser_create(v0_init, v1_dce_version)
+                let v4: bool = v3_bios == Kernel.const_null()
+                if v4 { continue(5, 2) } else { continue(7, 2) }
+            }
+            5 => {
+                v6_bios = Kernel.call_bios_parser_create(v0_init, v1_dce_version)
+                continue(7, 5)
+            }
+            7 => {
+                let t8: u64 = match prev { 5 => v6_bios, 2 => v3_bios, _ => 0 }
+                let v8_bios: u64 = t8
+                return v8_bios
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_dal_bios_parser_destroy(v0_dcb: u64) needs { Kernel } {
+    let v2_bios: u64 = Kernel.read_ptr(v0_dcb)
+    let v3: u64 = Kernel.read_ptr(v2_bios)
+    let v4: u64 = Kernel.offset_i8(v3, 216u64)
+    let v5: u64 = Kernel.read_ptr(v4)
+    Kernel.call_indirect(v5, v0_dcb)
+    return
+}
+

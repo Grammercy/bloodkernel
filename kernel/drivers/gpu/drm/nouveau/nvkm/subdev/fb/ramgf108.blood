@@ -1,0 +1,115 @@
+// Copyright 2017 Red Hat Inc.
+//
+// Permission is hereby granted, free of charge, to any person obtaining a
+// copy of this software and associated documentation files (the "Software"),
+// to deal in the Software without restriction, including without limitation
+// the rights to use, copy, modify, merge, publish, distribute, sublicense,
+// and/or sell copies of the Software, and to permit persons to whom the
+// Software is furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+// THE COPYRIGHT HOLDER(S) OR AUTHOR(S) BE LIABLE FOR ANY CLAIM, DAMAGES OR
+// OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+// ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+// OTHER DEALINGS IN THE SOFTWARE.
+//
+// Authors: Ben Skeggs <bskeggs@redhat.com>
+// drivers/gpu/drm/nouveau/nvkm/subdev/fb/ramgf108.c
+
+namespace unit_18488930c539fa7b
+
+extern service Kernel {
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn call_ioread32(a0: u64) -> u32 = "bk_call_ioread32"
+    fn call_indirect(a0: u64, a1: u64, a2: u32) -> u32 = "bk_call_indirect"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn addr_gf108_ram() -> u64 = "bk_addr_gf108_ram"
+    fn call_gf100_ram_new(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_gf100_ram_new"
+}
+
+pub const init_gf108_ram: (u64, str, str, str, u64, str, str, str, str) = (8589934592, "gf100_ram_probe_fbp", "gf108_ram_probe_fbp_amount", "gf100_ram_probe_fbpa_amount", 0, "gf100_ram_init", "gf100_ram_calc", "gf100_ram_prog", "gf100_ram_tidy")
+
+@overflow(wrap)
+pub fn k_gf108_ram_probe_fbp_amount(v0_func: u64, v1_fbpao: u32, v2_device: u64, v3_fbp: u32, v4_pltcs: u64) -> u32 needs { Kernel } {
+    let v9_fbpt: u32 = 0
+    let v12_fbpat: u32 = 0
+    let v15_fbpas: u32 = 0
+    let v16_fbpa: u32 = 0
+    let v17: u64 = 0
+    let v18: u64 = 0
+    let v21_size: u32 = 0
+    let v22_fbpa: u32 = 0
+    let v23: u32 = 0
+    let v31_size: u32 = 0
+    let v33_size: u32 = 0
+    let v34_fbpa: u32 = 0
+    loop (pc: u32 = 5, prev: u32 = 5) {
+        match pc {
+            5 => {
+                let v6: u64 = Kernel.offset_i8(v2_device, 112u64)
+                let v7: u64 = Kernel.read_ptr(v6)
+                let v8: u64 = Kernel.offset_i8(v7, 140344u64)
+                v9_fbpt = Kernel.call_ioread32(v8)
+                let v10: u64 = Kernel.read_ptr(v6)
+                let v11: u64 = Kernel.offset_i8(v10, 140348u64)
+                v12_fbpat = Kernel.call_ioread32(v11)
+                let v13: bool = v9_fbpt > v12_fbpat
+                if v13 { continue(36, 5) } else { continue(14, 5) }
+            }
+            14 => {
+                v15_fbpas = v12_fbpat / v9_fbpt
+                v16_fbpa = v15_fbpas * v3_fbp
+                v17 = v1_fbpao.to_u64()
+                v18 = Kernel.offset_i8(v0_func, 24u64)
+                continue(19, 14)
+            }
+            19 => {
+                let t20: u32 = match prev { 14 => v15_fbpas, 32 => v23, _ => 0 }
+                let t21: u32 = match prev { 14 => 0u32, 32 => v33_size, _ => 0 }
+                let t22: u32 = match prev { 14 => v16_fbpa, 32 => v34_fbpa, _ => 0 }
+                let v20: u32 = t20
+                v21_size = t21
+                v22_fbpa = t22
+                v23 = v20 + 4294967295u32
+                let v24: u64 = v22_fbpa.to_u64()
+                let v25: u64 = 1u64 << v24
+                let v26: u64 = v25 & v17
+                let v27: bool = v26 == 0u64
+                if v27 { continue(28, 19) } else { continue(32, 19) }
+            }
+            28 => {
+                let v29: u64 = Kernel.read_ptr(v18)
+                let v30: u32 = Kernel.call_indirect(v29, v2_device, v22_fbpa)
+                v31_size = v30 + v21_size
+                continue(32, 28)
+            }
+            32 => {
+                let t33: u32 = match prev { 19 => v21_size, 28 => v31_size, _ => 0 }
+                v33_size = t33
+                v34_fbpa = v22_fbpa + 1u32
+                let v35: bool = v23 == 0u32
+                if v35 { continue(36, 32) } else { continue(19, 32) }
+            }
+            36 => {
+                let t37: u32 = match prev { 5 => 0u32, 32 => v33_size, _ => 0 }
+                let v37: u32 = t37
+                Kernel.write_i32(1u32, v4_pltcs)
+                return v37
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_gf108_ram_new(v0_fb: u64, v1_pram: u64) -> u32 needs { Kernel } {
+    let v3: u32 = Kernel.call_gf100_ram_new(Kernel.addr_gf108_ram(), v0_fb, v1_pram)
+    return v3
+}
+

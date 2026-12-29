@@ -1,0 +1,1539 @@
+// SPDX-License-Identifier: GPL-2.0+
+// apds9960.c - Support for Avago APDS9960 gesture/RGB/ALS/proximity sensor
+//
+// Copyright (C) 2015, 2018
+// Author: Matt Ranostay <matt.ranostay@konsulko.com>
+//
+// TODO: gesture + proximity calib offsets
+// drivers/iio/light/apds9960.c
+
+namespace unit_bb2b5be802196a6b
+
+extern service Kernel {
+    fn addr_this_module() -> u64 = "bk_addr_this_module"
+    fn addr_apds9960_driver() -> u64 = "bk_addr_apds9960_driver"
+    fn call_i2c_register_driver(a0: u64, a1: u64) -> u32 = "bk_call_i2c_register_driver"
+    fn call_i2c_del_driver(a0: u64) = "bk_call_i2c_del_driver"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn call_devm_iio_device_alloc(a0: u64, a1: u32) -> u64 = "bk_call_devm_iio_device_alloc"
+    fn const_null() -> u64 = "bk_const_null"
+    fn addr_apds9960_info() -> u64 = "bk_addr_apds9960_info"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn addr_apds9960_channels() -> u64 = "bk_addr_apds9960_channels"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn addr_apds9960_scan_masks() -> u64 = "bk_addr_apds9960_scan_masks"
+    fn addr_apds9960_buffer_setup_ops() -> u64 = "bk_addr_apds9960_buffer_setup_ops"
+    fn call_devm_iio_kfifo_buffer_setup_ext(a0: u64, a1: u64, a2: u64, a3: u64) -> u32 = "bk_call_devm_iio_kfifo_buffer_setup_ext"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn addr_apds9960_regmap_config() -> u64 = "bk_addr_apds9960_regmap_config"
+    fn call_devm_regmap_init_i2c(a0: u64, a1: u64, a2: u64, a3: u64) -> u64 = "bk_call_devm_regmap_init_i2c"
+    fn const_inttoptr_i64_4096_to_ptr() -> u64 = "bk_const_inttoptr_i64_4096_to_ptr"
+    fn op_icmp_i1(a0: u64, a1: u64) -> bool = "bk_op_icmp_i1"
+    fn addr_str_3() -> u64 = "bk_addr_str_3"
+    fn call_dev_err(a0: u64, a1: u64) = "bk_call_dev_err"
+    fn op_ptrtoint_i64(a0: u64) -> u64 = "bk_op_ptrtoint_i64"
+    fn call_mutex_init_generic(a0: u64) = "bk_call_mutex_init_generic"
+    fn call_pm_runtime_set_status(a0: u64, a1: u32) -> u32 = "bk_call_pm_runtime_set_status"
+    fn call_pm_runtime_enable(a0: u64) = "bk_call_pm_runtime_enable"
+    fn call_pm_runtime_set_autosuspend_delay(a0: u64, a1: u32) = "bk_call_pm_runtime_set_autosuspend_delay"
+    fn call_pm_runtime_use_autosuspend(a0: u64, a1: bool) = "bk_call_pm_runtime_use_autosuspend"
+    fn call_mutex_lock(a0: u64) = "bk_call_mutex_lock"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn call_pm_runtime_resume(a0: u64, a1: u32) -> u32 = "bk_call_pm_runtime_resume"
+    fn read_i16(a0: u64) -> u16 = "bk_read_i16"
+    fn read_i32_2(a0: u64) -> u32 = "bk_read_i32_2"
+    fn op_sext_i64(a0: u32) -> u64 = "bk_op_sext_i64"
+    fn call_usleep_range_state(a0: u64, a1: u64, a2: u32) = "bk_call_usleep_range_state"
+    fn call_mutex_unlock(a0: u64) = "bk_call_mutex_unlock"
+    fn addr_apds9960_reg_field_int_als() -> u64 = "bk_addr_apds9960_reg_field_int_als"
+    fn call_devm_regmap_field_alloc(a0: u64, a1: u64, a2: u64) -> u64 = "bk_call_devm_regmap_field_alloc"
+    fn addr_apds9960_reg_field_int_ges() -> u64 = "bk_addr_apds9960_reg_field_int_ges"
+    fn addr_apds9960_reg_field_int_pxs() -> u64 = "bk_addr_apds9960_reg_field_int_pxs"
+    fn addr_apds9960_reg_field_enable_als() -> u64 = "bk_addr_apds9960_reg_field_enable_als"
+    fn addr_apds9960_reg_field_enable_ges() -> u64 = "bk_addr_apds9960_reg_field_enable_ges"
+    fn addr_apds9960_reg_field_enable_pxs() -> u64 = "bk_addr_apds9960_reg_field_enable_pxs"
+    fn addr_str_29() -> u64 = "bk_addr_str_29"
+    fn addr_str_32() -> u64 = "bk_addr_str_32"
+    fn addr_str_35() -> u64 = "bk_addr_str_35"
+    fn addr_str_38() -> u64 = "bk_addr_str_38"
+    fn addr_str_41() -> u64 = "bk_addr_str_41"
+    fn addr_str_44() -> u64 = "bk_addr_str_44"
+    fn call_regmap_write(a0: u64, a1: u32, a2: u32) -> u32 = "bk_call_regmap_write"
+    fn call_regmap_field_update_bits_base(a0: u64, a1: u32, a2: u32, a3: u64, a4: bool, a5: bool) -> u32 = "bk_call_regmap_field_update_bits_base"
+    fn call_regmap_update_bits_base(a0: u64, a1: u32, a2: u32, a3: u32, a4: u64, a5: bool, a6: bool) -> u32 = "bk_call_regmap_update_bits_base"
+    fn addr_str_10() -> u64 = "bk_addr_str_10"
+    fn addr_apds9960_interrupt_handler() -> u64 = "bk_addr_apds9960_interrupt_handler"
+    fn addr_str_12() -> u64 = "bk_addr_str_12"
+    fn call_devm_request_threaded_irq(a0: u64, a1: u32, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64) -> u32 = "bk_call_devm_request_threaded_irq"
+    fn call_iio_device_register(a0: u64, a1: u64) -> u32 = "bk_call_iio_device_register"
+    fn call_apds9960_set_power_state(a0: u64, a1: bool) = "bk_call_apds9960_set_power_state"
+    fn call_ktime_get_mono_fast_ns() -> u64 = "bk_call_ktime_get_mono_fast_ns"
+    fn write_volatile_i64(a0: u64, a1: u64) = "bk_write_volatile_i64"
+    fn call_pm_runtime_suspend(a0: u64, a1: u32) -> u32 = "bk_call_pm_runtime_suspend"
+    fn call_iio_device_unregister(a0: u64) = "bk_call_iio_device_unregister"
+    fn call_pm_runtime_disable(a0: u64, a1: bool) = "bk_call_pm_runtime_disable"
+    fn stack_i32(a0: u32) -> u64 = "bk_stack_i32"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn write_i32_2(a0: u32, a1: u64) = "bk_write_i32_2"
+    fn call_regmap_read(a0: u64, a1: u32, a2: u64) -> u32 = "bk_call_regmap_read"
+    fn addr_str_46() -> u64 = "bk_addr_str_46"
+    fn call_dev_err_2(a0: u64, a1: u64) = "bk_call_dev_err_2"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn op_trunc_i1(a0: u8) -> bool = "bk_op_trunc_i1"
+    fn call_iio_get_time_ns(a0: u64) -> u64 = "bk_call_iio_get_time_ns"
+    fn call_iio_push_event(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_iio_push_event"
+    fn call_regmap_write_2(a0: u64, a1: u32, a2: u32) -> u32 = "bk_call_regmap_write_2"
+    fn read_i8_2(a0: u64) -> u8 = "bk_read_i8_2"
+    fn call_mutex_lock_2(a0: u64) = "bk_call_mutex_lock_2"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+    fn call_regmap_bulk_read(a0: u64, a1: u32, a2: u64, a3: u64) -> u32 = "bk_call_regmap_bulk_read"
+    fn call_iio_push_to_buffers(a0: u64, a1: u64) -> u32 = "bk_call_iio_push_to_buffers"
+    fn call_mutex_unlock_2(a0: u64) = "bk_call_mutex_unlock_2"
+    fn stack_i16(a0: u32) -> u64 = "bk_stack_i16"
+    fn write_i16(a0: u16, a1: u64) = "bk_write_i16"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn call_regmap_read_2(a0: u64, a1: u32, a2: u64) -> u32 = "bk_call_regmap_read_2"
+    fn call_llvm_umax_i32(a0: u32, a1: u32) -> u32 = "bk_call_llvm_umax_i32"
+    fn call_regmap_bulk_read_2(a0: u64, a1: u32, a2: u64, a3: u64) -> u32 = "bk_call_regmap_bulk_read_2"
+    fn read_i16_2(a0: u64) -> u16 = "bk_read_i16_2"
+    fn call_ktime_get_mono_fast_ns_2() -> u64 = "bk_call_ktime_get_mono_fast_ns_2"
+    fn call_pm_runtime_suspend_2(a0: u64, a1: u32) -> u32 = "bk_call_pm_runtime_suspend_2"
+    fn addr_apds9960_als_gain_map() -> u64 = "bk_addr_apds9960_als_gain_map"
+    fn addr_apds9960_pxs_gain_map() -> u64 = "bk_addr_apds9960_pxs_gain_map"
+    fn offset_4_x_i32(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_4_x_i32"
+    fn offset_5_x_i32(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_5_x_i32"
+    fn addr_apds9960_int_time() -> u64 = "bk_addr_apds9960_int_time"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_apds99() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_apds99"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_apds99_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_apds99_2"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_apds99_3() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_apds99_3"
+    fn addr_apds9960_offset_regs() -> u64 = "bk_addr_apds9960_offset_regs"
+    fn offset_5_x_2_x_i32(a0: u64, a1: u64, a2: u64, a3: u64) -> u64 = "bk_offset_5_x_2_x_i32"
+    fn op_zext_i8(a0: bool) -> u8 = "bk_op_zext_i8"
+    fn op_zext_i32(a0: bool) -> u32 = "bk_op_zext_i32"
+    fn call_regmap_field_update_bits_base_2(a0: u64, a1: u32, a2: u32, a3: u64, a4: bool, a5: bool) -> u32 = "bk_call_regmap_field_update_bits_base_2"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+    fn write_i8_2(a0: u8, a1: u64) = "bk_write_i8_2"
+    fn call_regmap_bulk_write(a0: u64, a1: u32, a2: u64, a3: u64) -> u32 = "bk_call_regmap_bulk_write"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_mod_device_table_kmod_apds9960_acpi_apds9960_acpi_match: (str, u64, u32, u32, Fill) = ("MSHW0184\x00\x00\x00\x00\x00\x00\x00\x00", 0, 0, 0, Fill.zero)
+pub const init_mod_device_table_kmod_apds9960_of_apds9960_of_match: (Fill, Fill, str, u64, Fill) = (Fill.zero, Fill.zero, "avago\x2Capds9960\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 0, Fill.zero)
+pub const init_unique_id_addressable_init_module_525: str = "init_module"
+pub const init_unique_id_addressable_cleanup_module_526: str = "cleanup_module"
+pub const init_unique_id_modinfo_527: str = "author=Matt Ranostay <matt.ranostay@konsulko.com>\x00"
+pub const init_unique_id_modinfo_528: str = "description=APDS9960 Gesture/RGB/ALS/Proximity sensor\x00"
+pub const init_unique_id_modinfo_529: str = "license=GPL\x00"
+pub const init_mod_device_table_kmod_apds9960_i2c_apds9960_id: (str, Fill, u64, Fill) = ("apds9960\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, 0, Fill.zero)
+pub const init_str: str = "apds9960\x00"
+pub const init_apds9960_pm_ops: (u64, u64, str, str, str, str, str, str, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, str, str, u64) = (0, 0, "pm_runtime_force_suspend", "pm_runtime_force_resume", "pm_runtime_force_suspend", "pm_runtime_force_resume", "pm_runtime_force_suspend", "pm_runtime_force_resume", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "apds9960_runtime_suspend", "apds9960_runtime_resume", 0)
+pub fn init_apds9960_driver() -> (u32, Fill, str, str, u64, u64, u64, str, u64, u64, u64, u8, Fill, u32, str, str, u64, u64, u64, u64, u64, u64, u64, u64, str, u64, u64, Fill, str, u64, u64, Fill, u32) { (0, Fill.zero, "apds9960_probe", "apds9960_remove", 0, 0, 0, ".str", 0, 0, 0, 0, Fill.zero, 0, "__mod_device_table__kmod_apds9960__of__apds9960_of_match", "__mod_device_table__kmod_apds9960__acpi__apds9960_acpi_match", 0, 0, 0, 0, 0, 0, 0, 0, "apds9960_pm_ops", 0, 0, Fill.zero, "__mod_device_table__kmod_apds9960__i2c__apds9960_id", 0, 0, Fill.zero, 0) }
+pub const init_apds9960_driver_at_33: Fill = Fill.zero
+pub const init_apds9960_info: (u64, str, str, u64, u64, str, u64, u64, str, str, str, str, u64, u64, u64, u64, u64, u64, u64, u64) = (0, "apds9960_attribute_group", "apds9960_read_raw", 0, 0, "apds9960_write_raw", 0, 0, "apds9960_read_event_config", "apds9960_write_event_config", "apds9960_read_event", "apds9960_write_event", 0, 0, 0, 0, 0, 0, 0, 0)
+pub fn init_apds9960_scan_masks() -> Vec<u64> { [15, 0] }
+pub const init_apds9960_buffer_setup_ops: (u64, str, str, u64, u64) = (0, "apds9960_buffer_postenable", "apds9960_buffer_predisable", 0, 0)
+pub const init_apds9960_probe_entry: (str, str, str, u32, str, str) = (".str.3", ".str.4", ".str.5", 1065, ".str.6", ".str.7")
+pub const init_str_3: str = "regmap initialization failed.\x0A\x00"
+pub const init_str_4: str = "apds9960_probe\x00"
+pub const init_str_5: str = "drivers/iio/light/apds9960.c\x00"
+pub const init_str_6: str = "\x013\x00"
+pub const init_str_7: str = "%s %s: \x00"
+pub const init_apds9960_probe_entry_ptr: str = "apds9960_probe._entry"
+pub const init_apds9960_probe_entry_9: (str, str, str, u32, str, str) = (".str.10", ".str.4", ".str.5", 1092, ".str.6", ".str.7")
+pub const init_str_10: str = "no valid irq defined\x0A\x00"
+pub const init_apds9960_probe_entry_ptr_11: str = "apds9960_probe._entry.9"
+pub const init_str_12: str = "apds9960_event\x00"
+pub const init_apds9960_attribute_group: (u64, Fill, u64, u64, str, u64) = (0, Fill.zero, 0, 0, "apds9960_attributes", 0)
+pub const init_apds9960_attributes: (str, str, str, u64) = ("iio_const_attr_proximity_scale_available", "iio_const_attr_intensity_scale_available", "iio_const_attr_integration_time_available", 0)
+pub const init_str_13: str = "1 2 4 8\x00"
+pub const init_str_14: str = "proximity_scale_available\x00"
+pub const init_iio_const_attr_proximity_scale_available: (str, str, u16, Fill, str, Fill) = (".str.13", ".str.14", 292, Fill.zero, "iio_read_const_attr", Fill.zero)
+pub const init_str_16: str = "1 4 16 64\x00"
+pub const init_str_17: str = "intensity_scale_available\x00"
+pub const init_iio_const_attr_intensity_scale_available: (str, str, u16, Fill, str, Fill) = (".str.16", ".str.17", 292, Fill.zero, "iio_read_const_attr", Fill.zero)
+pub const init_str_19: str = "0.028 0.1 0.2 0.7\x00"
+pub const init_str_20: str = "integration_time_available\x00"
+pub const init_iio_const_attr_integration_time_available: (str, str, u16, Fill, str, Fill) = (".str.19", ".str.20", 292, Fill.zero, "iio_read_const_attr", Fill.zero)
+pub fn init_apds9960_pxs_gain_map() -> Vec<u32> { [1, 2, 4, 8] }
+pub fn init_apds9960_als_gain_map() -> Vec<u32> { [1, 4, 16, 64] }
+pub fn init_apds9960_int_time() -> Vec<u32> { [28000, 246, 100000, 219, 200000, 182, 700000, 0] }
+pub fn init_apds9960_offset_regs() -> Vec<u32> { [157, 158, 164, 0, 165, 0, 167, 0, 169, 0] }
+pub const init_apds9960_pxs_event_spec: (u32, u32, u64, u64, u64, u64, u32, u32, u64, u64, u64, u64, u32, u32, u64, u64, u64, u64) = (0, 1, 2, 0, 0, 0, 0, 2, 2, 0, 0, 0, 0, 0, 1, 0, 0, 0)
+pub const init_apds9960_als_event_spec: (u32, u32, u64, u64, u64, u64, u32, u32, u64, u64, u64, u64, u32, u32, u64, u64, u64, u64) = (0, 1, 2, 0, 0, 0, 0, 2, 2, 0, 0, 0, 0, 0, 1, 0, 0, 0)
+pub fn init_apds9960_channels() -> (u32, u32, u32, Fill, u64, u32, Fill, Fill, u64, u64, u64, u64, u64, u64, u64, u64, str, u32, Fill, u64, u64, u64, u8, Fill, u32, u32, u32, Fill, u64, u32, Fill, u8) { (8, 0, 0, Fill.zero, 156, 4294967295, Fill.zero, Fill.zero, 33, 0, 4, 0, 0, 0, 0, 0, "apds9960_pxs_event_spec", 3, Fill.zero, 0, 0, 0, 0, Fill.zero, 8, 1, 0, Fill.zero, 0, 0, Fill.zero, 117) }
+pub fn init_apds9960_channels_at_32() -> (u8, u8, u8, u8, Fill, u32, Fill, u64, u64, u64, u64, u64, u64, u64, u64, u64, u32, Fill, u64, u64, u64, u8, Fill, u32, u32, u32, Fill, u64, u32, Fill, u8, u8) { (8, 8, 0, 0, Fill.zero, 0, Fill.zero, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero, 0, 0, 0, 2, Fill.zero, 8, 2, 0, Fill.zero, 0, 1, Fill.zero, 117, 8) }
+pub fn init_apds9960_channels_at_64() -> (u8, u8, u8, Fill, u32, Fill, u64, u64, u64, u64, u64, u64, u64, u64, u64, u32, Fill, u64, u64, u64, u8, Fill, u32, u32, u32, Fill, u64, u32, Fill, u8, u8, u8, u8) { (8, 0, 0, Fill.zero, 0, Fill.zero, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero, 0, 0, 0, 2, Fill.zero, 8, 3, 0, Fill.zero, 0, 2, Fill.zero, 117, 8, 8, 0) }
+pub fn init_apds9960_channels_at_97() -> (u8, Fill, u32, Fill, u64, u64, u64, u64, u64, u64, u64, u64, u64, u32, Fill, u64, u64, u64, u8, Fill, u32, u32, u32, Fill, u64, u32, Fill, u8, u8, u8, u8, u8) { (0, Fill.zero, 0, Fill.zero, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero, 0, 0, 0, 2, Fill.zero, 8, 4, 0, Fill.zero, 0, 3, Fill.zero, 117, 8, 8, 0, 0) }
+pub fn init_apds9960_channels_at_129() -> (Fill, u32, Fill, u64, u64, u64, u64, u64, u64, u64, u64, u64, u32, Fill, u64, u64, u64, u8, Fill, u32, u32, u32, Fill, u64, u32, Fill, Fill, u64, u64, u64, u64, u64) { (Fill.zero, 0, Fill.zero, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero, 0, 0, 0, 2, Fill.zero, 7, 0, 16, Fill.zero, 148, 4294967295, Fill.zero, Fill.zero, 1, 0, 262148, 0, 0) }
+pub fn init_apds9960_channels_at_161() -> (u64, u64, u64, str, u32, Fill, u64, u64, u64, u8, Fill, u32, u32, u32, Fill, u64, u32, Fill, Fill, u64, u64, u64, u64, u64, u64, u64, u64, u64, u32, Fill, u64, u64) { (0, 0, 0, "apds9960_als_event_spec", 3, Fill.zero, 0, 0, 0, 1, Fill.zero, 7, 0, 17, Fill.zero, 150, 4294967295, Fill.zero, Fill.zero, 1, 0, 262148, 0, 0, 0, 0, 0, 0, 0, Fill.zero, 0, 0) }
+pub fn init_apds9960_channels_at_193() -> (u64, u8, Fill, u32, u32, u32, Fill, u64, u32, Fill, Fill, u64, u64, u64, u64, u64, u64, u64, u64, u64, u32, Fill, u64, u64, u64, u8, Fill, u32, u32, u32, Fill, u64) { (0, 1, Fill.zero, 7, 0, 18, Fill.zero, 152, 4294967295, Fill.zero, Fill.zero, 1, 0, 262148, 0, 0, 0, 0, 0, 0, 0, Fill.zero, 0, 0, 0, 1, Fill.zero, 7, 0, 19, Fill.zero, 154) }
+pub fn init_apds9960_channels_at_225() -> (u32, Fill, Fill, u64, u64, u64, u64, u64, u64, u64, u64, u64, u32, Fill, u64, u64, u64, u8, Fill) { (4294967295, Fill.zero, Fill.zero, 1, 0, 262148, 0, 0, 0, 0, 0, 0, 0, Fill.zero, 0, 0, 0, 1, Fill.zero) }
+pub const init_str_23: str = "apds9960_regmap\x00"
+pub fn init_apds9960_reg_defaults() -> Vec<u32> { [129, 255] }
+pub fn init_apds9960_regmap_config() -> (str, u32, u32, u32, u32, u32, u32, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u8, u8, u8, u8, Fill, u64, u64, u64, u32, u8, Fill, str) { (".str.23", 8, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero, 0, 0, 0, 255, 0, Fill.zero, "apds9960_writeable_table") }
+pub fn init_apds9960_regmap_config_at_32() -> (str, str, str, u64, u64, str, u32, Fill, u64, u32, Fill, u64, u32, Fill, u64, u64, u8, u8, u8, u8, u8, u8, u8, u8, u32, u32, u32, u32, u64, u32, Fill) { ("apds9960_readable_table", "apds9960_volatile_table", "apds9960_precious_table", 0, 0, "apds9960_reg_defaults", 1, Fill.zero, 0, 3, Fill.zero, 0, 0, Fill.zero, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero) }
+pub fn init_apds9960_writeable_ranges() -> Vec<u32> { [128, 144, 157, 171, 228, 231] }
+pub const init_apds9960_writeable_table: (str, u32, Fill, u64, u32, Fill) = ("apds9960_writeable_ranges", 3, Fill.zero, 0, 0, Fill.zero)
+pub fn init_apds9960_readable_ranges() -> Vec<u32> { [128, 175, 252, 255] }
+pub const init_apds9960_readable_table: (str, u32, Fill, u64, u32, Fill) = ("apds9960_readable_ranges", 2, Fill.zero, 0, 0, Fill.zero)
+pub fn init_apds9960_volatile_ranges() -> Vec<u32> { [147, 156, 174, 175, 252, 255, 228, 231] }
+pub const init_apds9960_volatile_table: (str, u32, Fill, u64, u32, Fill) = ("apds9960_volatile_ranges", 4, Fill.zero, 0, 0, Fill.zero)
+pub fn init_apds9960_precious_ranges() -> Vec<u32> { [0, 127] }
+pub const init_apds9960_precious_table: (str, u32, Fill, u64, u32, Fill) = ("apds9960_precious_ranges", 1, Fill.zero, 0, 0, Fill.zero)
+pub fn init_apds9960_reg_field_int_als() -> Vec<u32> { [128, 4, 4, 0, 0] }
+pub const init_apds9960_regfield_init_entry: (str, str, str, u32, str, str) = (".str.29", ".str.30", ".str.5", 925, ".str.6", ".str.7")
+pub const init_str_29: str = "INT ALS reg field init failed\x0A\x00"
+pub const init_str_30: str = "apds9960_regfield_init\x00"
+pub const init_apds9960_regfield_init_entry_ptr: str = "apds9960_regfield_init._entry"
+pub fn init_apds9960_reg_field_int_ges() -> Vec<u32> { [171, 1, 1, 0, 0] }
+pub const init_apds9960_regfield_init_entry_31: (str, str, str, u32, str, str) = (".str.32", ".str.30", ".str.5", 932, ".str.6", ".str.7")
+pub const init_str_32: str = "INT gesture reg field init failed\x0A\x00"
+pub const init_apds9960_regfield_init_entry_ptr_33: str = "apds9960_regfield_init._entry.31"
+pub fn init_apds9960_reg_field_int_pxs() -> Vec<u32> { [128, 5, 5, 0, 0] }
+pub const init_apds9960_regfield_init_entry_34: (str, str, str, u32, str, str) = (".str.35", ".str.30", ".str.5", 939, ".str.6", ".str.7")
+pub const init_str_35: str = "INT pxs reg field init failed\x0A\x00"
+pub const init_apds9960_regfield_init_entry_ptr_36: str = "apds9960_regfield_init._entry.34"
+pub fn init_apds9960_reg_field_enable_als() -> Vec<u32> { [128, 1, 1, 0, 0] }
+pub const init_apds9960_regfield_init_entry_37: (str, str, str, u32, str, str) = (".str.38", ".str.30", ".str.5", 946, ".str.6", ".str.7")
+pub const init_str_38: str = "Enable ALS reg field init failed\x0A\x00"
+pub const init_apds9960_regfield_init_entry_ptr_39: str = "apds9960_regfield_init._entry.37"
+pub fn init_apds9960_reg_field_enable_ges() -> Vec<u32> { [128, 6, 6, 0, 0] }
+pub const init_apds9960_regfield_init_entry_40: (str, str, str, u32, str, str) = (".str.41", ".str.30", ".str.5", 953, ".str.6", ".str.7")
+pub const init_str_41: str = "Enable gesture reg field init failed\x0A\x00"
+pub const init_apds9960_regfield_init_entry_ptr_42: str = "apds9960_regfield_init._entry.40"
+pub fn init_apds9960_reg_field_enable_pxs() -> Vec<u32> { [128, 2, 2, 0, 0] }
+pub const init_apds9960_regfield_init_entry_43: (str, str, str, u32, str, str) = (".str.44", ".str.30", ".str.5", 960, ".str.6", ".str.7")
+pub const init_str_44: str = "Enable PXS reg field init failed\x0A\x00"
+pub const init_apds9960_regfield_init_entry_ptr_45: str = "apds9960_regfield_init._entry.43"
+pub const init_apds9960_interrupt_handler_entry: (str, str, str, u32, str, str) = (".str.46", ".str.47", ".str.5", 843, ".str.6", ".str.7")
+pub const init_str_46: str = "irq status reg read failed\x0A\x00"
+pub const init_str_47: str = "apds9960_interrupt_handler\x00"
+pub const init_apds9960_interrupt_handler_entry_ptr: str = "apds9960_interrupt_handler._entry"
+
+@overflow(wrap)
+pub fn k_init_module() -> u32 needs { Kernel } {
+    let v1: u32 = Kernel.call_i2c_register_driver(Kernel.addr_this_module(), Kernel.addr_apds9960_driver())
+    return v1
+}
+
+@overflow(wrap)
+pub fn k_cleanup_module() needs { Kernel } {
+    Kernel.call_i2c_del_driver(Kernel.addr_apds9960_driver())
+    return
+}
+
+@overflow(wrap)
+pub fn k_apds9960_probe(v0_client: u64) -> u32 needs { Kernel } {
+    let v2: u64 = 0
+    let v3_indio_dev: u64 = 0
+    let v11_ret: u32 = 0
+    let v15_data: u64 = 0
+    let v18: u64 = 0
+    let v23: u32 = 0
+    let v26: u64 = 0
+    let v27_ret: u32 = 0
+    let v30: u64 = 0
+    let v31: u64 = 0
+    let v49: u64 = 0
+    let v50: u64 = 0
+    let v52: u64 = 0
+    let v56: u64 = 0
+    let v60: u64 = 0
+    let v64: u64 = 0
+    let v68: u64 = 0
+    let v72: u64 = 0
+    let v79_ret: u32 = 0
+    let v83: u32 = 0
+    let v90: u32 = 0
+    let v95: u32 = 0
+    let v100: u32 = 0
+    let v105: u32 = 0
+    let v109: u32 = 0
+    let v114: u32 = 0
+    let v118: u32 = 0
+    let v122: u32 = 0
+    let v126: u32 = 0
+    let v130: u32 = 0
+    let v134_ret: u32 = 0
+    let v138: u32 = 0
+    let v142_ret: u32 = 0
+    let v145_ret: u32 = 0
+    let v149_ret: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2 = Kernel.offset_i8(v0_client, 32u64)
+                v3_indio_dev = Kernel.call_devm_iio_device_alloc(v2, 144u32)
+                let v4: bool = v3_indio_dev == Kernel.const_null()
+                if v4 { continue(155, 1) } else { continue(5, 1) }
+            }
+            5 => {
+                let v6: u64 = Kernel.offset_i8(v3_indio_dev, 928u64)
+                Kernel.write_ptr(Kernel.addr_apds9960_info(), v6)
+                let v7: u64 = Kernel.offset_i8(v3_indio_dev, 912u64)
+                Kernel.write_ptr(Kernel.addr_str(), v7)
+                let v8: u64 = Kernel.offset_i8(v3_indio_dev, 896u64)
+                Kernel.write_ptr(Kernel.addr_apds9960_channels(), v8)
+                let v9: u64 = Kernel.offset_i8(v3_indio_dev, 904u64)
+                Kernel.write_i32(9u32, v9)
+                let v10: u64 = Kernel.offset_i8(v3_indio_dev, 840u64)
+                Kernel.write_ptr(Kernel.addr_apds9960_scan_masks(), v10)
+                Kernel.write_i32(1u32, v3_indio_dev)
+                v11_ret = Kernel.call_devm_iio_kfifo_buffer_setup_ext(v2, v3_indio_dev, Kernel.addr_apds9960_buffer_setup_ops(), Kernel.const_null())
+                let v12: bool = v11_ret == 0u32
+                if v12 { continue(13, 5) } else { continue(155, 5) }
+            }
+            13 => {
+                let v14: u64 = Kernel.offset_i8(v3_indio_dev, 944u64)
+                v15_data = Kernel.read_ptr(v14)
+                let v16: u64 = Kernel.offset_i8(v0_client, 152u64)
+                Kernel.write_ptr(v3_indio_dev, v16)
+                let v17: u64 = Kernel.call_devm_regmap_init_i2c(v0_client, Kernel.addr_apds9960_regmap_config(), Kernel.const_null(), Kernel.const_null())
+                v18 = Kernel.offset_i8(v15_data, 40u64)
+                Kernel.write_ptr(v17, v18)
+                let v19: bool = Kernel.op_icmp_i1(v17, Kernel.const_inttoptr_i64_4096_to_ptr())
+                if v19 { continue(20, 13) } else { continue(24, 13) }
+            }
+            20 => {
+                Kernel.call_dev_err(v2, Kernel.addr_str_3())
+                let v21: u64 = Kernel.read_ptr(v18)
+                let v22: u64 = Kernel.op_ptrtoint_i64(v21)
+                v23 = v22.to_u32()
+                continue(155, 20)
+            }
+            24 => {
+                Kernel.write_ptr(v0_client, v15_data)
+                let v25: u64 = Kernel.offset_i8(v15_data, 8u64)
+                Kernel.write_ptr(v3_indio_dev, v25)
+                v26 = Kernel.offset_i8(v15_data, 16u64)
+                Kernel.call_mutex_init_generic(v26)
+                v27_ret = Kernel.call_pm_runtime_set_status(v2, 0u32)
+                let v28: bool = v27_ret == 0u32
+                if v28 { continue(29, 24) } else { continue(148, 24) }
+            }
+            29 => {
+                Kernel.call_pm_runtime_enable(v2)
+                Kernel.call_pm_runtime_set_autosuspend_delay(v2, 5000u32)
+                Kernel.call_pm_runtime_use_autosuspend(v2, true)
+                v30 = Kernel.read_ptr(v15_data)
+                v31 = Kernel.offset_i8(v30, 32u64)
+                Kernel.call_mutex_lock(v26)
+                let v32: u64 = Kernel.offset_i8(v30, 508u64)
+                let v33: u32 = Kernel.read_i32(v32)
+                let v34: bool = v33 == 2u32
+                if v34 { continue(37, 29) } else { continue(35, 29) }
+            }
+            35 => {
+                let v36: u32 = Kernel.call_pm_runtime_resume(v31, 4u32)
+                continue(47, 35)
+            }
+            37 => {
+                let v38: u64 = Kernel.offset_i8(v30, 496u64)
+                let v39: u16 = Kernel.read_i16(v38)
+                let v40: u16 = v39 & 7u16
+                let v41: bool = v40 == 0u16
+                let v42: u32 = Kernel.call_pm_runtime_resume(v31, 4u32)
+                if v41 { continue(43, 37) } else { continue(47, 37) }
+            }
+            43 => {
+                let v44: u64 = Kernel.offset_i8(v15_data, 112u64)
+                let v45: u32 = Kernel.read_i32_2(v44)
+                let v46: u64 = Kernel.op_sext_i64(v45)
+                Kernel.call_usleep_range_state(v46, 1000000u64, 2u32)
+                continue(47, 43)
+            }
+            47 => {
+                Kernel.call_mutex_unlock(v26)
+                let v48: u64 = Kernel.read_ptr(v15_data)
+                v49 = Kernel.offset_i8(v48, 32u64)
+                v50 = Kernel.read_ptr(v18)
+                let v51: u64 = Kernel.call_devm_regmap_field_alloc(v49, v50, Kernel.addr_apds9960_reg_field_int_als())
+                v52 = Kernel.offset_i8(v15_data, 48u64)
+                Kernel.write_ptr(v51, v52)
+                let v53: bool = Kernel.op_icmp_i1(v51, Kernel.const_inttoptr_i64_4096_to_ptr())
+                if v53 { continue(74, 47) } else { continue(54, 47) }
+            }
+            54 => {
+                let v55: u64 = Kernel.call_devm_regmap_field_alloc(v49, v50, Kernel.addr_apds9960_reg_field_int_ges())
+                v56 = Kernel.offset_i8(v15_data, 56u64)
+                Kernel.write_ptr(v55, v56)
+                let v57: bool = Kernel.op_icmp_i1(v55, Kernel.const_inttoptr_i64_4096_to_ptr())
+                if v57 { continue(74, 54) } else { continue(58, 54) }
+            }
+            58 => {
+                let v59: u64 = Kernel.call_devm_regmap_field_alloc(v49, v50, Kernel.addr_apds9960_reg_field_int_pxs())
+                v60 = Kernel.offset_i8(v15_data, 64u64)
+                Kernel.write_ptr(v59, v60)
+                let v61: bool = Kernel.op_icmp_i1(v59, Kernel.const_inttoptr_i64_4096_to_ptr())
+                if v61 { continue(74, 58) } else { continue(62, 58) }
+            }
+            62 => {
+                let v63: u64 = Kernel.call_devm_regmap_field_alloc(v49, v50, Kernel.addr_apds9960_reg_field_enable_als())
+                v64 = Kernel.offset_i8(v15_data, 72u64)
+                Kernel.write_ptr(v63, v64)
+                let v65: bool = Kernel.op_icmp_i1(v63, Kernel.const_inttoptr_i64_4096_to_ptr())
+                if v65 { continue(74, 62) } else { continue(66, 62) }
+            }
+            66 => {
+                let v67: u64 = Kernel.call_devm_regmap_field_alloc(v49, v50, Kernel.addr_apds9960_reg_field_enable_ges())
+                v68 = Kernel.offset_i8(v15_data, 80u64)
+                Kernel.write_ptr(v67, v68)
+                let v69: bool = Kernel.op_icmp_i1(v67, Kernel.const_inttoptr_i64_4096_to_ptr())
+                if v69 { continue(74, 66) } else { continue(70, 66) }
+            }
+            70 => {
+                let v71: u64 = Kernel.call_devm_regmap_field_alloc(v49, v50, Kernel.addr_apds9960_reg_field_enable_pxs())
+                v72 = Kernel.offset_i8(v15_data, 88u64)
+                Kernel.write_ptr(v71, v72)
+                let v73: bool = Kernel.op_icmp_i1(v71, Kernel.const_inttoptr_i64_4096_to_ptr())
+                if v73 { continue(74, 70) } else { continue(81, 70) }
+            }
+            74 => {
+                let t75: u64 = match prev { 47 => Kernel.addr_str_29(), 54 => Kernel.addr_str_32(), 58 => Kernel.addr_str_35(), 62 => Kernel.addr_str_38(), 66 => Kernel.addr_str_41(), 70 => Kernel.addr_str_44(), _ => 0 }
+                let t76: u64 = match prev { 47 => v52, 54 => v56, 58 => v60, 62 => v64, 66 => v68, 70 => v72, _ => 0 }
+                let v75: u64 = t75
+                let v76: u64 = t76
+                Kernel.call_dev_err(v49, v75)
+                let v77: u64 = Kernel.read_ptr(v76)
+                let v78: u64 = Kernel.op_ptrtoint_i64(v77)
+                v79_ret = v78.to_u32()
+                let v80: bool = v79_ret == 0u32
+                if v80 { continue(81, 74) } else { continue(148, 74) }
+            }
+            81 => {
+                Kernel.call_mutex_lock(v26)
+                let v82: u64 = Kernel.read_ptr(v18)
+                v83 = Kernel.call_regmap_write(v82, 129u32, 246u32)
+                let v84: bool = v83 == 0u32
+                if v84 { continue(86, 81) } else { continue(85, 81) }
+            }
+            85 => {
+                Kernel.call_mutex_unlock(v26)
+                continue(148, 85)
+            }
+            86 => {
+                let v87: u64 = Kernel.offset_i8(v15_data, 112u64)
+                Kernel.write_i32(28000u32, v87)
+                Kernel.call_mutex_unlock(v26)
+                let v88: u64 = Kernel.offset_i8(v15_data, 56u64)
+                let v89: u64 = Kernel.read_ptr(v88)
+                v90 = Kernel.call_regmap_field_update_bits_base(v89, 4294967295u32, 0u32, Kernel.const_null(), false, false)
+                let v91: bool = v90 == 0u32
+                if v91 { continue(92, 86) } else { continue(148, 86) }
+            }
+            92 => {
+                let v93: u64 = Kernel.offset_i8(v15_data, 80u64)
+                let v94: u64 = Kernel.read_ptr(v93)
+                v95 = Kernel.call_regmap_field_update_bits_base(v94, 4294967295u32, 0u32, Kernel.const_null(), false, false)
+                let v96: bool = v95 == 0u32
+                if v96 { continue(97, 92) } else { continue(148, 92) }
+            }
+            97 => {
+                let v98: u64 = Kernel.offset_i8(v15_data, 64u64)
+                let v99: u64 = Kernel.read_ptr(v98)
+                v100 = Kernel.call_regmap_field_update_bits_base(v99, 4294967295u32, 0u32, Kernel.const_null(), false, false)
+                let v101: bool = v100 == 0u32
+                if v101 { continue(102, 97) } else { continue(148, 97) }
+            }
+            102 => {
+                let v103: u64 = Kernel.offset_i8(v15_data, 88u64)
+                let v104: u64 = Kernel.read_ptr(v103)
+                v105 = Kernel.call_regmap_field_update_bits_base(v104, 4294967295u32, 1u32, Kernel.const_null(), false, false)
+                let v106: bool = v105 == 0u32
+                if v106 { continue(107, 102) } else { continue(148, 102) }
+            }
+            107 => {
+                let v108: u64 = Kernel.read_ptr(v52)
+                v109 = Kernel.call_regmap_field_update_bits_base(v108, 4294967295u32, 0u32, Kernel.const_null(), false, false)
+                let v110: bool = v109 == 0u32
+                if v110 { continue(111, 107) } else { continue(148, 107) }
+            }
+            111 => {
+                let v112: u64 = Kernel.offset_i8(v15_data, 72u64)
+                let v113: u64 = Kernel.read_ptr(v112)
+                v114 = Kernel.call_regmap_field_update_bits_base(v113, 4294967295u32, 1u32, Kernel.const_null(), false, false)
+                let v115: bool = v114 == 0u32
+                if v115 { continue(116, 111) } else { continue(148, 111) }
+            }
+            116 => {
+                let v117: u64 = Kernel.read_ptr(v18)
+                v118 = Kernel.call_regmap_write(v117, 140u32, 51u32)
+                let v119: bool = v118 == 0u32
+                if v119 { continue(120, 116) } else { continue(148, 116) }
+            }
+            120 => {
+                let v121: u64 = Kernel.read_ptr(v18)
+                v122 = Kernel.call_regmap_update_bits_base(v121, 162u32, 192u32, 64u32, Kernel.const_null(), false, false)
+                let v123: bool = v122 == 0u32
+                if v123 { continue(124, 120) } else { continue(148, 120) }
+            }
+            124 => {
+                let v125: u64 = Kernel.read_ptr(v18)
+                v126 = Kernel.call_regmap_write(v125, 160u32, 80u32)
+                let v127: bool = v126 == 0u32
+                if v127 { continue(128, 124) } else { continue(148, 124) }
+            }
+            128 => {
+                let v129: u64 = Kernel.read_ptr(v18)
+                v130 = Kernel.call_regmap_write(v129, 161u32, 64u32)
+                let v131: bool = v130 == 0u32
+                if v131 { continue(132, 128) } else { continue(148, 128) }
+            }
+            132 => {
+                let v133: u64 = Kernel.read_ptr(v18)
+                v134_ret = Kernel.call_regmap_update_bits_base(v133, 128u32, 1u32, 1u32, Kernel.const_null(), false, false)
+                let v135: bool = v134_ret == 0u32
+                if v135 { continue(136, 132) } else { continue(148, 132) }
+            }
+            136 => {
+                let v137: u64 = Kernel.offset_i8(v0_client, 852u64)
+                v138 = Kernel.read_i32(v137)
+                let v139: bool = v138.to_i32() < 1u32.to_i32()
+                if v139 { continue(140, 136) } else { continue(141, 136) }
+            }
+            140 => {
+                Kernel.call_dev_err(v2, Kernel.addr_str_10())
+                continue(148, 140)
+            }
+            141 => {
+                v142_ret = Kernel.call_devm_request_threaded_irq(v2, v138, Kernel.const_null(), Kernel.addr_apds9960_interrupt_handler(), 8194u64, Kernel.addr_str_12(), v3_indio_dev)
+                let v143: bool = v142_ret == 0u32
+                if v143 { continue(144, 141) } else { continue(148, 141) }
+            }
+            144 => {
+                v145_ret = Kernel.call_iio_device_register(v3_indio_dev, Kernel.addr_this_module())
+                let v146: bool = v145_ret == 0u32
+                if v146 { continue(147, 144) } else { continue(148, 144) }
+            }
+            147 => {
+                Kernel.call_apds9960_set_power_state(v15_data, false)
+                continue(155, 147)
+            }
+            148 => {
+                let t149: u32 = match prev { 24 => v27_ret, 74 => v79_ret, 132 => v134_ret, 140 => 4294967274u32, 141 => v142_ret, 144 => v145_ret, 128 => v130, 124 => v126, 120 => v122, 116 => v118, 111 => v114, 107 => v109, 102 => v105, 97 => v100, 92 => v95, 86 => v90, 85 => v83, _ => 0 }
+                v149_ret = t149
+                let v150: u64 = Kernel.read_ptr(v15_data)
+                let v151: u64 = Kernel.offset_i8(v150, 32u64)
+                Kernel.call_mutex_lock(v26)
+                let v152: u64 = Kernel.call_ktime_get_mono_fast_ns()
+                let v153: u64 = Kernel.offset_i8(v150, 528u64)
+                Kernel.write_volatile_i64(v152, v153)
+                let v154: u32 = Kernel.call_pm_runtime_suspend(v151, 13u32)
+                Kernel.call_mutex_unlock(v26)
+                continue(155, 148)
+            }
+            155 => {
+                let t156: u32 = match prev { 20 => v23, 148 => v149_ret, 147 => 0u32, 1 => 4294967284u32, 5 => v11_ret, _ => 0 }
+                let v156: u32 = t156
+                return v156
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_apds9960_remove(v0_client: u64) needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_client, 152u64)
+    let v3_indio_dev: u64 = Kernel.read_ptr(v2)
+    let v4: u64 = Kernel.offset_i8(v3_indio_dev, 944u64)
+    let v5_data: u64 = Kernel.read_ptr(v4)
+    Kernel.call_iio_device_unregister(v3_indio_dev)
+    let v6: u64 = Kernel.offset_i8(v0_client, 32u64)
+    Kernel.call_pm_runtime_disable(v6, true)
+    let v7: u32 = Kernel.call_pm_runtime_set_status(v6, 2u32)
+    let v8: u64 = Kernel.offset_i8(v5_data, 40u64)
+    let v9: u64 = Kernel.read_ptr(v8)
+    let v10: u32 = Kernel.call_regmap_update_bits_base(v9, 128u32, 1u32, 0u32, Kernel.const_null(), false, false)
+    return
+}
+
+@overflow(wrap)
+pub fn k_apds9960_set_power_state(v0_data: u64, v1: bool) needs { Kernel } {
+    let v3: u64 = 0
+    let v4_dev: u64 = 0
+    let v5: u64 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = Kernel.read_ptr(v0_data)
+                v4_dev = Kernel.offset_i8(v3, 32u64)
+                v5 = Kernel.offset_i8(v0_data, 16u64)
+                Kernel.call_mutex_lock(v5)
+                if v1 { continue(6, 2) } else { continue(22, 2) }
+            }
+            6 => {
+                let v7: u64 = Kernel.offset_i8(v3, 508u64)
+                let v8: u32 = Kernel.read_i32(v7)
+                let v9: bool = v8 == 2u32
+                if v9 { continue(12, 6) } else { continue(10, 6) }
+            }
+            10 => {
+                let v11_ret: u32 = Kernel.call_pm_runtime_resume(v4_dev, 4u32)
+                continue(26, 10)
+            }
+            12 => {
+                let v13: u64 = Kernel.offset_i8(v3, 496u64)
+                let v14: u16 = Kernel.read_i16(v13)
+                let v15: u16 = v14 & 7u16
+                let v16: bool = v15 == 0u16
+                let v17_ret: u32 = Kernel.call_pm_runtime_resume(v4_dev, 4u32)
+                if v16 { continue(18, 12) } else { continue(26, 12) }
+            }
+            18 => {
+                let v19: u64 = Kernel.offset_i8(v0_data, 112u64)
+                let v20: u32 = Kernel.read_i32_2(v19)
+                let v21: u64 = Kernel.op_sext_i64(v20)
+                Kernel.call_usleep_range_state(v21, 1000000u64, 2u32)
+                continue(26, 18)
+            }
+            22 => {
+                let v23: u64 = Kernel.call_ktime_get_mono_fast_ns()
+                let v24: u64 = Kernel.offset_i8(v3, 528u64)
+                Kernel.write_volatile_i64(v23, v24)
+                let v25_ret: u32 = Kernel.call_pm_runtime_suspend(v4_dev, 13u32)
+                continue(26, 22)
+            }
+            26 => {
+                Kernel.call_mutex_unlock(v5)
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_apds9960_interrupt_handler(v0: u32, v1: u64) -> u32 needs { Kernel } {
+    let v3: u64 = 0
+    let v4: u64 = 0
+    let v6_data: u64 = 0
+    let v7: u64 = 0
+    let v15: u32 = 0
+    let v27: u32 = 0
+    let v29: u32 = 0
+    let v41: u32 = 0
+    let v47: u64 = 0
+    let v48: u64 = 0
+    let v49: u64 = 0
+    let v50: u64 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = Kernel.stack_i32(1u32)
+                v4 = Kernel.stack_i32(1u32)
+                let v5: u64 = Kernel.offset_i8(v1, 944u64)
+                v6_data = Kernel.read_ptr(v5)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v4)
+                Kernel.write_i32_2(0u32, v4)
+                v7 = Kernel.offset_i8(v6_data, 40u64)
+                let v8: u64 = Kernel.read_ptr(v7)
+                let v9_ret: u32 = Kernel.call_regmap_read(v8, 147u32, v4)
+                let v10: bool = v9_ret.to_i32() < 0u32.to_i32()
+                if v10 { continue(11, 2) } else { continue(14, 2) }
+            }
+            11 => {
+                let v12: u64 = Kernel.read_ptr(v6_data)
+                let v13: u64 = Kernel.offset_i8(v12, 32u64)
+                Kernel.call_dev_err_2(v13, Kernel.addr_str_46())
+                continue(71, 11)
+            }
+            14 => {
+                v15 = Kernel.read_i32(v4)
+                let v16: u32 = v15 & 16u32
+                let v17: bool = v16 == 0u32
+                if v17 { continue(28, 14) } else { continue(18, 14) }
+            }
+            18 => {
+                let v19: u64 = Kernel.offset_i8(v6_data, 96u64)
+                let v20: u8 = Kernel.read_i8(v19)
+                let v21: bool = Kernel.op_trunc_i1(v20)
+                if v21 { continue(22, 18) } else { continue(28, 18) }
+            }
+            22 => {
+                let v23: u64 = Kernel.call_iio_get_time_ns(v1)
+                let v24: u32 = Kernel.call_iio_push_event(v1, 30064771072u64, v23)
+                let v25: u64 = Kernel.read_ptr(v7)
+                let v26: u32 = Kernel.call_regmap_write_2(v25, 230u32, 1u32)
+                v27 = Kernel.read_i32(v4)
+                continue(28, 22)
+            }
+            28 => {
+                let t29: u32 = match prev { 22 => v27, 18 => v15, 14 => v15, _ => 0 }
+                v29 = t29
+                let v30: u32 = v29 & 32u32
+                let v31: bool = v30 == 0u32
+                if v31 { continue(42, 28) } else { continue(32, 28) }
+            }
+            32 => {
+                let v33: u64 = Kernel.offset_i8(v6_data, 97u64)
+                let v34: u8 = Kernel.read_i8_2(v33)
+                let v35: bool = Kernel.op_trunc_i1(v34)
+                if v35 { continue(36, 32) } else { continue(42, 32) }
+            }
+            36 => {
+                let v37: u64 = Kernel.call_iio_get_time_ns(v1)
+                let v38: u32 = Kernel.call_iio_push_event(v1, 34359738368u64, v37)
+                let v39: u64 = Kernel.read_ptr(v7)
+                let v40: u32 = Kernel.call_regmap_write_2(v39, 229u32, 1u32)
+                v41 = Kernel.read_i32(v4)
+                continue(42, 36)
+            }
+            42 => {
+                let t43: u32 = match prev { 36 => v41, 32 => v29, 28 => v29, _ => 0 }
+                let v43: u32 = t43
+                let v44: u32 = v43 & 4u32
+                let v45: bool = v44 == 0u32
+                if v45 { continue(71, 42) } else { continue(46, 42) }
+            }
+            46 => {
+                v47 = Kernel.offset_i8(v6_data, 16u64)
+                Kernel.call_mutex_lock_2(v47)
+                v48 = Kernel.offset_i8(v6_data, 100u64)
+                Kernel.write_i32_2(1u32, v48)
+                v49 = Kernel.offset_i8(v6_data, 116u64)
+                v50 = Kernel.offset_i8(v6_data, 8u64)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v3)
+                Kernel.write_i32_2(0u32, v3)
+                let v51: u64 = Kernel.read_ptr(v7)
+                let v52: u32 = Kernel.call_regmap_read(v51, 174u32, v3)
+                let v53: bool = v52 == 0u32
+                let v54: u32 = Kernel.read_i32(v3)
+                let v55: u32 = if v53 { v54 } else { v52 }
+                Kernel.call_llvm_lifetime_end_p0(4u64, v3)
+                let v56: bool = v55.to_i32() > 0u32.to_i32()
+                if v56 { continue(57, 46) } else { continue(70, 46) }
+            }
+            57 => {
+                let v58: u64 = Kernel.read_ptr(v7)
+                let v59: u32 = Kernel.call_regmap_bulk_read(v58, 252u32, v49, 4u64)
+                let v60: bool = v59 == 0u32
+                if v60 { continue(61, 57) } else { continue(70, 57) }
+            }
+            61 => {
+                let v62: u64 = Kernel.read_ptr(v50)
+                let v63: u32 = Kernel.call_iio_push_to_buffers(v62, v49)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v3)
+                Kernel.write_i32_2(0u32, v3)
+                let v64: u64 = Kernel.read_ptr(v7)
+                let v65: u32 = Kernel.call_regmap_read(v64, 174u32, v3)
+                let v66: bool = v65 == 0u32
+                let v67: u32 = Kernel.read_i32(v3)
+                let v68: u32 = if v66 { v67 } else { v65 }
+                Kernel.call_llvm_lifetime_end_p0(4u64, v3)
+                let v69: bool = v68.to_i32() > 0u32.to_i32()
+                if v69 { continue(57, 61) } else { continue(70, 61) }
+            }
+            70 => {
+                Kernel.write_i32_2(0u32, v48)
+                Kernel.call_mutex_unlock_2(v47)
+                continue(71, 70)
+            }
+            71 => {
+                Kernel.call_llvm_lifetime_end_p0(4u64, v4)
+                return 1u32
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_apds9960_read_raw(v0_indio_dev: u64, v1_chan: u64, v2_val: u64, v3_val2: u64, v4_mask: u64) -> u32 needs { Kernel } {
+    let v6: u64 = 0
+    let v8_data: u64 = 0
+    let v14: u64 = 0
+    let v15: u64 = 0
+    let v16: u64 = 0
+    let v41_ret: u32 = 0
+    let v48_ret: u32 = 0
+    let v54_ret: u32 = 0
+    let v61: u64 = 0
+    let v68_ret: u32 = 0
+    let v70: u64 = 0
+    let v82_ret: u32 = 0
+    loop (pc: u32 = 5, prev: u32 = 5) {
+        match pc {
+            5 => {
+                v6 = Kernel.stack_i16(1u32)
+                let v7: u64 = Kernel.offset_i8(v0_indio_dev, 944u64)
+                v8_data = Kernel.read_ptr(v7)
+                Kernel.call_llvm_lifetime_start_p0(2u64, v6)
+                let v9: u64 = Kernel.offset_i8(v8_data, 100u64)
+                let v10: u32 = Kernel.read_i32(v9)
+                let v11: bool = v10 == 0u32
+                if v11 { continue(12, 5) } else { continue(91, 5) }
+            }
+            12 => {
+                match v4_mask {
+                    0 => continue(13, 12)
+                    18 => continue(60, 12)
+                    2 => continue(69, 12)
+                    5 => continue(83, 12)
+                    _ => continue(91, 12)
+                }
+            }
+            13 => {
+                Kernel.write_i16(0u16, v6)
+                v14 = Kernel.read_ptr(v8_data)
+                v15 = Kernel.offset_i8(v14, 32u64)
+                v16 = Kernel.offset_i8(v8_data, 16u64)
+                Kernel.call_mutex_lock(v16)
+                let v17: u64 = Kernel.offset_i8(v14, 508u64)
+                let v18: u32 = Kernel.read_i32(v17)
+                let v19: bool = v18 == 2u32
+                if v19 { continue(22, 13) } else { continue(20, 13) }
+            }
+            20 => {
+                let v21: u32 = Kernel.call_pm_runtime_resume(v15, 4u32)
+                continue(32, 20)
+            }
+            22 => {
+                let v23: u64 = Kernel.offset_i8(v14, 496u64)
+                let v24: u16 = Kernel.read_i16(v23)
+                let v25: u16 = v24 & 7u16
+                let v26: bool = v25 == 0u16
+                let v27: u32 = Kernel.call_pm_runtime_resume(v15, 4u32)
+                if v26 { continue(28, 22) } else { continue(32, 22) }
+            }
+            28 => {
+                let v29: u64 = Kernel.offset_i8(v8_data, 112u64)
+                let v30: u32 = Kernel.read_i32_2(v29)
+                let v31: u64 = Kernel.op_sext_i64(v30)
+                Kernel.call_usleep_range_state(v31, 1000000u64, 2u32)
+                continue(32, 28)
+            }
+            32 => {
+                Kernel.call_mutex_unlock(v16)
+                let v33: u32 = Kernel.read_i32_2(v1_chan)
+                match v33 {
+                    8 => continue(34, 32)
+                    7 => continue(42, 32)
+                    _ => continue(53, 32)
+                }
+            }
+            34 => {
+                let v35: u64 = Kernel.offset_i8(v8_data, 40u64)
+                let v36: u64 = Kernel.read_ptr(v35)
+                let v37: u64 = Kernel.offset_i8(v1_chan, 16u64)
+                let v38: u64 = Kernel.read_i64(v37)
+                let v39: u32 = v38.to_u32()
+                let v40_ret: u32 = Kernel.call_regmap_read_2(v36, v39, v2_val)
+                v41_ret = Kernel.call_llvm_umax_i32(v40_ret, 1u32)
+                continue(53, 34)
+            }
+            42 => {
+                let v43: u64 = Kernel.offset_i8(v8_data, 40u64)
+                let v44: u64 = Kernel.read_ptr(v43)
+                let v45: u64 = Kernel.offset_i8(v1_chan, 16u64)
+                let v46: u64 = Kernel.read_i64(v45)
+                let v47: u32 = v46.to_u32()
+                v48_ret = Kernel.call_regmap_bulk_read_2(v44, v47, v6, 2u64)
+                let v49: bool = v48_ret == 0u32
+                if v49 { continue(50, 42) } else { continue(53, 42) }
+            }
+            50 => {
+                let v51: u16 = Kernel.read_i16_2(v6)
+                let v52: u32 = v51.to_u32()
+                Kernel.write_i32_2(v52, v2_val)
+                continue(53, 50)
+            }
+            53 => {
+                let t54: u32 = match prev { 34 => v41_ret, 42 => v48_ret, 50 => 1u32, 32 => 4294967274u32, _ => 0 }
+                v54_ret = t54
+                let v55: u64 = Kernel.read_ptr(v8_data)
+                let v56: u64 = Kernel.offset_i8(v55, 32u64)
+                Kernel.call_mutex_lock_2(v16)
+                let v57: u64 = Kernel.call_ktime_get_mono_fast_ns_2()
+                let v58: u64 = Kernel.offset_i8(v55, 528u64)
+                Kernel.write_volatile_i64(v57, v58)
+                let v59: u32 = Kernel.call_pm_runtime_suspend_2(v56, 13u32)
+                Kernel.call_mutex_unlock_2(v16)
+                continue(91, 53)
+            }
+            60 => {
+                v61 = Kernel.offset_i8(v8_data, 16u64)
+                Kernel.call_mutex_lock(v61)
+                let v62: u32 = Kernel.read_i32_2(v1_chan)
+                let v63: bool = v62 == 7u32
+                if v63 { continue(64, 60) } else { continue(67, 60) }
+            }
+            64 => {
+                Kernel.write_i32_2(0u32, v2_val)
+                let v65: u64 = Kernel.offset_i8(v8_data, 112u64)
+                let v66: u32 = Kernel.read_i32_2(v65)
+                Kernel.write_i32_2(v66, v3_val2)
+                continue(67, 64)
+            }
+            67 => {
+                let t68: u32 = match prev { 64 => 2u32, 60 => 4294967274u32, _ => 0 }
+                v68_ret = t68
+                Kernel.call_mutex_unlock(v61)
+                continue(91, 67)
+            }
+            69 => {
+                v70 = Kernel.offset_i8(v8_data, 16u64)
+                Kernel.call_mutex_lock(v70)
+                let v71: u32 = Kernel.read_i32_2(v1_chan)
+                match v71 {
+                    8 => continue(73, 69)
+                    7 => continue(72, 69)
+                    _ => continue(81, 69)
+                }
+            }
+            72 => {
+                continue(73, 72)
+            }
+            73 => {
+                let t74: u64 = match prev { 72 => 104u64, 69 => 108u64, _ => 0 }
+                let t75: u64 = match prev { 72 => Kernel.addr_apds9960_als_gain_map(), 69 => Kernel.addr_apds9960_pxs_gain_map(), _ => 0 }
+                let v74: u64 = t74
+                let v75: u64 = t75
+                let v76: u64 = Kernel.offset_i8(v8_data, v74)
+                let v77: u32 = Kernel.read_i32(v76)
+                let v78: u64 = Kernel.op_sext_i64(v77)
+                let v79: u64 = Kernel.offset_4_x_i32(v75, 0u64, v78)
+                let v80: u32 = Kernel.read_i32(v79)
+                Kernel.write_i32_2(v80, v2_val)
+                continue(81, 73)
+            }
+            81 => {
+                let t82: u32 = match prev { 69 => 4294967274u32, 73 => 1u32, _ => 0 }
+                v82_ret = t82
+                Kernel.call_mutex_unlock(v70)
+                continue(91, 81)
+            }
+            83 => {
+                let v84: u64 = Kernel.offset_i8(v8_data, 16u64)
+                Kernel.call_mutex_lock(v84)
+                let v85: u64 = Kernel.offset_i8(v8_data, 120u64)
+                let v86: u64 = Kernel.offset_i8(v1_chan, 4u64)
+                let v87: u32 = Kernel.read_i32(v86)
+                let v88: u64 = Kernel.op_sext_i64(v87)
+                let v89: u64 = Kernel.offset_5_x_i32(v85, 0u64, v88)
+                let v90: u32 = Kernel.read_i32(v89)
+                Kernel.write_i32_2(v90, v2_val)
+                Kernel.call_mutex_unlock(v84)
+                continue(91, 83)
+            }
+            91 => {
+                let t92: u32 = match prev { 5 => 4294967280u32, 12 => 4294967274u32, 53 => v54_ret, 67 => v68_ret, 81 => v82_ret, 83 => 1u32, _ => 0 }
+                let v92: u32 = t92
+                Kernel.call_llvm_lifetime_end_p0(2u64, v6)
+                return v92
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_apds9960_write_raw(v0_indio_dev: u64, v1_chan: u64, v2_val: u32, v3_val2: u32, v4_mask: u64) -> u32 needs { Kernel } {
+    let v7_data: u64 = 0
+    let v19: u64 = 0
+    let v24: u32 = 0
+    let v37: u32 = 0
+    let v38: u64 = 0
+    let v39: u64 = 0
+    let v42: u32 = 0
+    let v47: u32 = 0
+    let v56: u32 = 0
+    let v57: u64 = 0
+    let v60: u32 = 0
+    let v71: u64 = 0
+    let v77: u32 = 0
+    let v81: u64 = 0
+    let v83: u64 = 0
+    let v84: u64 = 0
+    let v85: u64 = 0
+    let v91: u32 = 0
+    let v99: u32 = 0
+    loop (pc: u32 = 5, prev: u32 = 5) {
+        match pc {
+            5 => {
+                let v6: u64 = Kernel.offset_i8(v0_indio_dev, 944u64)
+                v7_data = Kernel.read_ptr(v6)
+                match v4_mask {
+                    18 => continue(8, 5)
+                    2 => continue(28, 5)
+                    5 => continue(64, 5)
+                    _ => continue(100, 5)
+                }
+            }
+            8 => {
+                let v9: u32 = Kernel.read_i32_2(v1_chan)
+                let v10: bool = v9 == 7u32
+                let v11: bool = v2_val == 0u32
+                let v12: bool = v11 && v10
+                if v12 { continue(13, 8) } else { continue(100, 8) }
+            }
+            13 => {
+                match v3_val2 {
+                    28000 => continue(17, 13)
+                    100000 => continue(14, 13)
+                    200000 => continue(15, 13)
+                    700000 => continue(16, 13)
+                    _ => continue(100, 13)
+                }
+            }
+            14 => {
+                continue(17, 14)
+            }
+            15 => {
+                continue(17, 15)
+            }
+            16 => {
+                continue(17, 16)
+            }
+            17 => {
+                let t18: u64 = match prev { 13 => Kernel.addr_apds9960_int_time(), 14 => Kernel.const_getelementptr_inbounds_nuw_i8_ptr_apds99(), 15 => Kernel.const_getelementptr_inbounds_nuw_i8_ptr_apds99_2(), 16 => Kernel.const_getelementptr_inbounds_nuw_i8_ptr_apds99_3(), _ => 0 }
+                let v18: u64 = t18
+                v19 = Kernel.offset_i8(v7_data, 16u64)
+                Kernel.call_mutex_lock(v19)
+                let v20: u64 = Kernel.offset_i8(v7_data, 40u64)
+                let v21: u64 = Kernel.read_ptr(v20)
+                let v22: u64 = Kernel.offset_i8(v18, 4u64)
+                let v23: u32 = Kernel.read_i32(v22)
+                v24 = Kernel.call_regmap_write(v21, 129u32, v23)
+                let v25: bool = v24 == 0u32
+                if v25 { continue(26, 17) } else { continue(97, 17) }
+            }
+            26 => {
+                let v27: u64 = Kernel.offset_i8(v7_data, 112u64)
+                Kernel.write_i32(v3_val2, v27)
+                continue(97, 26)
+            }
+            28 => {
+                let v29: bool = v3_val2 == 0u32
+                if v29 { continue(30, 28) } else { continue(100, 28) }
+            }
+            30 => {
+                let v31: u32 = Kernel.read_i32_2(v1_chan)
+                match v31 {
+                    8 => continue(32, 30)
+                    7 => continue(51, 30)
+                    _ => continue(100, 30)
+                }
+            }
+            32 => {
+                match v2_val {
+                    1 => continue(36, 32)
+                    2 => continue(33, 32)
+                    4 => continue(34, 32)
+                    8 => continue(35, 32)
+                    _ => continue(100, 32)
+                }
+            }
+            33 => {
+                continue(36, 33)
+            }
+            34 => {
+                continue(36, 34)
+            }
+            35 => {
+                continue(36, 35)
+            }
+            36 => {
+                let t37: u32 = match prev { 32 => 0u32, 33 => 1u32, 34 => 2u32, 35 => 3u32, _ => 0 }
+                v37 = t37
+                v38 = Kernel.offset_i8(v7_data, 16u64)
+                Kernel.call_mutex_lock(v38)
+                v39 = Kernel.offset_i8(v7_data, 40u64)
+                let v40: u64 = Kernel.read_ptr(v39)
+                let v41: u32 = v37 << 2u32
+                v42 = Kernel.call_regmap_update_bits_base(v40, 143u32, 12u32, v41, Kernel.const_null(), false, false)
+                let v43: bool = v42 == 0u32
+                if v43 { continue(44, 36) } else { continue(97, 36) }
+            }
+            44 => {
+                let v45: u64 = Kernel.read_ptr(v39)
+                let v46: u32 = v37 << 5u32
+                v47 = Kernel.call_regmap_update_bits_base(v45, 163u32, 96u32, v46, Kernel.const_null(), false, false)
+                let v48: bool = v47 == 0u32
+                if v48 { continue(49, 44) } else { continue(97, 44) }
+            }
+            49 => {
+                let v50: u64 = Kernel.offset_i8(v7_data, 108u64)
+                Kernel.write_i32_2(v37, v50)
+                continue(97, 49)
+            }
+            51 => {
+                match v2_val {
+                    1 => continue(55, 51)
+                    4 => continue(52, 51)
+                    16 => continue(53, 51)
+                    64 => continue(54, 51)
+                    _ => continue(100, 51)
+                }
+            }
+            52 => {
+                continue(55, 52)
+            }
+            53 => {
+                continue(55, 53)
+            }
+            54 => {
+                continue(55, 54)
+            }
+            55 => {
+                let t56: u32 = match prev { 51 => 0u32, 52 => 1u32, 53 => 2u32, 54 => 3u32, _ => 0 }
+                v56 = t56
+                v57 = Kernel.offset_i8(v7_data, 16u64)
+                Kernel.call_mutex_lock(v57)
+                let v58: u64 = Kernel.offset_i8(v7_data, 40u64)
+                let v59: u64 = Kernel.read_ptr(v58)
+                v60 = Kernel.call_regmap_update_bits_base(v59, 143u32, 3u32, v56, Kernel.const_null(), false, false)
+                let v61: bool = v60 == 0u32
+                if v61 { continue(62, 55) } else { continue(97, 55) }
+            }
+            62 => {
+                let v63: u64 = Kernel.offset_i8(v7_data, 104u64)
+                Kernel.write_i32(v56, v63)
+                continue(97, 62)
+            }
+            64 => {
+                let v65: bool = v3_val2 != 0u32
+                let v66: u32 = v2_val + 4294967168u32
+                let v67: bool = v66 < 4294967040u32
+                let v68: bool = v65 || v67
+                if v68 { continue(100, 64) } else { continue(82, 64) }
+            }
+            69 => {
+                let v70: u32 = Kernel.read_i32(v84)
+                v71 = Kernel.op_sext_i64(v70)
+                let v72: bool = v70 == 0u32
+                if v72 { continue(73, 69) } else { continue(93, 69) }
+            }
+            73 => {
+                let v74: u64 = Kernel.offset_5_x_2_x_i32(Kernel.addr_apds9960_offset_regs(), 0u64, v71, 1u64)
+                let v75: u32 = Kernel.read_i32(v74)
+                let v76: u64 = Kernel.read_ptr(v85)
+                v77 = Kernel.call_regmap_write(v76, v75, v2_val)
+                let v78: bool = v77.to_i32() < 0u32.to_i32()
+                if v78 { continue(97, 73) } else { continue(79, 73) }
+            }
+            79 => {
+                let v80: u32 = Kernel.read_i32(v84)
+                v81 = Kernel.op_sext_i64(v80)
+                continue(93, 79)
+            }
+            82 => {
+                v83 = Kernel.offset_i8(v7_data, 16u64)
+                Kernel.call_mutex_lock(v83)
+                v84 = Kernel.offset_i8(v1_chan, 4u64)
+                v85 = Kernel.offset_i8(v7_data, 40u64)
+                let v86: u32 = Kernel.read_i32(v84)
+                let v87: u64 = Kernel.op_sext_i64(v86)
+                let v88: u64 = Kernel.offset_5_x_2_x_i32(Kernel.addr_apds9960_offset_regs(), 0u64, v87, 0u64)
+                let v89: u32 = Kernel.read_i32_2(v88)
+                let v90: u64 = Kernel.read_ptr(v85)
+                v91 = Kernel.call_regmap_write(v90, v89, v2_val)
+                let v92: bool = v91.to_i32() < 0u32.to_i32()
+                if v92 { continue(97, 82) } else { continue(69, 82) }
+            }
+            93 => {
+                let t94: u64 = match prev { 79 => v81, 69 => v71, _ => 0 }
+                let v94: u64 = t94
+                let v95: u64 = Kernel.offset_i8(v7_data, 120u64)
+                let v96: u64 = Kernel.offset_5_x_i32(v95, 0u64, v94)
+                Kernel.write_i32_2(v2_val, v96)
+                continue(97, 93)
+            }
+            97 => {
+                let t98: u64 = match prev { 26 => v19, 17 => v19, 49 => v38, 44 => v38, 36 => v38, 62 => v57, 55 => v57, 93 => v83, 82 => v83, 73 => v83, _ => 0 }
+                let t99: u32 = match prev { 26 => v24, 17 => v24, 49 => 0u32, 44 => v47, 36 => v42, 62 => v60, 55 => v60, 93 => 0u32, 82 => v91, 73 => v77, _ => 0 }
+                let v98: u64 = t98
+                v99 = t99
+                Kernel.call_mutex_unlock(v98)
+                continue(100, 97)
+            }
+            100 => {
+                let t101: u32 = match prev { 8 => 4294967274u32, 28 => 4294967274u32, 30 => 4294967274u32, 64 => 4294967274u32, 5 => 4294967274u32, 13 => 4294967274u32, 32 => 4294967274u32, 51 => 4294967274u32, 97 => v99, _ => 0 }
+                let v101: u32 = t101
+                return v101
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_apds9960_read_event_config(v0_indio_dev: u64, v1_chan: u64, v2: u32, v3: u32) -> u32 needs { Kernel } {
+    let v6_data: u64 = 0
+    let v11: u32 = 0
+    let v15: u32 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                let v5: u64 = Kernel.offset_i8(v0_indio_dev, 944u64)
+                v6_data = Kernel.read_ptr(v5)
+                let v7: u32 = Kernel.read_i32_2(v1_chan)
+                match v7 {
+                    8 => continue(8, 4)
+                    7 => continue(12, 4)
+                    _ => continue(16, 4)
+                }
+            }
+            8 => {
+                let v9: u64 = Kernel.offset_i8(v6_data, 97u64)
+                let v10: u8 = Kernel.read_i8_2(v9)
+                v11 = v10.to_u32()
+                continue(16, 8)
+            }
+            12 => {
+                let v13: u64 = Kernel.offset_i8(v6_data, 96u64)
+                let v14: u8 = Kernel.read_i8(v13)
+                v15 = v14.to_u32()
+                continue(16, 12)
+            }
+            16 => {
+                let t17: u32 = match prev { 8 => v11, 12 => v15, 4 => 4294967274u32, _ => 0 }
+                let v17: u32 = t17
+                return v17
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_apds9960_write_event_config(v0_indio_dev: u64, v1_chan: u64, v2: u32, v3: u32, v4: bool) -> u32 needs { Kernel } {
+    let v6_state: u8 = 0
+    let v8_data: u64 = 0
+    let v11: u64 = 0
+    let v18_ret: u32 = 0
+    let v22: u64 = 0
+    let v29_ret: u32 = 0
+    loop (pc: u32 = 5, prev: u32 = 5) {
+        match pc {
+            5 => {
+                v6_state = Kernel.op_zext_i8(v4)
+                let v7: u64 = Kernel.offset_i8(v0_indio_dev, 944u64)
+                v8_data = Kernel.read_ptr(v7)
+                let v9: u32 = Kernel.read_i32_2(v1_chan)
+                match v9 {
+                    8 => continue(10, 5)
+                    7 => continue(21, 5)
+                    _ => continue(33, 5)
+                }
+            }
+            10 => {
+                v11 = Kernel.offset_i8(v8_data, 97u64)
+                let v12: u8 = Kernel.read_i8_2(v11)
+                let v13: bool = v12 == v6_state
+                if v13 { continue(33, 10) } else { continue(14, 10) }
+            }
+            14 => {
+                let v15: u32 = Kernel.op_zext_i32(v4)
+                let v16: u64 = Kernel.offset_i8(v8_data, 64u64)
+                let v17: u64 = Kernel.read_ptr(v16)
+                v18_ret = Kernel.call_regmap_field_update_bits_base_2(v17, 4294967295u32, v15, Kernel.const_null(), false, false)
+                let v19: bool = v18_ret == 0u32
+                if v19 { continue(20, 14) } else { continue(33, 14) }
+            }
+            20 => {
+                Kernel.write_i8(v6_state, v11)
+                continue(32, 20)
+            }
+            21 => {
+                v22 = Kernel.offset_i8(v8_data, 96u64)
+                let v23: u8 = Kernel.read_i8(v22)
+                let v24: bool = v23 == v6_state
+                if v24 { continue(33, 21) } else { continue(25, 21) }
+            }
+            25 => {
+                let v26: u32 = Kernel.op_zext_i32(v4)
+                let v27: u64 = Kernel.offset_i8(v8_data, 48u64)
+                let v28: u64 = Kernel.read_ptr(v27)
+                v29_ret = Kernel.call_regmap_field_update_bits_base_2(v28, 4294967295u32, v26, Kernel.const_null(), false, false)
+                let v30: bool = v29_ret == 0u32
+                if v30 { continue(31, 25) } else { continue(33, 25) }
+            }
+            31 => {
+                Kernel.write_i8_2(v6_state, v22)
+                continue(32, 31)
+            }
+            32 => {
+                Kernel.call_apds9960_set_power_state(v8_data, v4)
+                continue(33, 32)
+            }
+            33 => {
+                let t34: u32 = match prev { 10 => 4294967274u32, 14 => v18_ret, 21 => 4294967274u32, 25 => v29_ret, 5 => 4294967274u32, 32 => 0u32, _ => 0 }
+                let v34: u32 = t34
+                return v34
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_apds9960_read_event(v0_indio_dev: u64, v1_chan: u64, v2: u32, v3_dir: u32, v4_info: u32, v5_val: u64, v6_val2: u64) -> u32 needs { Kernel } {
+    let v8: u64 = 0
+    let v10_data: u64 = 0
+    let v21_ret: u32 = 0
+    let v27_ret: u32 = 0
+    loop (pc: u32 = 7, prev: u32 = 7) {
+        match pc {
+            7 => {
+                v8 = Kernel.stack_i16(1u32)
+                Kernel.call_llvm_lifetime_start_p0(2u64, v8)
+                let v9: u64 = Kernel.offset_i8(v0_indio_dev, 944u64)
+                v10_data = Kernel.read_ptr(v9)
+                let v11: bool = v4_info == 1u32
+                if v11 { continue(12, 7) } else { continue(33, 7) }
+            }
+            12 => {
+                match v3_dir {
+                    1 => continue(13, 12)
+                    2 => continue(15, 12)
+                    _ => continue(33, 12)
+                }
+            }
+            13 => {
+                let v14: u32 = Kernel.read_i32_2(v1_chan)
+                match v14 {
+                    8 => continue(17, 13)
+                    7 => continue(23, 13)
+                    _ => continue(33, 13)
+                }
+            }
+            15 => {
+                let v16: u32 = Kernel.read_i32_2(v1_chan)
+                match v16 {
+                    8 => continue(17, 15)
+                    7 => continue(23, 15)
+                    _ => continue(33, 15)
+                }
+            }
+            17 => {
+                let t18: u32 = match prev { 15 => 137u32, 13 => 139u32, _ => 0 }
+                let v18_reg: u32 = t18
+                let v19: u64 = Kernel.offset_i8(v10_data, 40u64)
+                let v20: u64 = Kernel.read_ptr(v19)
+                v21_ret = Kernel.call_regmap_read_2(v20, v18_reg, v5_val)
+                let v22: bool = v21_ret.to_i32() < 0u32.to_i32()
+                if v22 { continue(33, 17) } else { continue(32, 17) }
+            }
+            23 => {
+                let t24: u32 = match prev { 13 => 134u32, 15 => 132u32, _ => 0 }
+                let v24_reg: u32 = t24
+                Kernel.write_i16(0u16, v8)
+                let v25: u64 = Kernel.offset_i8(v10_data, 40u64)
+                let v26: u64 = Kernel.read_ptr(v25)
+                v27_ret = Kernel.call_regmap_bulk_read_2(v26, v24_reg, v8, 2u64)
+                let v28: bool = v27_ret.to_i32() < 0u32.to_i32()
+                if v28 { continue(33, 23) } else { continue(29, 23) }
+            }
+            29 => {
+                let v30: u16 = Kernel.read_i16_2(v8)
+                let v31: u32 = v30.to_u32()
+                Kernel.write_i32_2(v31, v5_val)
+                continue(32, 29)
+            }
+            32 => {
+                Kernel.write_i32_2(0u32, v6_val2)
+                continue(33, 32)
+            }
+            33 => {
+                let t34: u32 = match prev { 32 => 1u32, 7 => 4294967274u32, 17 => v21_ret, 23 => v27_ret, 13 => 4294967274u32, 15 => 4294967274u32, 12 => 4294967274u32, _ => 0 }
+                let v34: u32 = t34
+                Kernel.call_llvm_lifetime_end_p0(2u64, v8)
+                return v34
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_apds9960_write_event(v0_indio_dev: u64, v1_chan: u64, v2: u32, v3_dir: u32, v4_info: u32, v5_val: u32, v6: u32) -> u32 needs { Kernel } {
+    let v8: u64 = 0
+    let v10_data: u64 = 0
+    let v18_reg: u32 = 0
+    let v23_ret: u32 = 0
+    let v26_reg: u32 = 0
+    let v32_ret: u32 = 0
+    loop (pc: u32 = 7, prev: u32 = 7) {
+        match pc {
+            7 => {
+                v8 = Kernel.stack_i16(1u32)
+                Kernel.call_llvm_lifetime_start_p0(2u64, v8)
+                let v9: u64 = Kernel.offset_i8(v0_indio_dev, 944u64)
+                v10_data = Kernel.read_ptr(v9)
+                let v11: bool = v4_info == 1u32
+                if v11 { continue(12, 7) } else { continue(35, 7) }
+            }
+            12 => {
+                match v3_dir {
+                    1 => continue(13, 12)
+                    2 => continue(15, 12)
+                    _ => continue(35, 12)
+                }
+            }
+            13 => {
+                let v14: u32 = Kernel.read_i32_2(v1_chan)
+                match v14 {
+                    8 => continue(17, 13)
+                    7 => continue(25, 13)
+                    _ => continue(35, 13)
+                }
+            }
+            15 => {
+                let v16: u32 = Kernel.read_i32_2(v1_chan)
+                match v16 {
+                    8 => continue(17, 15)
+                    7 => continue(25, 15)
+                    _ => continue(35, 15)
+                }
+            }
+            17 => {
+                let t18: u32 = match prev { 15 => 137u32, 13 => 139u32, _ => 0 }
+                v18_reg = t18
+                let v19: bool = v5_val > 255u32
+                if v19 { continue(35, 17) } else { continue(20, 17) }
+            }
+            20 => {
+                let v21: u64 = Kernel.offset_i8(v10_data, 40u64)
+                let v22: u64 = Kernel.read_ptr(v21)
+                v23_ret = Kernel.call_regmap_write(v22, v18_reg, v5_val)
+                let v24: bool = v23_ret.to_i32() < 0u32.to_i32()
+                if v24 { continue(35, 20) } else { continue(34, 20) }
+            }
+            25 => {
+                let t26: u32 = match prev { 13 => 134u32, 15 => 132u32, _ => 0 }
+                v26_reg = t26
+                let v27: bool = v5_val > 65535u32
+                if v27 { continue(35, 25) } else { continue(28, 25) }
+            }
+            28 => {
+                let v29: u16 = v5_val.to_u16()
+                Kernel.write_i16(v29, v8)
+                let v30: u64 = Kernel.offset_i8(v10_data, 40u64)
+                let v31: u64 = Kernel.read_ptr(v30)
+                v32_ret = Kernel.call_regmap_bulk_write(v31, v26_reg, v8, 2u64)
+                let v33: bool = v32_ret.to_i32() < 0u32.to_i32()
+                if v33 { continue(35, 28) } else { continue(34, 28) }
+            }
+            34 => {
+                continue(35, 34)
+            }
+            35 => {
+                let t36: u32 = match prev { 34 => 0u32, 7 => 4294967274u32, 17 => 4294967274u32, 20 => v23_ret, 25 => 4294967274u32, 28 => v32_ret, 13 => 4294967274u32, 15 => 4294967274u32, 12 => 4294967274u32, _ => 0 }
+                let v36: u32 = t36
+                Kernel.call_llvm_lifetime_end_p0(2u64, v8)
+                return v36
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_apds9960_buffer_postenable(v0_indio_dev: u64) -> u32 needs { Kernel } {
+    let v3_data: u64 = 0
+    let v6_ret: u32 = 0
+    let v11_ret: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.offset_i8(v0_indio_dev, 944u64)
+                v3_data = Kernel.read_ptr(v2)
+                let v4: u64 = Kernel.offset_i8(v3_data, 56u64)
+                let v5: u64 = Kernel.read_ptr(v4)
+                v6_ret = Kernel.call_regmap_field_update_bits_base(v5, 4294967295u32, 1u32, Kernel.const_null(), false, false)
+                let v7: bool = v6_ret == 0u32
+                if v7 { continue(8, 1) } else { continue(17, 1) }
+            }
+            8 => {
+                let v9: u64 = Kernel.offset_i8(v3_data, 80u64)
+                let v10: u64 = Kernel.read_ptr(v9)
+                v11_ret = Kernel.call_regmap_field_update_bits_base(v10, 4294967295u32, 1u32, Kernel.const_null(), false, false)
+                let v12: bool = v11_ret == 0u32
+                if v12 { continue(13, 8) } else { continue(17, 8) }
+            }
+            13 => {
+                let v14: u64 = Kernel.read_ptr(v3_data)
+                let v15: u64 = Kernel.offset_i8(v14, 32u64)
+                let v16: u32 = Kernel.call_pm_runtime_resume(v15, 4u32)
+                continue(17, 13)
+            }
+            17 => {
+                let t18: u32 = match prev { 13 => 0u32, 1 => v6_ret, 8 => v11_ret, _ => 0 }
+                let v18: u32 = t18
+                return v18
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_apds9960_buffer_predisable(v0_indio_dev: u64) -> u32 needs { Kernel } {
+    let v3_data: u64 = 0
+    let v6_ret: u32 = 0
+    let v11_ret: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.offset_i8(v0_indio_dev, 944u64)
+                v3_data = Kernel.read_ptr(v2)
+                let v4: u64 = Kernel.offset_i8(v3_data, 80u64)
+                let v5: u64 = Kernel.read_ptr(v4)
+                v6_ret = Kernel.call_regmap_field_update_bits_base(v5, 4294967295u32, 0u32, Kernel.const_null(), false, false)
+                let v7: bool = v6_ret == 0u32
+                if v7 { continue(8, 1) } else { continue(19, 1) }
+            }
+            8 => {
+                let v9: u64 = Kernel.offset_i8(v3_data, 56u64)
+                let v10: u64 = Kernel.read_ptr(v9)
+                v11_ret = Kernel.call_regmap_field_update_bits_base(v10, 4294967295u32, 0u32, Kernel.const_null(), false, false)
+                let v12: bool = v11_ret == 0u32
+                if v12 { continue(13, 8) } else { continue(19, 8) }
+            }
+            13 => {
+                let v14: u64 = Kernel.read_ptr(v3_data)
+                let v15: u64 = Kernel.offset_i8(v14, 32u64)
+                let v16: u64 = Kernel.call_ktime_get_mono_fast_ns()
+                let v17: u64 = Kernel.offset_i8(v14, 528u64)
+                Kernel.write_volatile_i64(v16, v17)
+                let v18: u32 = Kernel.call_pm_runtime_suspend(v15, 13u32)
+                continue(19, 13)
+            }
+            19 => {
+                let t20: u32 = match prev { 13 => 0u32, 1 => v6_ret, 8 => v11_ret, _ => 0 }
+                let v20: u32 = t20
+                return v20
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_apds9960_runtime_suspend(v0_dev: u64) -> u32 needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_dev, 120u64)
+    let v3: u64 = Kernel.read_ptr(v2)
+    let v4: u64 = Kernel.offset_i8(v3, 944u64)
+    let v5_data: u64 = Kernel.read_ptr(v4)
+    let v6: u64 = Kernel.offset_i8(v5_data, 40u64)
+    let v7: u64 = Kernel.read_ptr(v6)
+    let v8: u32 = Kernel.call_regmap_update_bits_base(v7, 128u32, 1u32, 0u32, Kernel.const_null(), false, false)
+    return v8
+}
+
+@overflow(wrap)
+pub fn k_apds9960_runtime_resume(v0_dev: u64) -> u32 needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_dev, 120u64)
+    let v3: u64 = Kernel.read_ptr(v2)
+    let v4: u64 = Kernel.offset_i8(v3, 944u64)
+    let v5_data: u64 = Kernel.read_ptr(v4)
+    let v6: u64 = Kernel.offset_i8(v5_data, 40u64)
+    let v7: u64 = Kernel.read_ptr(v6)
+    let v8: u32 = Kernel.call_regmap_update_bits_base(v7, 128u32, 1u32, 1u32, Kernel.const_null(), false, false)
+    return v8
+}
+

@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: GPL-2.0 OR MIT
+// ************************************************************************
+//
+// Copyright (c) 2006-2009 VMware, Inc., Palo Alto, CA., USA
+// All Rights Reserved.
+//
+// Permission is hereby granted, free of charge, to any person obtaining a
+// copy of this software and associated documentation files (the
+// "Software"), to deal in the Software without restriction, including
+// without limitation the rights to use, copy, modify, merge, publish,
+// distribute, sub license, and/or sell copies of the Software, and to
+// permit persons to whom the Software is furnished to do so, subject to
+// the following conditions:
+//
+// The above copyright notice and this permission notice (including the
+// next paragraph) shall be included in all copies or substantial portions
+// of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
+// THE COPYRIGHT HOLDERS, AUTHORS AND/OR ITS SUPPLIERS BE LIABLE FOR ANY CLAIM,
+// DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+// OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+// USE OR OTHER DEALINGS IN THE SOFTWARE.
+//
+// ************************************************************************
+// drivers/gpu/drm/ttm/ttm_module.c
+
+namespace unit_dea08edda2fe0434
+
+extern service Kernel {
+    fn call_pgprot_writecombine(a0: u64) -> u64 = "bk_call_pgprot_writecombine"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_boot_c() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_boot_c"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn call_cachemode2protval(a0: u32) -> u64 = "bk_call_cachemode2protval"
+}
+
+pub const init_unique_id_modinfo_370: str = "author=Thomas Hellstrom\x2C Jerome Glisse\x00"
+pub const init_unique_id_modinfo_371: str = "description=TTM memory manager subsystem (for DRM device)\x00"
+pub const init_unique_id_modinfo_372: str = "license=GPL and additional rights\x00"
+
+@overflow(wrap)
+pub fn k_ttm_prot_from_caching(v0_caching: u32, v1_tmp: u64) -> u64 needs { Kernel } {
+    let v4_tmp: u64 = 0
+    let v10_tmp: u64 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                match v0_caching {
+                    2 => continue(11, 2)
+                    1 => continue(3, 2)
+                    _ => continue(5, 2)
+                }
+            }
+            3 => {
+                v4_tmp = Kernel.call_pgprot_writecombine(v1_tmp)
+                continue(11, 3)
+            }
+            5 => {
+                let v6: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c())
+                let v7: bool = v6 > 3u8
+                if v7 { continue(8, 5) } else { continue(11, 5) }
+            }
+            8 => {
+                let v9: u64 = Kernel.call_cachemode2protval(2u32)
+                v10_tmp = v9 | v1_tmp
+                continue(11, 8)
+            }
+            11 => {
+                let t12: u64 = match prev { 2 => v1_tmp, 3 => v4_tmp, 8 => v10_tmp, 5 => v1_tmp, _ => 0 }
+                let v12: u64 = t12
+                return v12
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

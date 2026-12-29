@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// arch/x86/kernel/acpi/apei.c
+
+namespace unit_e7489e728d0cb570
+
+extern service Kernel {
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn call_mce_save_apei_thr_limit(a0: u32) = "bk_call_mce_save_apei_thr_limit"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn call_printk(a0: u64) -> u32 = "bk_call_printk"
+    fn call_mce_disable_bank(a0: u32) = "bk_call_mce_disable_bank"
+    fn call_apei_mce_report_mem_error(a0: u32, a1: u64) = "bk_call_apei_mce_report_mem_error"
+    fn call_apei_smca_report_x86_error(a0: u64, a1: u64) -> u32 = "bk_call_apei_smca_report_x86_error"
+}
+
+pub const init_arch_apei_enable_cmcff_entry: (str, str, str, u32, u64, u64) = (".str", ".str.1", ".str.2", 33, 0, 0)
+pub const init_str: str = "\x016HEST: Enabling Firmware First mode for corrected errors.\x0A\x00"
+pub const init_str_1: str = "arch_apei_enable_cmcff\x00"
+pub const init_str_2: str = "arch/x86/kernel/acpi/apei.c\x00"
+pub const init_arch_apei_enable_cmcff_entry_ptr: str = "arch_apei_enable_cmcff._entry"
+
+@overflow(wrap)
+pub fn k_arch_apei_enable_cmcff(v0: u64, v1_data: u64) -> u32 needs { Kernel } {
+    let v14: u64 = 0
+    let v22_mc_bank: u64 = 0
+    let v28_i: u32 = 0
+    let v29_mc_bank: u64 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3: u64 = Kernel.offset_i8(v0, 7u64)
+                let v4: u8 = Kernel.read_i8(v3)
+                let v5: bool = v4 == 0u8
+                if v5 { continue(33, 2) } else { continue(6, 2) }
+            }
+            6 => {
+                let v7: u64 = Kernel.offset_i8(v0, 36u64)
+                let v8: u32 = Kernel.read_i32(v7)
+                Kernel.call_mce_save_apei_thr_limit(v8)
+                let v9: u64 = Kernel.offset_i8(v0, 6u64)
+                let v10: u8 = Kernel.read_i8(v9)
+                let v11: u8 = v10 & 1u8
+                let v12: bool = v11 == 0u8
+                if v12 { continue(33, 6) } else { continue(13, 6) }
+            }
+            13 => {
+                v14 = Kernel.offset_i8(v0, 44u64)
+                let v15: u8 = Kernel.read_i8(v14)
+                let v16: bool = v15 == 0u8
+                if v16 { continue(33, 13) } else { continue(17, 13) }
+            }
+            17 => {
+                let v18: u32 = Kernel.call_printk(Kernel.addr_str())
+                let v19: u8 = Kernel.read_i8(v14)
+                let v20: bool = v19 == 0u8
+                if v20 { continue(33, 17) } else { continue(21, 17) }
+            }
+            21 => {
+                v22_mc_bank = Kernel.offset_i8(v0, 48u64)
+                continue(23, 21)
+            }
+            23 => {
+                let t24: u64 = match prev { 23 => v29_mc_bank, 21 => v22_mc_bank, _ => 0 }
+                let t25: u32 = match prev { 23 => v28_i, 21 => 0u32, _ => 0 }
+                let v24_mc_bank: u64 = t24
+                let v25_i: u32 = t25
+                let v26: u8 = Kernel.read_i8(v24_mc_bank)
+                let v27: u32 = v26.to_u32()
+                Kernel.call_mce_disable_bank(v27)
+                v28_i = v25_i + 1u32
+                v29_mc_bank = Kernel.offset_i8(v24_mc_bank, 28u64)
+                let v30: u8 = Kernel.read_i8(v14)
+                let v31: u32 = v30.to_u32()
+                let v32: bool = v28_i < v31
+                if v32 { continue(23, 23) } else { continue(33, 23) }
+            }
+            33 => {
+                let t34: u32 = match prev { 2 => 0u32, 13 => 1u32, 6 => 1u32, 17 => 1u32, 23 => 1u32, _ => 0 }
+                let v34: u32 = t34
+                return v34
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_arch_apei_report_mem_error(v0_sev: u32, v1_mem_err: u64) needs { Kernel } {
+    Kernel.call_apei_mce_report_mem_error(v0_sev, v1_mem_err)
+    return
+}
+
+@overflow(wrap)
+pub fn k_arch_apei_report_x86_error(v0_ctx_info: u64, v1_lapic_id: u64) -> u32 needs { Kernel } {
+    let v3: u32 = Kernel.call_apei_smca_report_x86_error(v0_ctx_info, v1_lapic_id)
+    return v3
+}
+

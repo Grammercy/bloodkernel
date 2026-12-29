@@ -1,0 +1,63 @@
+// Copyright (c) 2011 Broadcom Corporation
+//
+// Permission to use, copy, modify, and/or distribute this software for any
+// purpose with or without fee is hereby granted, provided that the above
+// copyright notice and this permission notice appear in all copies.
+//
+// THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+// WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+// MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY
+// SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+// WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION
+// OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
+// CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+//
+namespace linux_native
+
+priv const ATAN: [i32; 18] = [
+    2949120, 1740967, 919879, 466945, 234379, 117304, 58666, 29335, 14668,
+    7334, 3667, 1833, 917, 458, 229, 115, 57, 29,
+]
+
+@overflow(wrap)
+pub fn cordic_calc_iq(degrees: i32) -> u64 {
+    let theta = degrees << 16
+    let half = 180i32 << 16
+    let bias = if theta < 0 { -half } else { half }
+    theta = (theta + bias) % (360i32 << 16) - bias
+    let sign: i32 = 1
+    if theta > (90i32 << 16) {
+        theta -= half
+        sign = -1
+    } else if theta < -(90i32 << 16) {
+        theta += half
+        sign = -1
+    }
+
+    let angle: i32 = 0
+    let i: i32 = 39797
+    let q: i32 = 0
+    for step in 0..18u64 {
+        let di = q >> step.to_i32()
+        let dq = i >> step.to_i32()
+        if theta > angle {
+            i -= di
+            q += dq
+            angle += ATAN[step]
+        } else {
+            i += di
+            q -= dq
+            angle -= ATAN[step]
+        }
+    }
+    (i * sign).to_u32().to_u64() | ((q * sign).to_u32().to_u64() << 32)
+}
+
+test "coordinates in the x86-64 two-integer return register" {
+    assert cordic_calc_iq(0) == 65541
+    assert cordic_calc_iq(45) == (46342u64 | (46341u64 << 32))
+    assert cordic_calc_iq(90) == (3u64 | (65536u64 << 32))
+    assert cordic_calc_iq(180) == 4294901755
+    assert cordic_calc_iq(360) == cordic_calc_iq(0)
+    assert cordic_calc_iq(-90) == cordic_calc_iq(270)
+}

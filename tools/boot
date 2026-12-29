@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Run the same initramfs tests on the signed, local or translated x86-64 kernel."""
+import argparse
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+BUILD = ROOT / "build"
+RELEASE = "7.3.11-arch1-2"
+MODULES = ["drivers/net/dummy", "lib/math/cordic", "fs/minix/minix", "drivers/block/brd"]
+CHECKS = ["SMP proc sysfs BTF devtmpfs", "sysinfo offset {shift}", "Binder protocol and mmap",
+          "fork copy-on-write exec wait", "i386 vDSO and clock syscall", "x32 vDSO and clock syscall",
+          "tmpfs mmap xattr rename", "timerfd epoll", "IPv4 loopback UDP"]
+MODULE_CHECKS = ["module cordic", "default dummy interfaces {dummies}", "module dummy",
+                 "Minix write remount read", "module minix", "module brd"]
+
+
+def initramfs(modules, dest, options):
+    count = 0
+    with tempfile.TemporaryDirectory(dir=dest.parent) as directory:
+        tree = Path(directory)
+        for name in ["dev", "proc", "sys", "tmp", "mnt", "binder"]:
+            (tree / name).mkdir()
+        if not options.builtin_only:
+            disk = tree / "minix.img"
+            with disk.open("wb") as f:
+                f.truncate(2 * 1024 * 1024)
+            subprocess.run(["mkfs.minix", "-3", "-i", "128", disk], stdout=subprocess.DEVNULL, check=True)
+        if options.extended:
+            import workload
+            count = workload.modules(modules, tree)
+        subprocess.run(["cc", "-static", "-pthread", "-O2", "-Wall", "-Wextra", "-Werror", f"-DBK_EXTRA={count}",
+                        f"-DBK_BUILTIN_ONLY={int(options.builtin_only)}",
+                        f"-DBK_SHIFT={options.uptime_shift}", f"-DBK_CPUS={options.cpus}", f"-DBK_DUMMIES={options.dummies}",
+                        ROOT / "tests/guest.c", "-o", tree / "init"], check=True)
+        for name, arch in [("i386", "i386-linux-gnu"), ("x32", "x86_64-linux-gnux32")]:
+            subprocess.run(["clang-21", "--target=" + arch, "-fuse-ld=lld-21", "-nostdlib", "-static", "-O2",
+                            "-fno-stack-protector", "-fno-pie", "-ffreestanding", "-Wall", "-Wextra", "-Werror",
+                            ROOT / "tests/compat.c", "-o", tree / name], check=True)
+        for mod in [] if options.builtin_only else MODULES:
+            path = modules / (mod + ".ko")
+            if path.exists():
+                shutil.copyfile(path, tree / path.name)
+            else:
+                subprocess.run(["zstd", "-qd", str(path) + ".zst", "-o", tree / path.name], check=True)
+        files = sorted(tree.iterdir())
+        for file in files:
+            os.utime(file, (0, 0))
+        with dest.open("wb") as stream:
+            subprocess.run(["cpio", "--quiet", "--reproducible", "--owner=0:0", "-o", "-H", "newc"],
+                           input="".join(x.name + "\n" for x in files).encode(), cwd=tree, stdout=stream, check=True)
+    return count
+
+
+def boot(image, ramdisk, log, options, count, folder):
+    checks = CHECKS.copy()
+    if not options.builtin_only:
+        checks.extend(MODULE_CHECKS)
+    hardware = []
+    if options.extended:
+        import workload
+        checks.extend(workload.CHECKS)
+        hardware = workload.disks(folder)
+    acceleration = ["-accel", "tcg", "-cpu", "max"] if options.tcg else ["-accel", "kvm", "-cpu", "host"]
+    cmd = ["qemu-system-x86_64", *acceleration, "-m", "2048", "-smp", str(options.cpus), "-no-reboot",
+           "-display", "none", "-serial", "stdio", "-monitor", "none", "-nic", "none", "-nodefaults",
+           *hardware, "-kernel", str(image), "-initrd", str(ramdisk), "-append",
+           "console=ttyS0 panic=-1 rdinit=/init loglevel=5 " + ("" if options.kaslr else "nokaslr ") + options.extra]
+    with log.open("wb") as stream:
+        result = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT,
+                                timeout=240 if options.tcg else 90)
+    console = log.read_text(errors="replace")
+    lines = [x for x in console.splitlines() if x.startswith("BK ")]
+    print("\n".join(lines))
+    warnings = re.findall(r"^.*(?:Kernel panic|Oops:|BUG:|WARNING: CPU:|Call Trace:|BK FAIL).*$", console, re.M)
+    expected = ["BK PASS " + x.format(shift=options.uptime_shift, dummies=options.dummies, total=count)
+                for x in checks] + ["BK COMPLETE"]
+    if (result.returncode or warnings or lines[1:] != expected or not lines[0].startswith(f"BK BOOT {RELEASE} ")
+            or "reboot: Power down" not in console):
+        print("\n".join(console.splitlines()[-22:]))
+        raise SystemExit(f"Guest failed. See {log}")
+    print(f"Verified {len(checks)} guest checks. Log in {log}")
+    if options.extended:
+        workload.verify(folder)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("tree", nargs="?", default="blood")
+    p.add_argument("--image", type=Path)
+    p.add_argument("--modules", type=Path)
+    p.add_argument("--tcg", action="store_true")
+    group = p.add_mutually_exclusive_group()
+    group.add_argument("--extended", action="store_true", help="run disk, driver, IPC and SMP tests on disposable media")
+    group.add_argument("--builtin-only", action="store_true", help="boot without loadable modules")
+    p.add_argument("--cpus", choices=(1, 2, 4), type=int, default=2)
+    p.add_argument("--kaslr", action="store_true")
+    p.add_argument("--uptime-shift", choices=(0, 7311), type=int, default=0)
+    p.add_argument("--dummies", choices=(1, 2), type=int, default=1)
+    p.add_argument("--extra", default="")
+    a = p.parse_args()
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+", a.tree):
+        p.error("invalid tree name")
+    directory = BUILD / a.tree
+    image = directory / "arch/x86/boot/bzImage"
+    modules = directory
+    if a.tree == "reference":
+        directory = directory / "usr/lib/modules" / RELEASE
+        image, modules = directory / "vmlinuz", directory / "kernel"
+    guest = BUILD / "guest"
+    guest.mkdir(parents=True, exist_ok=True)
+    ramdisk = guest / (a.tree + ".cpio")
+    total = initramfs(a.modules or modules, ramdisk, a)
+    with tempfile.TemporaryDirectory(dir=guest) as folder:
+        boot(a.image or image, ramdisk, guest / (a.tree + ".log"), a, total, Path(folder))
+
+
+if __name__ == "__main__":
+    main()

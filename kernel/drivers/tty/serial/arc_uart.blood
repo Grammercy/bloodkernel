@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: GPL-2.0
+// ARC On-Chip(fpga) UART Driver
+//
+// Copyright (C) 2010-2012 Synopsys, Inc. (www.synopsys.com)
+//
+// vineetg: July 10th 2012
+//  -Decoupled the driver from arch/arc
+//    +Using platform_get_resource() for irq/membase (thx to bfin_uart.c)
+//    +Using early_platform_xxx() for early console (thx to mach-shmobile/xxx)
+//
+// Vineetg: Aug 21st 2010
+//  -Is uart_tx_stopped() not done in tty write path as it has already been
+//   taken care of, in serial core
+//
+// Vineetg: Aug 18th 2010
+//  -New Serial Core based ARC UART driver
+//  -Derived largely from blackfin driver albiet with some major tweaks
+//
+// TODO:
+//  -check if sysreq works
+// drivers/tty/serial/arc_uart.c
+
+namespace unit_a98452c0bf700309
+
+extern service Kernel {
+    fn addr_arc_uart_driver() -> u64 = "bk_addr_arc_uart_driver"
+    fn call_uart_register_driver(a0: u64) -> u32 = "bk_call_uart_register_driver"
+    fn addr_arc_platform_driver() -> u64 = "bk_addr_arc_platform_driver"
+    fn addr_this_module() -> u64 = "bk_addr_this_module"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn call_platform_driver_register(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_platform_driver_register"
+    fn call_uart_unregister_driver(a0: u64) = "bk_call_uart_unregister_driver"
+    fn call_platform_driver_unregister(a0: u64) = "bk_call_platform_driver_unregister"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn const_null() -> u64 = "bk_const_null"
+    fn addr_str_13() -> u64 = "bk_addr_str_13"
+    fn call_dev_err(a0: u64, a1: u64) = "bk_call_dev_err"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_mod_device_table_kmod_arc_uart_of_arc_uart_dt_ids: (Fill, Fill, str, u64, Fill) = (Fill.zero, Fill.zero, "snps\x2Carc-uart\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 0, Fill.zero)
+pub const init_unique_id_addressable_init_module_368: str = "init_module"
+pub const init_unique_id_addressable_cleanup_module_369: str = "cleanup_module"
+pub const init_unique_id_modinfo_370: str = "license=GPL\x00"
+pub const init_unique_id_modinfo_371: str = "alias=platform:arc-uart\x00"
+pub const init_unique_id_modinfo_372: str = "author=Vineet Gupta\x00"
+pub const init_unique_id_modinfo_373: str = "description=ARC(Synopsys) On-Chip(fpga) serial driver\x00"
+pub const init_str: str = "arc_uart\x00"
+pub const init_str_1: str = "arc-uart\x00"
+pub const init_str_2: str = "ttyARC\x00"
+pub const init_arc_uart_driver: (str, str, str, u32, u32, u32, Fill, u64, u64, u64) = ("__this_module", ".str.1", ".str.2", 0, 0, 1, Fill.zero, 0, 0, 0)
+pub const init_arc_platform_driver: (str, u64, u64, u64, u64, str, u64, u64, u64, u8, Fill, u32, str, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, Fill, u64, u8, u8, Fill) = ("arc_serial_probe", 0, 0, 0, 0, ".str.1", 0, 0, 0, 0, Fill.zero, 0, "__mod_device_table__kmod_arc_uart__of__arc_uart_dt_ids", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero, 0, 0, 0, Fill.zero)
+pub const init_arc_serial_probe_entry: (str, str, str, u32, str, str) = (".str.6", ".str.7", ".str.8", 585, ".str.9", ".str.10")
+pub const init_str_6: str = "serial%d out of range\x0A\x00"
+pub const init_str_7: str = "arc_serial_probe\x00"
+pub const init_str_8: str = "drivers/tty/serial/arc_uart.c\x00"
+pub const init_str_9: str = "\x013\x00"
+pub const init_str_10: str = "%s %s: \x00"
+pub const init_arc_serial_probe_entry_ptr: str = "arc_serial_probe._entry"
+pub const init_arc_serial_probe_entry_12: (str, str, str, u32, str, str) = (".str.13", ".str.7", ".str.8", 593, ".str.9", ".str.10")
+pub const init_str_13: str = "clock-frequency property NOTset\x0A\x00"
+pub const init_arc_serial_probe_entry_ptr_14: str = "arc_serial_probe._entry.12"
+pub const init_arc_serial_probe_entry_16: (str, str, str, u32, str, str) = (".str.17", ".str.7", ".str.8", 599, ".str.9", ".str.10")
+pub const init_str_17: str = "current-speed property NOT set\x0A\x00"
+pub const init_arc_serial_probe_entry_ptr_18: str = "arc_serial_probe._entry.16"
+pub const init_arc_serial_startup_entry: (str, str, str, u32, str, str) = (".str.20", ".str.21", ".str.8", 331, ".str.22", ".str.10")
+pub const init_str_20: str = "Unable to attach ARC UART intr\x0A\x00"
+pub const init_str_21: str = "arc_serial_startup\x00"
+pub const init_str_22: str = "\x014\x00"
+pub const init_arc_serial_startup_entry_ptr: str = "arc_serial_startup._entry"
+
+@overflow(wrap)
+pub fn k_init_module() -> u32 needs { Kernel } {
+    let v1_ret: u32 = 0
+    let v4_ret: u32 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                v1_ret = Kernel.call_uart_register_driver(Kernel.addr_arc_uart_driver())
+                let v2: bool = v1_ret == 0u32
+                if v2 { continue(3, 0) } else { continue(7, 0) }
+            }
+            3 => {
+                v4_ret = Kernel.call_platform_driver_register(Kernel.addr_arc_platform_driver(), Kernel.addr_this_module(), Kernel.addr_str())
+                let v5: bool = v4_ret == 0u32
+                if v5 { continue(7, 3) } else { continue(6, 3) }
+            }
+            6 => {
+                Kernel.call_uart_unregister_driver(Kernel.addr_arc_uart_driver())
+                continue(7, 6)
+            }
+            7 => {
+                let t8: u32 = match prev { 0 => v1_ret, 6 => v4_ret, 3 => 0u32, _ => 0 }
+                let v8: u32 = t8
+                return v8
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_cleanup_module() needs { Kernel } {
+    Kernel.call_platform_driver_unregister(Kernel.addr_arc_platform_driver())
+    Kernel.call_uart_unregister_driver(Kernel.addr_arc_uart_driver())
+    return
+}
+
+@overflow(wrap)
+pub fn k_arc_serial_probe(v0_pdev: u64) -> u32 needs { Kernel } {
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.offset_i8(v0_pdev, 720u64)
+                let v3_np: u64 = Kernel.read_ptr(v2)
+                let v4: bool = v3_np == Kernel.const_null()
+                if v4 { continue(7, 1) } else { continue(5, 1) }
+            }
+            5 => {
+                let v6: u64 = Kernel.offset_i8(v0_pdev, 16u64)
+                Kernel.call_dev_err(v6, Kernel.addr_str_13())
+                continue(7, 5)
+            }
+            7 => {
+                let t8: u32 = match prev { 5 => 4294967274u32, 1 => 4294967277u32, _ => 0 }
+                let v8: u32 = t8
+                return v8
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

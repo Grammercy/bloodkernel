@@ -1,0 +1,372 @@
+// SPDX-License-Identifier: GPL-2.0 OR MIT
+// ****************************************************************************
+// grant_table.c
+// x86 specific part
+//
+// Granting foreign access to our memory reservation.
+//
+// Copyright (c) 2005-2006, Christopher Clark
+// Copyright (c) 2004-2005, K A Fraser
+// Copyright (c) 2008 Isaku Yamahata <yamahata at valinux co jp>
+//                    VA Linux Systems Japan. Split out x86 specific part.
+// arch/x86/xen/grant-table.c
+
+namespace unit_3a228530a57ff526
+
+pub const text_asm_alt_oldinstr_771_911_pushsec: str = "# ALT: oldinstr\n771:\n\t911: .pushsection .discard.annotate_insn, \x22M\x22, @progbits, 8; .long 911b - ., 2; .popsection\n\tcall *$$5\n772:\n# ALT: padding\n.skip -(((775f-774f)-(772b-771b)) > 0) * ((775f-774f)-(772b-771b)),0x90\n773:\n.pushsection .altinstructions, \x22aM\x22, @progbits, 14\n .long 771b - .\n .long 774f - .\n .4byte (((1 << 1) << 16) $$| (( 3*32+21)))\n .byte 773b-771b\n .byte 775f-774f\n.popsection\n.pushsection .altinstr_replacement, \x22ax\x22\n912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n# ALT: replacement\n774:\n\tcall BUG_func\n775:\n.popsection\n"
+pub const text_asm_alt_oldinstr_771_alt_oldinst: str = "# ALT: oldinstr\n771:\n\t# ALT: oldinstr\n771:\n\t911: .pushsection .discard.annotate_insn, \x22M\x22, @progbits, 8; .long 911b - ., 2; .popsection\n\tcall *$$2\n772:\n# ALT: padding\n.skip -(((775f-774f)-(772b-771b)) > 0) * ((775f-774f)-(772b-771b)),0x90\n773:\n.pushsection .altinstructions, \x22aM\x22, @progbits, 14\n .long 771b - .\n .long 774f - .\n .4byte (((1 << 1) << 16) $$| (( 3*32+21)))\n .byte 773b-771b\n .byte 775f-774f\n.popsection\n.pushsection .altinstr_replacement, \x22ax\x22\n912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n# ALT: replacement\n774:\n\tcall BUG_func\n775:\n.popsection\n\n772:\n# ALT: padding\n.skip -(((775f-774f)-(772b-771b)) > 0) * ((775f-774f)-(772b-771b)),0x90\n773:\n.pushsection .altinstructions, \x22aM\x22, @progbits, 14\n .long 771b - .\n .long 774f - .\n .4byte (((1 << 0) << 16) $$| (( 8*32+16)))\n .byte 773b-771b\n .byte 775f-774f\n.popsection\n.pushsection .altinstr_replacement, \x22ax\x22\n912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n# ALT: replacement\n774:\n\tmov %rdi, %rax\n775:\n.popsection\n"
+pub const text_asm_goto_alt_oldinstr_771_alt_oldinst: str = "# ALT: oldinstr\n771:\n\t# ALT: oldinstr\n771:\n\tjmp 6f\n772:\n# ALT: padding\n.skip -(((775f-774f)-(772b-771b)) > 0) * ((775f-774f)-(772b-771b)),0x90\n773:\n.pushsection .altinstructions, \x22aM\x22, @progbits, 14\n .long 771b - .\n .long 774f - .\n .4byte ( 3*32+21)\n .byte 773b-771b\n .byte 775f-774f\n.popsection\n.pushsection .altinstr_replacement, \x22ax\x22\n912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n# ALT: replacement\n774:\n\tjmp $${4:l}\n775:\n.popsection\n\n772:\n# ALT: padding\n.skip -(((775f-774f)-(772b-771b)) > 0) * ((775f-774f)-(772b-771b)),0x90\n773:\n.pushsection .altinstructions, \x22aM\x22, @progbits, 14\n .long 771b - .\n .long 774f - .\n .4byte $${0:c}\n .byte 773b-771b\n .byte 775f-774f\n.popsection\n.pushsection .altinstr_replacement, \x22ax\x22\n912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n# ALT: replacement\n774:\n\t\n775:\n.popsection\n.pushsection .altinstr_aux,\x22ax\x22\n6:\n912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n testb $$1, $${2:a}\n jnz $${3:l}\n jmp $${4:l}\n.popsection\n"
+
+extern service Kernel {
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn const_null() -> u64 = "bk_const_null"
+    fn addr_gnttab_shared_vm_area() -> u64 = "bk_addr_gnttab_shared_vm_area"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_gnttab() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_gnttab"
+    fn offset_ptr(a0: u64, a1: u64) -> u64 = "bk_offset_ptr"
+    fn offset_i64(a0: u64, a1: u64) -> u64 = "bk_offset_i64"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn addr_sme_me_mask() -> u64 = "bk_addr_sme_me_mask"
+    fn addr_default_kernel_pte_mask() -> u64 = "bk_addr_default_kernel_pte_mask"
+    fn addr_supported_pte_mask() -> u64 = "bk_addr_supported_pte_mask"
+    fn call_llvm_read_register_i64() -> u64 = "bk_call_llvm_read_register_i64"
+    fn op_ptrtoint_i64(a0: u64) -> u64 = "bk_op_ptrtoint_i64"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_pv_ops() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_pv_ops"
+    fn asm_alt_oldinstr_771_911_pushsec(a0: u64, a1: u64, a2: u64, a3: u64) -> u64 = "bk_asm_alt_oldinstr_771_911_pushsec"
+    fn op_extractvalue_i64(a0: u64) -> u64 = "bk_op_extractvalue_i64"
+    fn call_llvm_write_register_i64(a0: u64) = "bk_call_llvm_write_register_i64"
+    fn addr_gnttab_status_vm_area() -> u64 = "bk_addr_gnttab_status_vm_area"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_gnttab_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_gnttab_2"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_pv_ops_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_pv_ops_2"
+    fn asm_alt_oldinstr_771_alt_oldinst(a0: u64, a1: u64, a2: u64) -> u64 = "bk_asm_alt_oldinstr_771_alt_oldinst"
+    fn op_extractvalue_i64_2(a0: u64) -> u64 = "bk_op_extractvalue_i64_2"
+    fn op_extractvalue_i64_3(a0: u64) -> u64 = "bk_op_extractvalue_i64_3"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_boot_c() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_boot_c"
+    fn asm_goto_alt_oldinstr_771_alt_oldinst(a0: u16, a1: u32, a2: u64) = "bk_asm_goto_alt_oldinstr_771_alt_oldinst"
+    fn jump_index() -> u32 = "bk_jump_index"
+    fn call_arch_gnttab_valloc(a0: u64, a1: u32) -> u32 = "bk_call_arch_gnttab_valloc"
+    fn call_free_vm_area(a0: u64) = "bk_call_free_vm_area"
+    fn call_kfree(a0: u64) = "bk_call_kfree"
+    fn call_kmalloc_noprof(a0: u64, a1: u32) -> u64 = "bk_call_kmalloc_noprof"
+    fn call_get_vm_area(a0: u64, a1: u64) -> u64 = "bk_call_get_vm_area"
+    fn addr_init_mm() -> u64 = "bk_addr_init_mm"
+    fn addr_gnttab_apply() -> u64 = "bk_addr_gnttab_apply"
+    fn call_apply_to_page_range(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u32 = "bk_call_apply_to_page_range"
+    fn addr_xen_pvh() -> u64 = "bk_addr_xen_pvh"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn op_trunc_i1(a0: u8) -> bool = "bk_op_trunc_i1"
+    fn call_gnttab_max_grant_frames() -> u32 = "bk_call_gnttab_max_grant_frames"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_xen_au() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_xen_au"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn addr_xen_auto_xlat_grant_frames() -> u64 = "bk_addr_xen_auto_xlat_grant_frames"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_xen_au_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_xen_au_2"
+    fn call_xen_xlate_map_ballooned_pages(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_xen_xlate_map_ballooned_pages"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn op_sext_i64(a0: u32) -> u64 = "bk_op_sext_i64"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const module_asm_0: str = ".section\t\x22.initcall1.init\x22, \x22a\x22\t\t"
+pub const module_asm_1: str = "__initcall__kmod_grant_table__638_168_xen_pvh_gnttab_setup1:\t\t\t"
+pub const module_asm_2: str = ".long\txen_pvh_gnttab_setup - .\t"
+pub const module_asm_3: str = ".previous\t\t\t\t\t"
+pub const init_gnttab_shared_vm_area: Fill = Fill.zero
+pub const init_gnttab_status_vm_area: Fill = Fill.zero
+pub const init_unique_id_addressable_xen_pvh_gnttab_setup_639: str = "xen_pvh_gnttab_setup"
+
+@overflow(wrap)
+pub fn k_arch_gnttab_map_shared(v0_frames: u64, v1_nr_gframes: u64, v2_max_nr_gframes: u64, v3_shared: u64) -> u32 needs { Kernel } {
+    let v35_i: u64 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                let v5_shared: u64 = Kernel.read_ptr(v3_shared)
+                let v6: bool = v5_shared == Kernel.const_null()
+                if v6 { continue(7, 4) } else { continue(11, 4) }
+            }
+            7 => {
+                let v8: u64 = Kernel.read_ptr(Kernel.addr_gnttab_shared_vm_area())
+                let v9: u64 = Kernel.offset_i8(v8, 8u64)
+                let v10_shared: u64 = Kernel.read_ptr(v9)
+                Kernel.write_ptr(v10_shared, v3_shared)
+                continue(11, 7)
+            }
+            11 => {
+                let v12: bool = v1_nr_gframes == 0u64
+                if v12 { continue(37, 11) } else { continue(13, 11) }
+            }
+            13 => {
+                let t14: u64 = match prev { 13 => v35_i, 11 => 0u64, _ => 0 }
+                let v14_i: u64 = t14
+                let v15: u64 = Kernel.read_ptr(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_gnttab())
+                let v16: u64 = Kernel.offset_ptr(v15, v14_i)
+                let v17: u64 = Kernel.read_ptr(v16)
+                let v18: u64 = Kernel.offset_i64(v0_frames, v14_i)
+                let v19: u64 = Kernel.read_i64(v18)
+                let v20: u64 = Kernel.read_i64(Kernel.addr_sme_me_mask())
+                let v21: u64 = v20 | 9223372036854776163u64
+                let v22: u64 = Kernel.read_i64(Kernel.addr_default_kernel_pte_mask())
+                let v23: u64 = v19 << 12u64
+                let v24: u64 = v22 & 1u64
+                let v25: bool = v24 == 0u64
+                let v26: u64 = Kernel.read_i64(Kernel.addr_supported_pte_mask())
+                let v27: u64 = if v25 { 18446744073709551615u64 } else { v26 }
+                let v28: u64 = v21 & v27
+                let v29: u64 = v28 & v22
+                let v30: u64 = v29 | v23
+                let v31: u64 = Kernel.call_llvm_read_register_i64()
+                let v32: u64 = Kernel.op_ptrtoint_i64(v17)
+                let v33: u64 = Kernel.asm_alt_oldinstr_771_911_pushsec(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_ops(), v32, v30, v31)
+                let v34: u64 = Kernel.op_extractvalue_i64(v33)
+                Kernel.call_llvm_write_register_i64(v34)
+                v35_i = v14_i + 1u64
+                let v36: bool = v35_i == v1_nr_gframes
+                if v36 { continue(37, 13) } else { continue(13, 13) }
+            }
+            37 => {
+                return 0u32
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_arch_gnttab_map_status(v0_frames: u64, v1_nr_gframes: u64, v2_max_nr_gframes: u64, v3_shared: u64) -> u32 needs { Kernel } {
+    let v35_i: u64 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                let v5_shared: u64 = Kernel.read_ptr(v3_shared)
+                let v6: bool = v5_shared == Kernel.const_null()
+                if v6 { continue(7, 4) } else { continue(11, 4) }
+            }
+            7 => {
+                let v8: u64 = Kernel.read_ptr(Kernel.addr_gnttab_status_vm_area())
+                let v9: u64 = Kernel.offset_i8(v8, 8u64)
+                let v10_shared: u64 = Kernel.read_ptr(v9)
+                Kernel.write_ptr(v10_shared, v3_shared)
+                continue(11, 7)
+            }
+            11 => {
+                let v12: bool = v1_nr_gframes == 0u64
+                if v12 { continue(37, 11) } else { continue(13, 11) }
+            }
+            13 => {
+                let t14: u64 = match prev { 13 => v35_i, 11 => 0u64, _ => 0 }
+                let v14_i: u64 = t14
+                let v15: u64 = Kernel.read_ptr(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_gnttab_2())
+                let v16: u64 = Kernel.offset_ptr(v15, v14_i)
+                let v17: u64 = Kernel.read_ptr(v16)
+                let v18: u64 = Kernel.offset_i64(v0_frames, v14_i)
+                let v19: u64 = Kernel.read_i64(v18)
+                let v20: u64 = Kernel.read_i64(Kernel.addr_sme_me_mask())
+                let v21: u64 = v20 | 9223372036854776163u64
+                let v22: u64 = Kernel.read_i64(Kernel.addr_default_kernel_pte_mask())
+                let v23: u64 = v19 << 12u64
+                let v24: u64 = v22 & 1u64
+                let v25: bool = v24 == 0u64
+                let v26: u64 = Kernel.read_i64(Kernel.addr_supported_pte_mask())
+                let v27: u64 = if v25 { 18446744073709551615u64 } else { v26 }
+                let v28: u64 = v21 & v27
+                let v29: u64 = v28 & v22
+                let v30: u64 = v29 | v23
+                let v31: u64 = Kernel.call_llvm_read_register_i64()
+                let v32: u64 = Kernel.op_ptrtoint_i64(v17)
+                let v33: u64 = Kernel.asm_alt_oldinstr_771_911_pushsec(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_ops(), v32, v30, v31)
+                let v34: u64 = Kernel.op_extractvalue_i64(v33)
+                Kernel.call_llvm_write_register_i64(v34)
+                v35_i = v14_i + 1u64
+                let v36: bool = v35_i == v1_nr_gframes
+                if v36 { continue(37, 13) } else { continue(13, 13) }
+            }
+            37 => {
+                return 0u32
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_arch_gnttab_unmap(v0_shared: u64, v1_nr_gframes: u64) needs { Kernel } {
+    let v9_ptes: u64 = 0
+    let v23_i: u64 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3: u64 = Kernel.read_ptr(Kernel.addr_gnttab_status_vm_area())
+                let v4: u64 = Kernel.offset_i8(v3, 8u64)
+                let v5: u64 = Kernel.read_ptr(v4)
+                let v6: bool = v0_shared == v5
+                let v7: u64 = Kernel.read_ptr(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_gnttab_2())
+                let v8: u64 = Kernel.read_ptr(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_gnttab())
+                v9_ptes = if v6 { v7 } else { v8 }
+                let v10: bool = v1_nr_gframes == 0u64
+                if v10 { continue(25, 2) } else { continue(11, 2) }
+            }
+            11 => {
+                let t12: u64 = match prev { 11 => v23_i, 2 => 0u64, _ => 0 }
+                let v12_i: u64 = t12
+                let v13: u64 = Kernel.offset_ptr(v9_ptes, v12_i)
+                let v14: u64 = Kernel.read_ptr(v13)
+                let v15: u64 = Kernel.call_llvm_read_register_i64()
+                let v16: u64 = Kernel.asm_alt_oldinstr_771_alt_oldinst(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_ops_2(), 0u64, v15)
+                let v17: u64 = Kernel.op_extractvalue_i64_2(v16)
+                let v18: u64 = Kernel.op_extractvalue_i64_3(v16)
+                Kernel.call_llvm_write_register_i64(v18)
+                let v19: u64 = Kernel.call_llvm_read_register_i64()
+                let v20: u64 = Kernel.op_ptrtoint_i64(v14)
+                let v21: u64 = Kernel.asm_alt_oldinstr_771_911_pushsec(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_ops(), v20, v17, v19)
+                let v22: u64 = Kernel.op_extractvalue_i64(v21)
+                Kernel.call_llvm_write_register_i64(v22)
+                v23_i = v12_i + 1u64
+                let v24: bool = v23_i == v1_nr_gframes
+                if v24 { continue(25, 11) } else { continue(11, 11) }
+            }
+            25 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_arch_gnttab_init(v0_nr_shared: u64, v1_nr_status: u64) -> u32 needs { Kernel } {
+    let v5_ret: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                Kernel.asm_goto_alt_oldinstr_771_alt_oldinst(272u16, 1u32, Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c())
+                match Kernel.jump_index() {
+                    0 => continue(3, 2)
+                    1 => continue(3, 2)
+                    _ => continue(14, 2)
+                }
+            }
+            3 => {
+                let v4: u32 = v0_nr_shared.to_u32()
+                v5_ret = Kernel.call_arch_gnttab_valloc(Kernel.addr_gnttab_shared_vm_area(), v4)
+                let v6: bool = v5_ret.to_i32() < 0u32.to_i32()
+                if v6 { continue(14, 3) } else { continue(7, 3) }
+            }
+            7 => {
+                let v8: u32 = v1_nr_status.to_u32()
+                let v9_ret: u32 = Kernel.call_arch_gnttab_valloc(Kernel.addr_gnttab_status_vm_area(), v8)
+                let v10: bool = v9_ret.to_i32() < 0u32.to_i32()
+                if v10 { continue(11, 7) } else { continue(14, 7) }
+            }
+            11 => {
+                let v12: u64 = Kernel.read_ptr(Kernel.addr_gnttab_shared_vm_area())
+                Kernel.call_free_vm_area(v12)
+                let v13: u64 = Kernel.read_ptr(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_gnttab())
+                Kernel.call_kfree(v13)
+                continue(14, 11)
+            }
+            14 => {
+                let t15: u32 = match prev { 11 => 4294967284u32, 3 => v5_ret, 7 => 0u32, 2 => 0u32, _ => 0 }
+                let v15: u32 = t15
+                return v15
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_arch_gnttab_valloc(v0_area: u64, v1_nr_frames: u32) -> u32 needs { Kernel } {
+    let v3: u64 = 0
+    let v6: u64 = 0
+    let v9: u64 = 0
+    let v10: u64 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = v1_nr_frames.to_u64()
+                let v4_obj_size: u64 = v3 << 3u64
+                let v5_res: u64 = Kernel.call_kmalloc_noprof(v4_obj_size, 3264u32)
+                v6 = Kernel.offset_i8(v0_area, 8u64)
+                Kernel.write_ptr(v5_res, v6)
+                let v7: bool = v5_res == Kernel.const_null()
+                if v7 { continue(22, 2) } else { continue(8, 2) }
+            }
+            8 => {
+                v9 = v3 << 12u64
+                v10 = Kernel.call_get_vm_area(v9, 1u64)
+                Kernel.write_ptr(v10, v0_area)
+                let v11: bool = v10 == Kernel.const_null()
+                if v11 { continue(20, 8) } else { continue(12, 8) }
+            }
+            12 => {
+                let v13: u64 = Kernel.offset_i8(v10, 8u64)
+                let v14: u64 = Kernel.read_ptr(v13)
+                let v15: u64 = Kernel.op_ptrtoint_i64(v14)
+                let v16: u32 = Kernel.call_apply_to_page_range(Kernel.addr_init_mm(), v15, v9, Kernel.addr_gnttab_apply(), v0_area)
+                let v17: bool = v16 == 0u32
+                if v17 { continue(22, 12) } else { continue(18, 12) }
+            }
+            18 => {
+                let v19: u64 = Kernel.read_ptr(v0_area)
+                Kernel.call_free_vm_area(v19)
+                continue(20, 18)
+            }
+            20 => {
+                let v21: u64 = Kernel.read_ptr(v6)
+                Kernel.call_kfree(v21)
+                continue(22, 20)
+            }
+            22 => {
+                let t23: u32 = match prev { 20 => 4294967284u32, 2 => 4294967284u32, 12 => 0u32, _ => 0 }
+                let v23: u32 = t23
+                return v23
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_xen_pvh_gnttab_setup() -> u32 needs { Kernel } {
+    let v6: u32 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                let v1: u8 = Kernel.read_i8(Kernel.addr_xen_pvh())
+                let v2: bool = Kernel.op_trunc_i1(v1)
+                if v2 { continue(3, 0) } else { continue(7, 0) }
+            }
+            3 => {
+                let v4: u32 = Kernel.call_gnttab_max_grant_frames()
+                Kernel.write_i32(v4, Kernel.const_getelementptr_inbounds_nuw_i8_ptr_xen_au())
+                let v5: u64 = v4.to_u64()
+                v6 = Kernel.call_xen_xlate_map_ballooned_pages(Kernel.addr_xen_auto_xlat_grant_frames(), Kernel.const_getelementptr_inbounds_nuw_i8_ptr_xen_au_2(), v5)
+                continue(7, 3)
+            }
+            7 => {
+                let t8: u32 = match prev { 3 => v6, 0 => 4294967277u32, _ => 0 }
+                let v8: u32 = t8
+                return v8
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_gnttab_apply(v0_pte: u64, v1: u64, v2: u64) -> u32 needs { Kernel } {
+    let v4: u64 = Kernel.offset_i8(v2, 8u64)
+    let v5: u64 = Kernel.read_ptr(v4)
+    let v6: u64 = Kernel.offset_i8(v2, 16u64)
+    let v7: u32 = Kernel.read_i32(v6)
+    let v8: u32 = v7 + 1u32
+    Kernel.write_i32(v8, v6)
+    let v9: u64 = Kernel.op_sext_i64(v7)
+    let v10: u64 = Kernel.offset_ptr(v5, v9)
+    Kernel.write_ptr(v0_pte, v10)
+    return 0u32
+}
+

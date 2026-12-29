@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// drivers/mtd/nand/raw/nand_sandisk.c
+
+namespace unit_25dbbaebcbbac12b
+
+extern service Kernel {
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn call_strncmp(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_strncmp"
+    fn addr_sdtnqgama_choose_interface_config() -> u64 = "bk_addr_sdtnqgama_choose_interface_config"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn call_onfi_fill_interface_config(a0: u64, a1: u64, a2: u32, a3: u32) = "bk_call_onfi_fill_interface_config"
+    fn const_null() -> u64 = "bk_const_null"
+    fn call_nand_choose_best_sdr_timings(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_nand_choose_best_sdr_timings"
+}
+
+pub const init_sandisk_nand_manuf_ops: (u64, str, u64, u64) = (0, "sandisk_nand_init", 0, 0)
+pub const init_str: str = "SDTNQGAMA\x00"
+
+@overflow(wrap)
+pub fn k_sandisk_nand_init(v0_chip: u64) -> u32 needs { Kernel } {
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.offset_i8(v0_chip, 1600u64)
+                let v3: u64 = Kernel.read_ptr(v2)
+                let v4: u32 = Kernel.call_strncmp(Kernel.addr_str(), v3, 9u64)
+                let v5: bool = v4 == 0u32
+                if v5 { continue(6, 1) } else { continue(8, 1) }
+            }
+            6 => {
+                let v7: u64 = Kernel.offset_i8(v0_chip, 1744u64)
+                Kernel.write_ptr(Kernel.addr_sdtnqgama_choose_interface_config(), v7)
+                continue(8, 6)
+            }
+            8 => {
+                return 0u32
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_sdtnqgama_choose_interface_config(v0_chip: u64, v1_iface: u64) -> u32 needs { Kernel } {
+    Kernel.call_onfi_fill_interface_config(v0_chip, v1_iface, 0u32, 0u32)
+    let v3: u32 = Kernel.call_nand_choose_best_sdr_timings(v0_chip, v1_iface, Kernel.const_null())
+    return v3
+}
+

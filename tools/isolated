@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+tree=${BK_TREE:-blood}
+case "$tree" in
+    linux|arch|reference|port|support|*/*|.*|'') echo "Invalid object directory" >&2; exit 2;;
+esac
+export BK_TREE="$tree"
+export BK_PORT=$(realpath "${BK_PORT:-$root/build/port}")
+export BK_SRCTREE=$(realpath "${BK_SRCTREE:-$root/build/support}")
+export BK_COMPILER=$(realpath "${BK_COMPILER:-$root/build}")
+export BLOOD=$(realpath "${BLOOD:-$HOME/.blood/bin/blood}")
+test -e "$BK_SRCTREE/scripts/Makefile.blood"
+mkdir -p "build/$tree" "build/$tree-units"
+source "$root/tools/arch-env"
+inputs=()
+if [[ -L $BK_PORT/src ]]; then
+    sources=$(realpath -e "$BK_PORT/src")
+    inputs+=(--ro-bind "$sources" "$sources")
+fi
+if [[ -n ${BK_ARCH_TOOLS:-} ]]; then
+    inputs+=(--ro-bind "$BK_ARCH_TOOLS" "$BK_ARCH_TOOLS")
+fi
+if [[ ${BK_STOCK_LIB:-0} == 1 ]]; then
+    inputs+=(--ro-bind "$BK_COMPILER/stock-bindings" "$BK_COMPILER/stock-bindings")
+fi
+for path in "$BK_PORT" "$BK_SRCTREE" "$BK_COMPILER/lower" "$root/build/arch.config" \
+            "$root/native" "$root/tools" "$root/compiler" "$(dirname "$BLOOD")"; do
+    inputs+=(--ro-bind "$path" "$path")
+done
+if [[ -n ${BK_OVERLAY:-} ]]; then
+    overlay=$(realpath -e "$BK_OVERLAY")
+    while IFS= read -r -d '' file; do
+        target="$BK_PORT/src/${file#"$overlay"/}"
+        test -f "$target"
+        inputs+=(--ro-bind "$file" "$target")
+    done < <(find "$overlay" -type f -name '*.blood' -print0)
+fi
+exec bwrap --unshare-net --die-with-parent --ro-bind / / --proc /proc --dev /dev \
+    --tmpfs /tmp --tmpfs /dev/shm --dir /tmp/home --setenv HOME /tmp/home --setenv TMPDIR /tmp \
+    --tmpfs /home --tmpfs "$root" "${inputs[@]}" --bind "$root/build/$tree" "$root/build/$tree" \
+    --bind "$root/build/$tree-units" "$root/build/$tree-units" \
+    --chdir "$root" "$root/tools/port-build" "$@"

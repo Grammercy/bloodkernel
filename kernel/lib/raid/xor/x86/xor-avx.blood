@@ -1,0 +1,790 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Optimized XOR parity functions for AVX
+//
+// Copyright (C) 2012 Intel Corporation
+// Author: Jim Kukunas <james.t.kukunas@linux.intel.com>
+//
+// Based on Ingo Molnar and Zach Brown's respective MMX and SSE routines
+// lib/raid/xor/x86/xor-avx.c
+
+namespace unit_ab1f131fb180ec62
+
+pub const text_asm_vmovdqa_0_ymm0: str = "vmovdqa $$0, %ymm0"
+pub const text_asm_vxorps_0_ymm0_ymm0: str = "vxorps $$0, %ymm0, %ymm0"
+pub const text_asm_vmovdqa_ymm0_0: str = "vmovdqa %ymm0, $$0"
+pub const text_asm_vmovdqa_0_ymm1: str = "vmovdqa $$0, %ymm1"
+pub const text_asm_vxorps_0_ymm1_ymm1: str = "vxorps $$0, %ymm1, %ymm1"
+pub const text_asm_vmovdqa_ymm1_0: str = "vmovdqa %ymm1, $$0"
+pub const text_asm_vmovdqa_0_ymm2: str = "vmovdqa $$0, %ymm2"
+pub const text_asm_vxorps_0_ymm2_ymm2: str = "vxorps $$0, %ymm2, %ymm2"
+pub const text_asm_vmovdqa_ymm2_0: str = "vmovdqa %ymm2, $$0"
+pub const text_asm_vmovdqa_0_ymm3: str = "vmovdqa $$0, %ymm3"
+pub const text_asm_vxorps_0_ymm3_ymm3: str = "vxorps $$0, %ymm3, %ymm3"
+pub const text_asm_vmovdqa_ymm3_0: str = "vmovdqa %ymm3, $$0"
+pub const text_asm_vzeroupper: str = "vzeroupper"
+
+extern service Kernel {
+    fn call_kernel_fpu_begin_mask(a0: u32) = "bk_call_kernel_fpu_begin_mask"
+    fn call_llvm_umin_i32(a0: u32, a1: u32) -> u32 = "bk_call_llvm_umin_i32"
+    fn offset_ptr(a0: u64, a1: u64) -> u64 = "bk_offset_ptr"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn asm_vmovdqa_0_ymm0(a0: u64) = "bk_asm_vmovdqa_0_ymm0"
+    fn asm_vxorps_0_ymm0_ymm0(a0: u64) = "bk_asm_vxorps_0_ymm0_ymm0"
+    fn asm_vmovdqa_ymm0_0(a0: u64) = "bk_asm_vmovdqa_ymm0_0"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn asm_vmovdqa_0_ymm1(a0: u64) = "bk_asm_vmovdqa_0_ymm1"
+    fn asm_vxorps_0_ymm1_ymm1(a0: u64) = "bk_asm_vxorps_0_ymm1_ymm1"
+    fn asm_vmovdqa_ymm1_0(a0: u64) = "bk_asm_vmovdqa_ymm1_0"
+    fn asm_vmovdqa_0_ymm2(a0: u64) = "bk_asm_vmovdqa_0_ymm2"
+    fn asm_vxorps_0_ymm2_ymm2(a0: u64) = "bk_asm_vxorps_0_ymm2_ymm2"
+    fn asm_vmovdqa_ymm2_0(a0: u64) = "bk_asm_vmovdqa_ymm2_0"
+    fn asm_vmovdqa_0_ymm3(a0: u64) = "bk_asm_vmovdqa_0_ymm3"
+    fn asm_vxorps_0_ymm3_ymm3(a0: u64) = "bk_asm_vxorps_0_ymm3_ymm3"
+    fn asm_vmovdqa_ymm3_0(a0: u64) = "bk_asm_vmovdqa_ymm3_0"
+    fn op_ptrtoint_i64(a0: u64) -> u64 = "bk_op_ptrtoint_i64"
+    fn op_inttoptr_ptr(a0: u64) -> u64 = "bk_op_inttoptr_ptr"
+    fn asm_vzeroupper() = "bk_asm_vzeroupper"
+    fn call_kernel_fpu_end() = "bk_call_kernel_fpu_end"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_str: str = "avx\x00"
+pub const init_xor_block_avx: (u64, str, u32, Fill, str) = (0, ".str", 0, Fill.zero, "xor_gen_avx")
+
+@overflow(wrap)
+pub fn k_xor_gen_avx(v0_dest: u64, v1_srcs: u64, v2_src_cnt: u32, v3_bytes: u32) needs { Kernel } {
+    let v7: bool = false
+    let v9: u64 = 0
+    let v11: u32 = 0
+    let v12: u32 = 0
+    let v13: u32 = 0
+    let v18: u64 = 0
+    let v23: u64 = 0
+    let v56: u64 = 0
+    let v59: u64 = 0
+    let v66: u64 = 0
+    let v69: u64 = 0
+    let v75: u64 = 0
+    let v123: u64 = 0
+    let v126: u64 = 0
+    let v129: u64 = 0
+    let v136: u64 = 0
+    let v140: u64 = 0
+    let v143: u64 = 0
+    let v150: u64 = 0
+    let v213: u64 = 0
+    let v216: u64 = 0
+    let v219: u64 = 0
+    let v222: u64 = 0
+    let v229: u64 = 0
+    let v233: u64 = 0
+    let v237: u64 = 0
+    let v240: u64 = 0
+    let v248: u64 = 0
+    let v326: u64 = 0
+    let v329: u64 = 0
+    let v332: u64 = 0
+    let v335: u64 = 0
+    let v338: u64 = 0
+    let v341: u32 = 0
+    let v342: u32 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                Kernel.call_kernel_fpu_begin_mask(2u32)
+                let v5: bool = v2_src_cnt == 0u32
+                if v5 { continue(344, 4) } else { continue(6, 4) }
+            }
+            6 => {
+                v7 = v3_bytes < 512u32
+                let v8: u32 = v3_bytes >> 9u32
+                v9 = v8.to_u64()
+                continue(10, 6)
+            }
+            10 => {
+                let t11: u32 = match prev { 6 => v2_src_cnt, 340 => v341, _ => 0 }
+                let t12: u32 = match prev { 6 => 0u32, 340 => v342, _ => 0 }
+                v11 = t11
+                v12 = t12
+                v13 = Kernel.call_llvm_umin_i32(v11, 4u32)
+                match v11 {
+                    1 => continue(14, 10)
+                    2 => continue(61, 10)
+                    3 => continue(131, 10)
+                    _ => continue(224, 10)
+                }
+            }
+            14 => {
+                if v7 { continue(340, 14) } else { continue(15, 14) }
+            }
+            15 => {
+                let v16: u64 = v12.to_u64()
+                let v17: u64 = Kernel.offset_ptr(v1_srcs, v16)
+                v18 = Kernel.read_ptr(v17)
+                continue(19, 15)
+            }
+            19 => {
+                let t20: u64 = match prev { 19 => v23, 15 => v9, _ => 0 }
+                let t21: u64 = match prev { 19 => v59, 15 => v18, _ => 0 }
+                let t22: u64 = match prev { 19 => v56, 15 => v0_dest, _ => 0 }
+                let v20: u64 = t20
+                let v21: u64 = t21
+                let v22: u64 = t22
+                v23 = v20 + 18446744073709551615u64
+                Kernel.asm_vmovdqa_0_ymm0(v21)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v22)
+                Kernel.asm_vmovdqa_ymm0_0(v22)
+                let v24: u64 = Kernel.offset_i8(v21, 32u64)
+                Kernel.asm_vmovdqa_0_ymm1(v24)
+                let v25: u64 = Kernel.offset_i8(v22, 32u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v25)
+                Kernel.asm_vmovdqa_ymm1_0(v25)
+                let v26: u64 = Kernel.offset_i8(v21, 64u64)
+                Kernel.asm_vmovdqa_0_ymm2(v26)
+                let v27: u64 = Kernel.offset_i8(v22, 64u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v27)
+                Kernel.asm_vmovdqa_ymm2_0(v27)
+                let v28: u64 = Kernel.offset_i8(v21, 96u64)
+                Kernel.asm_vmovdqa_0_ymm3(v28)
+                let v29: u64 = Kernel.offset_i8(v22, 96u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v29)
+                Kernel.asm_vmovdqa_ymm3_0(v29)
+                let v30: u64 = Kernel.offset_i8(v21, 128u64)
+                Kernel.asm_vmovdqa_0_ymm0(v30)
+                let v31: u64 = Kernel.offset_i8(v22, 128u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v31)
+                Kernel.asm_vmovdqa_ymm0_0(v31)
+                let v32: u64 = Kernel.offset_i8(v21, 160u64)
+                Kernel.asm_vmovdqa_0_ymm1(v32)
+                let v33: u64 = Kernel.offset_i8(v22, 160u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v33)
+                Kernel.asm_vmovdqa_ymm1_0(v33)
+                let v34: u64 = Kernel.offset_i8(v21, 192u64)
+                Kernel.asm_vmovdqa_0_ymm2(v34)
+                let v35: u64 = Kernel.offset_i8(v22, 192u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v35)
+                Kernel.asm_vmovdqa_ymm2_0(v35)
+                let v36: u64 = Kernel.offset_i8(v21, 224u64)
+                Kernel.asm_vmovdqa_0_ymm3(v36)
+                let v37: u64 = Kernel.offset_i8(v22, 224u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v37)
+                Kernel.asm_vmovdqa_ymm3_0(v37)
+                let v38: u64 = Kernel.offset_i8(v21, 256u64)
+                Kernel.asm_vmovdqa_0_ymm0(v38)
+                let v39: u64 = Kernel.offset_i8(v22, 256u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v39)
+                Kernel.asm_vmovdqa_ymm0_0(v39)
+                let v40: u64 = Kernel.offset_i8(v21, 288u64)
+                Kernel.asm_vmovdqa_0_ymm1(v40)
+                let v41: u64 = Kernel.offset_i8(v22, 288u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v41)
+                Kernel.asm_vmovdqa_ymm1_0(v41)
+                let v42: u64 = Kernel.offset_i8(v21, 320u64)
+                Kernel.asm_vmovdqa_0_ymm2(v42)
+                let v43: u64 = Kernel.offset_i8(v22, 320u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v43)
+                Kernel.asm_vmovdqa_ymm2_0(v43)
+                let v44: u64 = Kernel.offset_i8(v21, 352u64)
+                Kernel.asm_vmovdqa_0_ymm3(v44)
+                let v45: u64 = Kernel.offset_i8(v22, 352u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v45)
+                Kernel.asm_vmovdqa_ymm3_0(v45)
+                let v46: u64 = Kernel.offset_i8(v21, 384u64)
+                Kernel.asm_vmovdqa_0_ymm0(v46)
+                let v47: u64 = Kernel.offset_i8(v22, 384u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v47)
+                Kernel.asm_vmovdqa_ymm0_0(v47)
+                let v48: u64 = Kernel.offset_i8(v21, 416u64)
+                Kernel.asm_vmovdqa_0_ymm1(v48)
+                let v49: u64 = Kernel.offset_i8(v22, 416u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v49)
+                Kernel.asm_vmovdqa_ymm1_0(v49)
+                let v50: u64 = Kernel.offset_i8(v21, 448u64)
+                Kernel.asm_vmovdqa_0_ymm2(v50)
+                let v51: u64 = Kernel.offset_i8(v22, 448u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v51)
+                Kernel.asm_vmovdqa_ymm2_0(v51)
+                let v52: u64 = Kernel.offset_i8(v21, 480u64)
+                Kernel.asm_vmovdqa_0_ymm3(v52)
+                let v53: u64 = Kernel.offset_i8(v22, 480u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v53)
+                Kernel.asm_vmovdqa_ymm3_0(v53)
+                let v54: u64 = Kernel.op_ptrtoint_i64(v22)
+                let v55: u64 = v54 + 512u64
+                v56 = Kernel.op_inttoptr_ptr(v55)
+                let v57: u64 = Kernel.op_ptrtoint_i64(v21)
+                let v58: u64 = v57 + 512u64
+                v59 = Kernel.op_inttoptr_ptr(v58)
+                let v60: bool = v23 == 0u64
+                if v60 { continue(340, 19) } else { continue(19, 19) }
+            }
+            61 => {
+                if v7 { continue(340, 61) } else { continue(62, 61) }
+            }
+            62 => {
+                let v63: u32 = v12 + 1u32
+                let v64: u64 = v63.to_u64()
+                let v65: u64 = Kernel.offset_ptr(v1_srcs, v64)
+                v66 = Kernel.read_ptr(v65)
+                let v67: u64 = v12.to_u64()
+                let v68: u64 = Kernel.offset_ptr(v1_srcs, v67)
+                v69 = Kernel.read_ptr(v68)
+                continue(70, 62)
+            }
+            70 => {
+                let t71: u64 = match prev { 70 => v75, 62 => v9, _ => 0 }
+                let t72: u64 = match prev { 70 => v129, 62 => v66, _ => 0 }
+                let t73: u64 = match prev { 70 => v126, 62 => v69, _ => 0 }
+                let t74: u64 = match prev { 70 => v123, 62 => v0_dest, _ => 0 }
+                let v71: u64 = t71
+                let v72: u64 = t72
+                let v73: u64 = t73
+                let v74: u64 = t74
+                v75 = v71 + 18446744073709551615u64
+                Kernel.asm_vmovdqa_0_ymm0(v72)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v73)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v74)
+                Kernel.asm_vmovdqa_ymm0_0(v74)
+                let v76: u64 = Kernel.offset_i8(v72, 32u64)
+                Kernel.asm_vmovdqa_0_ymm1(v76)
+                let v77: u64 = Kernel.offset_i8(v73, 32u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v77)
+                let v78: u64 = Kernel.offset_i8(v74, 32u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v78)
+                Kernel.asm_vmovdqa_ymm1_0(v78)
+                let v79: u64 = Kernel.offset_i8(v72, 64u64)
+                Kernel.asm_vmovdqa_0_ymm2(v79)
+                let v80: u64 = Kernel.offset_i8(v73, 64u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v80)
+                let v81: u64 = Kernel.offset_i8(v74, 64u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v81)
+                Kernel.asm_vmovdqa_ymm2_0(v81)
+                let v82: u64 = Kernel.offset_i8(v72, 96u64)
+                Kernel.asm_vmovdqa_0_ymm3(v82)
+                let v83: u64 = Kernel.offset_i8(v73, 96u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v83)
+                let v84: u64 = Kernel.offset_i8(v74, 96u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v84)
+                Kernel.asm_vmovdqa_ymm3_0(v84)
+                let v85: u64 = Kernel.offset_i8(v72, 128u64)
+                Kernel.asm_vmovdqa_0_ymm0(v85)
+                let v86: u64 = Kernel.offset_i8(v73, 128u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v86)
+                let v87: u64 = Kernel.offset_i8(v74, 128u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v87)
+                Kernel.asm_vmovdqa_ymm0_0(v87)
+                let v88: u64 = Kernel.offset_i8(v72, 160u64)
+                Kernel.asm_vmovdqa_0_ymm1(v88)
+                let v89: u64 = Kernel.offset_i8(v73, 160u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v89)
+                let v90: u64 = Kernel.offset_i8(v74, 160u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v90)
+                Kernel.asm_vmovdqa_ymm1_0(v90)
+                let v91: u64 = Kernel.offset_i8(v72, 192u64)
+                Kernel.asm_vmovdqa_0_ymm2(v91)
+                let v92: u64 = Kernel.offset_i8(v73, 192u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v92)
+                let v93: u64 = Kernel.offset_i8(v74, 192u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v93)
+                Kernel.asm_vmovdqa_ymm2_0(v93)
+                let v94: u64 = Kernel.offset_i8(v72, 224u64)
+                Kernel.asm_vmovdqa_0_ymm3(v94)
+                let v95: u64 = Kernel.offset_i8(v73, 224u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v95)
+                let v96: u64 = Kernel.offset_i8(v74, 224u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v96)
+                Kernel.asm_vmovdqa_ymm3_0(v96)
+                let v97: u64 = Kernel.offset_i8(v72, 256u64)
+                Kernel.asm_vmovdqa_0_ymm0(v97)
+                let v98: u64 = Kernel.offset_i8(v73, 256u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v98)
+                let v99: u64 = Kernel.offset_i8(v74, 256u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v99)
+                Kernel.asm_vmovdqa_ymm0_0(v99)
+                let v100: u64 = Kernel.offset_i8(v72, 288u64)
+                Kernel.asm_vmovdqa_0_ymm1(v100)
+                let v101: u64 = Kernel.offset_i8(v73, 288u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v101)
+                let v102: u64 = Kernel.offset_i8(v74, 288u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v102)
+                Kernel.asm_vmovdqa_ymm1_0(v102)
+                let v103: u64 = Kernel.offset_i8(v72, 320u64)
+                Kernel.asm_vmovdqa_0_ymm2(v103)
+                let v104: u64 = Kernel.offset_i8(v73, 320u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v104)
+                let v105: u64 = Kernel.offset_i8(v74, 320u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v105)
+                Kernel.asm_vmovdqa_ymm2_0(v105)
+                let v106: u64 = Kernel.offset_i8(v72, 352u64)
+                Kernel.asm_vmovdqa_0_ymm3(v106)
+                let v107: u64 = Kernel.offset_i8(v73, 352u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v107)
+                let v108: u64 = Kernel.offset_i8(v74, 352u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v108)
+                Kernel.asm_vmovdqa_ymm3_0(v108)
+                let v109: u64 = Kernel.offset_i8(v72, 384u64)
+                Kernel.asm_vmovdqa_0_ymm0(v109)
+                let v110: u64 = Kernel.offset_i8(v73, 384u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v110)
+                let v111: u64 = Kernel.offset_i8(v74, 384u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v111)
+                Kernel.asm_vmovdqa_ymm0_0(v111)
+                let v112: u64 = Kernel.offset_i8(v72, 416u64)
+                Kernel.asm_vmovdqa_0_ymm1(v112)
+                let v113: u64 = Kernel.offset_i8(v73, 416u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v113)
+                let v114: u64 = Kernel.offset_i8(v74, 416u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v114)
+                Kernel.asm_vmovdqa_ymm1_0(v114)
+                let v115: u64 = Kernel.offset_i8(v72, 448u64)
+                Kernel.asm_vmovdqa_0_ymm2(v115)
+                let v116: u64 = Kernel.offset_i8(v73, 448u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v116)
+                let v117: u64 = Kernel.offset_i8(v74, 448u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v117)
+                Kernel.asm_vmovdqa_ymm2_0(v117)
+                let v118: u64 = Kernel.offset_i8(v72, 480u64)
+                Kernel.asm_vmovdqa_0_ymm3(v118)
+                let v119: u64 = Kernel.offset_i8(v73, 480u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v119)
+                let v120: u64 = Kernel.offset_i8(v74, 480u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v120)
+                Kernel.asm_vmovdqa_ymm3_0(v120)
+                let v121: u64 = Kernel.op_ptrtoint_i64(v74)
+                let v122: u64 = v121 + 512u64
+                v123 = Kernel.op_inttoptr_ptr(v122)
+                let v124: u64 = Kernel.op_ptrtoint_i64(v73)
+                let v125: u64 = v124 + 512u64
+                v126 = Kernel.op_inttoptr_ptr(v125)
+                let v127: u64 = Kernel.op_ptrtoint_i64(v72)
+                let v128: u64 = v127 + 512u64
+                v129 = Kernel.op_inttoptr_ptr(v128)
+                let v130: bool = v75 == 0u64
+                if v130 { continue(340, 70) } else { continue(70, 70) }
+            }
+            131 => {
+                if v7 { continue(340, 131) } else { continue(132, 131) }
+            }
+            132 => {
+                let v133: u32 = v12 + 2u32
+                let v134: u64 = v133.to_u64()
+                let v135: u64 = Kernel.offset_ptr(v1_srcs, v134)
+                v136 = Kernel.read_ptr(v135)
+                let v137: u32 = v12 + 1u32
+                let v138: u64 = v137.to_u64()
+                let v139: u64 = Kernel.offset_ptr(v1_srcs, v138)
+                v140 = Kernel.read_ptr(v139)
+                let v141: u64 = v12.to_u64()
+                let v142: u64 = Kernel.offset_ptr(v1_srcs, v141)
+                v143 = Kernel.read_ptr(v142)
+                continue(144, 132)
+            }
+            144 => {
+                let t145: u64 = match prev { 144 => v150, 132 => v9, _ => 0 }
+                let t146: u64 = match prev { 144 => v222, 132 => v136, _ => 0 }
+                let t147: u64 = match prev { 144 => v219, 132 => v140, _ => 0 }
+                let t148: u64 = match prev { 144 => v216, 132 => v143, _ => 0 }
+                let t149: u64 = match prev { 144 => v213, 132 => v0_dest, _ => 0 }
+                let v145: u64 = t145
+                let v146: u64 = t146
+                let v147: u64 = t147
+                let v148: u64 = t148
+                let v149: u64 = t149
+                v150 = v145 + 18446744073709551615u64
+                Kernel.asm_vmovdqa_0_ymm0(v146)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v147)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v148)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v149)
+                Kernel.asm_vmovdqa_ymm0_0(v149)
+                let v151: u64 = Kernel.offset_i8(v146, 32u64)
+                Kernel.asm_vmovdqa_0_ymm1(v151)
+                let v152: u64 = Kernel.offset_i8(v147, 32u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v152)
+                let v153: u64 = Kernel.offset_i8(v148, 32u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v153)
+                let v154: u64 = Kernel.offset_i8(v149, 32u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v154)
+                Kernel.asm_vmovdqa_ymm1_0(v154)
+                let v155: u64 = Kernel.offset_i8(v146, 64u64)
+                Kernel.asm_vmovdqa_0_ymm2(v155)
+                let v156: u64 = Kernel.offset_i8(v147, 64u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v156)
+                let v157: u64 = Kernel.offset_i8(v148, 64u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v157)
+                let v158: u64 = Kernel.offset_i8(v149, 64u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v158)
+                Kernel.asm_vmovdqa_ymm2_0(v158)
+                let v159: u64 = Kernel.offset_i8(v146, 96u64)
+                Kernel.asm_vmovdqa_0_ymm3(v159)
+                let v160: u64 = Kernel.offset_i8(v147, 96u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v160)
+                let v161: u64 = Kernel.offset_i8(v148, 96u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v161)
+                let v162: u64 = Kernel.offset_i8(v149, 96u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v162)
+                Kernel.asm_vmovdqa_ymm3_0(v162)
+                let v163: u64 = Kernel.offset_i8(v146, 128u64)
+                Kernel.asm_vmovdqa_0_ymm0(v163)
+                let v164: u64 = Kernel.offset_i8(v147, 128u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v164)
+                let v165: u64 = Kernel.offset_i8(v148, 128u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v165)
+                let v166: u64 = Kernel.offset_i8(v149, 128u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v166)
+                Kernel.asm_vmovdqa_ymm0_0(v166)
+                let v167: u64 = Kernel.offset_i8(v146, 160u64)
+                Kernel.asm_vmovdqa_0_ymm1(v167)
+                let v168: u64 = Kernel.offset_i8(v147, 160u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v168)
+                let v169: u64 = Kernel.offset_i8(v148, 160u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v169)
+                let v170: u64 = Kernel.offset_i8(v149, 160u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v170)
+                Kernel.asm_vmovdqa_ymm1_0(v170)
+                let v171: u64 = Kernel.offset_i8(v146, 192u64)
+                Kernel.asm_vmovdqa_0_ymm2(v171)
+                let v172: u64 = Kernel.offset_i8(v147, 192u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v172)
+                let v173: u64 = Kernel.offset_i8(v148, 192u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v173)
+                let v174: u64 = Kernel.offset_i8(v149, 192u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v174)
+                Kernel.asm_vmovdqa_ymm2_0(v174)
+                let v175: u64 = Kernel.offset_i8(v146, 224u64)
+                Kernel.asm_vmovdqa_0_ymm3(v175)
+                let v176: u64 = Kernel.offset_i8(v147, 224u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v176)
+                let v177: u64 = Kernel.offset_i8(v148, 224u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v177)
+                let v178: u64 = Kernel.offset_i8(v149, 224u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v178)
+                Kernel.asm_vmovdqa_ymm3_0(v178)
+                let v179: u64 = Kernel.offset_i8(v146, 256u64)
+                Kernel.asm_vmovdqa_0_ymm0(v179)
+                let v180: u64 = Kernel.offset_i8(v147, 256u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v180)
+                let v181: u64 = Kernel.offset_i8(v148, 256u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v181)
+                let v182: u64 = Kernel.offset_i8(v149, 256u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v182)
+                Kernel.asm_vmovdqa_ymm0_0(v182)
+                let v183: u64 = Kernel.offset_i8(v146, 288u64)
+                Kernel.asm_vmovdqa_0_ymm1(v183)
+                let v184: u64 = Kernel.offset_i8(v147, 288u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v184)
+                let v185: u64 = Kernel.offset_i8(v148, 288u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v185)
+                let v186: u64 = Kernel.offset_i8(v149, 288u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v186)
+                Kernel.asm_vmovdqa_ymm1_0(v186)
+                let v187: u64 = Kernel.offset_i8(v146, 320u64)
+                Kernel.asm_vmovdqa_0_ymm2(v187)
+                let v188: u64 = Kernel.offset_i8(v147, 320u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v188)
+                let v189: u64 = Kernel.offset_i8(v148, 320u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v189)
+                let v190: u64 = Kernel.offset_i8(v149, 320u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v190)
+                Kernel.asm_vmovdqa_ymm2_0(v190)
+                let v191: u64 = Kernel.offset_i8(v146, 352u64)
+                Kernel.asm_vmovdqa_0_ymm3(v191)
+                let v192: u64 = Kernel.offset_i8(v147, 352u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v192)
+                let v193: u64 = Kernel.offset_i8(v148, 352u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v193)
+                let v194: u64 = Kernel.offset_i8(v149, 352u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v194)
+                Kernel.asm_vmovdqa_ymm3_0(v194)
+                let v195: u64 = Kernel.offset_i8(v146, 384u64)
+                Kernel.asm_vmovdqa_0_ymm0(v195)
+                let v196: u64 = Kernel.offset_i8(v147, 384u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v196)
+                let v197: u64 = Kernel.offset_i8(v148, 384u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v197)
+                let v198: u64 = Kernel.offset_i8(v149, 384u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v198)
+                Kernel.asm_vmovdqa_ymm0_0(v198)
+                let v199: u64 = Kernel.offset_i8(v146, 416u64)
+                Kernel.asm_vmovdqa_0_ymm1(v199)
+                let v200: u64 = Kernel.offset_i8(v147, 416u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v200)
+                let v201: u64 = Kernel.offset_i8(v148, 416u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v201)
+                let v202: u64 = Kernel.offset_i8(v149, 416u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v202)
+                Kernel.asm_vmovdqa_ymm1_0(v202)
+                let v203: u64 = Kernel.offset_i8(v146, 448u64)
+                Kernel.asm_vmovdqa_0_ymm2(v203)
+                let v204: u64 = Kernel.offset_i8(v147, 448u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v204)
+                let v205: u64 = Kernel.offset_i8(v148, 448u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v205)
+                let v206: u64 = Kernel.offset_i8(v149, 448u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v206)
+                Kernel.asm_vmovdqa_ymm2_0(v206)
+                let v207: u64 = Kernel.offset_i8(v146, 480u64)
+                Kernel.asm_vmovdqa_0_ymm3(v207)
+                let v208: u64 = Kernel.offset_i8(v147, 480u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v208)
+                let v209: u64 = Kernel.offset_i8(v148, 480u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v209)
+                let v210: u64 = Kernel.offset_i8(v149, 480u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v210)
+                Kernel.asm_vmovdqa_ymm3_0(v210)
+                let v211: u64 = Kernel.op_ptrtoint_i64(v149)
+                let v212: u64 = v211 + 512u64
+                v213 = Kernel.op_inttoptr_ptr(v212)
+                let v214: u64 = Kernel.op_ptrtoint_i64(v148)
+                let v215: u64 = v214 + 512u64
+                v216 = Kernel.op_inttoptr_ptr(v215)
+                let v217: u64 = Kernel.op_ptrtoint_i64(v147)
+                let v218: u64 = v217 + 512u64
+                v219 = Kernel.op_inttoptr_ptr(v218)
+                let v220: u64 = Kernel.op_ptrtoint_i64(v146)
+                let v221: u64 = v220 + 512u64
+                v222 = Kernel.op_inttoptr_ptr(v221)
+                let v223: bool = v150 == 0u64
+                if v223 { continue(340, 144) } else { continue(144, 144) }
+            }
+            224 => {
+                if v7 { continue(340, 224) } else { continue(225, 224) }
+            }
+            225 => {
+                let v226: u32 = v12 + 3u32
+                let v227: u64 = v226.to_u64()
+                let v228: u64 = Kernel.offset_ptr(v1_srcs, v227)
+                v229 = Kernel.read_ptr(v228)
+                let v230: u32 = v12 + 2u32
+                let v231: u64 = v230.to_u64()
+                let v232: u64 = Kernel.offset_ptr(v1_srcs, v231)
+                v233 = Kernel.read_ptr(v232)
+                let v234: u32 = v12 + 1u32
+                let v235: u64 = v234.to_u64()
+                let v236: u64 = Kernel.offset_ptr(v1_srcs, v235)
+                v237 = Kernel.read_ptr(v236)
+                let v238: u64 = v12.to_u64()
+                let v239: u64 = Kernel.offset_ptr(v1_srcs, v238)
+                v240 = Kernel.read_ptr(v239)
+                continue(241, 225)
+            }
+            241 => {
+                let t242: u64 = match prev { 241 => v248, 225 => v9, _ => 0 }
+                let t243: u64 = match prev { 241 => v338, 225 => v229, _ => 0 }
+                let t244: u64 = match prev { 241 => v335, 225 => v233, _ => 0 }
+                let t245: u64 = match prev { 241 => v332, 225 => v237, _ => 0 }
+                let t246: u64 = match prev { 241 => v329, 225 => v240, _ => 0 }
+                let t247: u64 = match prev { 241 => v326, 225 => v0_dest, _ => 0 }
+                let v242: u64 = t242
+                let v243: u64 = t243
+                let v244: u64 = t244
+                let v245: u64 = t245
+                let v246: u64 = t246
+                let v247: u64 = t247
+                v248 = v242 + 18446744073709551615u64
+                Kernel.asm_vmovdqa_0_ymm0(v243)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v244)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v245)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v246)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v247)
+                Kernel.asm_vmovdqa_ymm0_0(v247)
+                let v249: u64 = Kernel.offset_i8(v243, 32u64)
+                Kernel.asm_vmovdqa_0_ymm1(v249)
+                let v250: u64 = Kernel.offset_i8(v244, 32u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v250)
+                let v251: u64 = Kernel.offset_i8(v245, 32u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v251)
+                let v252: u64 = Kernel.offset_i8(v246, 32u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v252)
+                let v253: u64 = Kernel.offset_i8(v247, 32u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v253)
+                Kernel.asm_vmovdqa_ymm1_0(v253)
+                let v254: u64 = Kernel.offset_i8(v243, 64u64)
+                Kernel.asm_vmovdqa_0_ymm2(v254)
+                let v255: u64 = Kernel.offset_i8(v244, 64u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v255)
+                let v256: u64 = Kernel.offset_i8(v245, 64u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v256)
+                let v257: u64 = Kernel.offset_i8(v246, 64u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v257)
+                let v258: u64 = Kernel.offset_i8(v247, 64u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v258)
+                Kernel.asm_vmovdqa_ymm2_0(v258)
+                let v259: u64 = Kernel.offset_i8(v243, 96u64)
+                Kernel.asm_vmovdqa_0_ymm3(v259)
+                let v260: u64 = Kernel.offset_i8(v244, 96u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v260)
+                let v261: u64 = Kernel.offset_i8(v245, 96u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v261)
+                let v262: u64 = Kernel.offset_i8(v246, 96u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v262)
+                let v263: u64 = Kernel.offset_i8(v247, 96u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v263)
+                Kernel.asm_vmovdqa_ymm3_0(v263)
+                let v264: u64 = Kernel.offset_i8(v243, 128u64)
+                Kernel.asm_vmovdqa_0_ymm0(v264)
+                let v265: u64 = Kernel.offset_i8(v244, 128u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v265)
+                let v266: u64 = Kernel.offset_i8(v245, 128u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v266)
+                let v267: u64 = Kernel.offset_i8(v246, 128u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v267)
+                let v268: u64 = Kernel.offset_i8(v247, 128u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v268)
+                Kernel.asm_vmovdqa_ymm0_0(v268)
+                let v269: u64 = Kernel.offset_i8(v243, 160u64)
+                Kernel.asm_vmovdqa_0_ymm1(v269)
+                let v270: u64 = Kernel.offset_i8(v244, 160u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v270)
+                let v271: u64 = Kernel.offset_i8(v245, 160u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v271)
+                let v272: u64 = Kernel.offset_i8(v246, 160u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v272)
+                let v273: u64 = Kernel.offset_i8(v247, 160u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v273)
+                Kernel.asm_vmovdqa_ymm1_0(v273)
+                let v274: u64 = Kernel.offset_i8(v243, 192u64)
+                Kernel.asm_vmovdqa_0_ymm2(v274)
+                let v275: u64 = Kernel.offset_i8(v244, 192u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v275)
+                let v276: u64 = Kernel.offset_i8(v245, 192u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v276)
+                let v277: u64 = Kernel.offset_i8(v246, 192u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v277)
+                let v278: u64 = Kernel.offset_i8(v247, 192u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v278)
+                Kernel.asm_vmovdqa_ymm2_0(v278)
+                let v279: u64 = Kernel.offset_i8(v243, 224u64)
+                Kernel.asm_vmovdqa_0_ymm3(v279)
+                let v280: u64 = Kernel.offset_i8(v244, 224u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v280)
+                let v281: u64 = Kernel.offset_i8(v245, 224u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v281)
+                let v282: u64 = Kernel.offset_i8(v246, 224u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v282)
+                let v283: u64 = Kernel.offset_i8(v247, 224u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v283)
+                Kernel.asm_vmovdqa_ymm3_0(v283)
+                let v284: u64 = Kernel.offset_i8(v243, 256u64)
+                Kernel.asm_vmovdqa_0_ymm0(v284)
+                let v285: u64 = Kernel.offset_i8(v244, 256u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v285)
+                let v286: u64 = Kernel.offset_i8(v245, 256u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v286)
+                let v287: u64 = Kernel.offset_i8(v246, 256u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v287)
+                let v288: u64 = Kernel.offset_i8(v247, 256u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v288)
+                Kernel.asm_vmovdqa_ymm0_0(v288)
+                let v289: u64 = Kernel.offset_i8(v243, 288u64)
+                Kernel.asm_vmovdqa_0_ymm1(v289)
+                let v290: u64 = Kernel.offset_i8(v244, 288u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v290)
+                let v291: u64 = Kernel.offset_i8(v245, 288u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v291)
+                let v292: u64 = Kernel.offset_i8(v246, 288u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v292)
+                let v293: u64 = Kernel.offset_i8(v247, 288u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v293)
+                Kernel.asm_vmovdqa_ymm1_0(v293)
+                let v294: u64 = Kernel.offset_i8(v243, 320u64)
+                Kernel.asm_vmovdqa_0_ymm2(v294)
+                let v295: u64 = Kernel.offset_i8(v244, 320u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v295)
+                let v296: u64 = Kernel.offset_i8(v245, 320u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v296)
+                let v297: u64 = Kernel.offset_i8(v246, 320u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v297)
+                let v298: u64 = Kernel.offset_i8(v247, 320u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v298)
+                Kernel.asm_vmovdqa_ymm2_0(v298)
+                let v299: u64 = Kernel.offset_i8(v243, 352u64)
+                Kernel.asm_vmovdqa_0_ymm3(v299)
+                let v300: u64 = Kernel.offset_i8(v244, 352u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v300)
+                let v301: u64 = Kernel.offset_i8(v245, 352u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v301)
+                let v302: u64 = Kernel.offset_i8(v246, 352u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v302)
+                let v303: u64 = Kernel.offset_i8(v247, 352u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v303)
+                Kernel.asm_vmovdqa_ymm3_0(v303)
+                let v304: u64 = Kernel.offset_i8(v243, 384u64)
+                Kernel.asm_vmovdqa_0_ymm0(v304)
+                let v305: u64 = Kernel.offset_i8(v244, 384u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v305)
+                let v306: u64 = Kernel.offset_i8(v245, 384u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v306)
+                let v307: u64 = Kernel.offset_i8(v246, 384u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v307)
+                let v308: u64 = Kernel.offset_i8(v247, 384u64)
+                Kernel.asm_vxorps_0_ymm0_ymm0(v308)
+                Kernel.asm_vmovdqa_ymm0_0(v308)
+                let v309: u64 = Kernel.offset_i8(v243, 416u64)
+                Kernel.asm_vmovdqa_0_ymm1(v309)
+                let v310: u64 = Kernel.offset_i8(v244, 416u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v310)
+                let v311: u64 = Kernel.offset_i8(v245, 416u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v311)
+                let v312: u64 = Kernel.offset_i8(v246, 416u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v312)
+                let v313: u64 = Kernel.offset_i8(v247, 416u64)
+                Kernel.asm_vxorps_0_ymm1_ymm1(v313)
+                Kernel.asm_vmovdqa_ymm1_0(v313)
+                let v314: u64 = Kernel.offset_i8(v243, 448u64)
+                Kernel.asm_vmovdqa_0_ymm2(v314)
+                let v315: u64 = Kernel.offset_i8(v244, 448u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v315)
+                let v316: u64 = Kernel.offset_i8(v245, 448u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v316)
+                let v317: u64 = Kernel.offset_i8(v246, 448u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v317)
+                let v318: u64 = Kernel.offset_i8(v247, 448u64)
+                Kernel.asm_vxorps_0_ymm2_ymm2(v318)
+                Kernel.asm_vmovdqa_ymm2_0(v318)
+                let v319: u64 = Kernel.offset_i8(v243, 480u64)
+                Kernel.asm_vmovdqa_0_ymm3(v319)
+                let v320: u64 = Kernel.offset_i8(v244, 480u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v320)
+                let v321: u64 = Kernel.offset_i8(v245, 480u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v321)
+                let v322: u64 = Kernel.offset_i8(v246, 480u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v322)
+                let v323: u64 = Kernel.offset_i8(v247, 480u64)
+                Kernel.asm_vxorps_0_ymm3_ymm3(v323)
+                Kernel.asm_vmovdqa_ymm3_0(v323)
+                let v324: u64 = Kernel.op_ptrtoint_i64(v247)
+                let v325: u64 = v324 + 512u64
+                v326 = Kernel.op_inttoptr_ptr(v325)
+                let v327: u64 = Kernel.op_ptrtoint_i64(v246)
+                let v328: u64 = v327 + 512u64
+                v329 = Kernel.op_inttoptr_ptr(v328)
+                let v330: u64 = Kernel.op_ptrtoint_i64(v245)
+                let v331: u64 = v330 + 512u64
+                v332 = Kernel.op_inttoptr_ptr(v331)
+                let v333: u64 = Kernel.op_ptrtoint_i64(v244)
+                let v334: u64 = v333 + 512u64
+                v335 = Kernel.op_inttoptr_ptr(v334)
+                let v336: u64 = Kernel.op_ptrtoint_i64(v243)
+                let v337: u64 = v336 + 512u64
+                v338 = Kernel.op_inttoptr_ptr(v337)
+                let v339: bool = v248 == 0u64
+                if v339 { continue(340, 241) } else { continue(241, 241) }
+            }
+            340 => {
+                v341 = v11 - v13
+                v342 = v13 + v12
+                let v343: bool = v341 == 0u32
+                if v343 { continue(344, 340) } else { continue(10, 340) }
+            }
+            344 => {
+                Kernel.asm_vzeroupper()
+                Kernel.call_kernel_fpu_end()
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+

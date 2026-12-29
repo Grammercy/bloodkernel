@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+source=$root/build/linux/tools/testing/selftests
+test -s "$source/lib.mk"
+out=$root/build/selftests
+jobs=${JOBS:-3}
+mkdir -p "$out/headers" "$out/bin"
+make -s -C build/linux O="$out/headers" ARCH=x86_64 LLVM=-21 -j"$jobs" headers
+cp profiles/selftests.list "$out/bin/programs"
+while read -r group; do
+    mkdir -p "$out/bin/$group"
+    mapfile -t targets < <(awk -v key="$group/" -v prefix="$out/bin/" 'index($0,key)==1 {print prefix $0}' profiles/selftests.list)
+    link=-static
+    if [[ $group == filesystems/openat2 ]]; then link="-static-libubsan -static-libgcc"; fi
+    make -C "$source/$group" -j"$jobs" ARCH=x86_64 OUTPUT="$out/bin/$group" \
+        KHDR_INCLUDES="-isystem $out/headers/usr/include" USERLDFLAGS="$link" "${targets[@]}"
+done < <(sed 's@/[^/]*$@@' profiles/selftests.list | LC_ALL=C sort -u)
+cd "$out/bin"
+while read -r name; do
+    test -x "$name"
+    if readelf -d "$name" | grep NEEDED | grep -vE '\[(libc|libm)\.so\.6\]'; then
+        echo "Unexpected guest dependency in $name" >&2
+        exit 1
+    fi
+    sha256sum "$name"
+done <programs >checksums
+sha256sum -c checksums

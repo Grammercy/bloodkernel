@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: MIT
+// Copyright (C) 2013-2017 Oracle Corporation
+// This file is based on ast_ttm.c
+// Copyright 2012 Red Hat Inc.
+// Authors: Dave Airlie <airlied@redhat.com>
+//          Michael Thayer <michael.thayer@oracle.com>
+// drivers/gpu/drm/vboxvideo/vbox_ttm.c
+
+namespace unit_3c5d539ddf1415f6
+
+extern service Kernel {
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn call_devm_arch_phys_wc_add(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_devm_arch_phys_wc_add"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn call_drmm_vram_helper_init(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_drmm_vram_helper_init"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn call_drm_err(a0: u64, a1: u32) = "bk_call_drm_err"
+}
+
+pub const init_str: str = "Error initializing VRAM MM; %d\x0A\x00"
+
+@overflow(wrap)
+pub fn k_vbox_mm_init(v0: u64) -> u32 needs { Kernel } {
+    let v16_ret: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.offset_i8(v0, 8u64)
+                let v3: u64 = Kernel.read_ptr(v2)
+                let v4: u64 = Kernel.offset_i8(v3, 824u64)
+                let v5_base: u64 = Kernel.read_i64(v4)
+                let v6: u64 = Kernel.offset_i8(v3, 832u64)
+                let v7: u64 = Kernel.read_i64(v6)
+                let v8: bool = v7 == 0u64
+                let v9: u64 = v7 - v5_base
+                let v10: u64 = v9 + 1u64
+                let v11_size: u64 = if v8 { 0u64 } else { v10 }
+                let v12: u32 = Kernel.call_devm_arch_phys_wc_add(v3, v5_base, v11_size)
+                let v13: u64 = Kernel.offset_i8(v0, 1604u64)
+                let v14: u32 = Kernel.read_i32(v13)
+                let v15: u64 = v14.to_u64()
+                v16_ret = Kernel.call_drmm_vram_helper_init(v0, v5_base, v15)
+                let v17: bool = v16_ret == 0u32
+                if v17 { continue(19, 1) } else { continue(18, 1) }
+            }
+            18 => {
+                Kernel.call_drm_err(Kernel.addr_str(), v16_ret)
+                continue(19, 18)
+            }
+            19 => {
+                return v16_ret
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

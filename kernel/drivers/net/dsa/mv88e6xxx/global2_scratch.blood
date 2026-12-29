@@ -1,0 +1,553 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Marvell 88E6xxx Switch Global 2 Scratch & Misc Registers support
+//
+// Copyright (c) 2008 Marvell Semiconductor
+//
+// Copyright (c) 2017 National Instruments
+//      Brandon Streiff <brandon.streiff@ni.com>
+// drivers/net/dsa/mv88e6xxx/global2_scratch.c
+
+namespace unit_684ad1d834b9a3d
+
+extern service Kernel {
+    fn stack_i16(a0: u32) -> u64 = "bk_stack_i16"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn call_mv88e6xxx_g2_write(a0: u64, a1: u32, a2: u16) -> u32 = "bk_call_mv88e6xxx_g2_write"
+    fn write_i16(a0: u16, a1: u64) = "bk_write_i16"
+    fn call_mv88e6xxx_g2_read(a0: u64, a1: u32, a2: u64) -> u32 = "bk_call_mv88e6xxx_g2_read"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+    fn read_i16(a0: u64) -> u16 = "bk_read_i16"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn offset_2_x_i8(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_2_x_i8"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+    fn call_mv88e6xxx_g2_write_2(a0: u64, a1: u32, a2: u16) -> u32 = "bk_call_mv88e6xxx_g2_write_2"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn write_i8_2(a0: u8, a1: u64) = "bk_write_i8_2"
+    fn read_i8_2(a0: u64) -> u8 = "bk_read_i8_2"
+    fn op_zext_i32(a0: bool) -> u32 = "bk_op_zext_i32"
+}
+
+pub fn init_mv88e6352_gpio_ops() -> Vec<str> { ["mv88e6352_g2_scratch_gpio_get_data", "mv88e6352_g2_scratch_gpio_set_data", "mv88e6352_g2_scratch_gpio_get_dir", "mv88e6352_g2_scratch_gpio_set_dir", "mv88e6352_g2_scratch_gpio_get_pctl", "mv88e6352_g2_scratch_gpio_set_pctl"] }
+
+@overflow(wrap)
+pub fn k_mv88e6352_g2_scratch_gpio_get_data(v0_chip: u64, v1_pin: u32) -> u32 needs { Kernel } {
+    let v3: u64 = 0
+    let v8: u32 = 0
+    let v11: u32 = 0
+    let v14_err: u32 = 0
+    let v21_val: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = Kernel.stack_i16(1u32)
+                Kernel.call_llvm_lifetime_start_p0(2u64, v3)
+                let v4: u16 = v1_pin.to_u16()
+                let v5: u16 = v4 << 5u16
+                let v6: u16 = v5 & 65280u16
+                let v7: u16 = v6 + 25600u16
+                v8 = Kernel.call_mv88e6xxx_g2_write(v0_chip, 26u32, v7)
+                let v9: bool = v8 == 0u32
+                if v9 { continue(10, 2) } else { continue(13, 2) }
+            }
+            10 => {
+                Kernel.write_i16(0u16, v3)
+                v11 = Kernel.call_mv88e6xxx_g2_read(v0_chip, 26u32, v3)
+                let v12: bool = v11 == 0u32
+                if v12 { continue(15, 10) } else { continue(13, 10) }
+            }
+            13 => {
+                let t14: u32 = match prev { 10 => v11, 2 => v8, _ => 0 }
+                v14_err = t14
+                Kernel.call_llvm_lifetime_end_p0(2u64, v3)
+                continue(22, 13)
+            }
+            15 => {
+                let v16: u16 = Kernel.read_i16(v3)
+                Kernel.call_llvm_lifetime_end_p0(2u64, v3)
+                let v17: u32 = v1_pin & 7u32
+                let v18: u16 = v16 & 255u16
+                let v19: u32 = v18.to_u32()
+                let v20: u32 = v19 >> v17
+                v21_val = v20 & 1u32
+                continue(22, 15)
+            }
+            22 => {
+                let t23: u32 = match prev { 15 => v21_val, 13 => v14_err, _ => 0 }
+                let v23: u32 = t23
+                return v23
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_mv88e6352_g2_scratch_gpio_set_data(v0_chip: u64, v1_pin: u32, v2_value: u32) -> u32 needs { Kernel } {
+    let v4: u32 = v1_pin & 7u32
+    let v5: u32 = 1u32 << v4
+    let v6_offset: u32 = v1_pin >> 3u32
+    let v7: bool = v2_value == 0u32
+    let v8: u64 = Kernel.offset_i8(v0_chip, 1312u64)
+    let v9: u64 = v6_offset.to_u64()
+    let v10: u64 = Kernel.offset_2_x_i8(v8, 0u64, v9)
+    let v11: u8 = Kernel.read_i8(v10)
+    let v12: u8 = v5.to_u8()
+    let v13: u8 = v12 ^ 255u8
+    let v14: u8 = v11 & v13
+    let v15: u8 = v11 | v12
+    let v16: u8 = if v7 { v14 } else { v15 }
+    Kernel.write_i8(v16, v10)
+    let v17: u32 = v6_offset << 8u32
+    let v18: u32 = v17 + 25600u32
+    let v19: u32 = v16.to_u32()
+    let v20: u32 = v18 | v19
+    let v21: u16 = v20.to_u16()
+    let v22: u16 = v21 | 32768u16
+    let v23: u32 = Kernel.call_mv88e6xxx_g2_write(v0_chip, 26u32, v22)
+    return v23
+}
+
+@overflow(wrap)
+pub fn k_mv88e6352_g2_scratch_gpio_get_dir(v0_chip: u64, v1_pin: u32) -> u32 needs { Kernel } {
+    let v3: u64 = 0
+    let v8: u32 = 0
+    let v11: u32 = 0
+    let v14_err: u32 = 0
+    let v21_val: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = Kernel.stack_i16(1u32)
+                Kernel.call_llvm_lifetime_start_p0(2u64, v3)
+                let v4: u16 = v1_pin.to_u16()
+                let v5: u16 = v4 << 5u16
+                let v6: u16 = v5 & 65280u16
+                let v7: u16 = v6 + 25088u16
+                v8 = Kernel.call_mv88e6xxx_g2_write(v0_chip, 26u32, v7)
+                let v9: bool = v8 == 0u32
+                if v9 { continue(10, 2) } else { continue(13, 2) }
+            }
+            10 => {
+                Kernel.write_i16(0u16, v3)
+                v11 = Kernel.call_mv88e6xxx_g2_read(v0_chip, 26u32, v3)
+                let v12: bool = v11 == 0u32
+                if v12 { continue(15, 10) } else { continue(13, 10) }
+            }
+            13 => {
+                let t14: u32 = match prev { 10 => v11, 2 => v8, _ => 0 }
+                v14_err = t14
+                Kernel.call_llvm_lifetime_end_p0(2u64, v3)
+                continue(22, 13)
+            }
+            15 => {
+                let v16: u16 = Kernel.read_i16(v3)
+                Kernel.call_llvm_lifetime_end_p0(2u64, v3)
+                let v17: u32 = v1_pin & 7u32
+                let v18: u16 = v16 & 255u16
+                let v19: u32 = v18.to_u32()
+                let v20: u32 = v19 >> v17
+                v21_val = v20 & 1u32
+                continue(22, 15)
+            }
+            22 => {
+                let t23: u32 = match prev { 15 => v21_val, 13 => v14_err, _ => 0 }
+                let v23: u32 = t23
+                return v23
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_mv88e6352_g2_scratch_gpio_set_dir(v0_chip: u64, v1_pin: u32, v2: bool) -> u32 needs { Kernel } {
+    let v4: u64 = 0
+    let v6: u32 = 0
+    let v8: u32 = 0
+    let v11: u32 = 0
+    let v14: u32 = 0
+    let v17: u32 = 0
+    let v31: u32 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                v4 = Kernel.stack_i16(1u32)
+                let v5: u32 = v1_pin >> 3u32
+                v6 = v5 + 98u32
+                let v7: u32 = v1_pin & 7u32
+                v8 = 1u32 << v7
+                Kernel.call_llvm_lifetime_start_p0(2u64, v4)
+                let v9: u16 = v6.to_u16()
+                let v10: u16 = v9 << 8u16
+                v11 = Kernel.call_mv88e6xxx_g2_write(v0_chip, 26u32, v10)
+                let v12: bool = v11 == 0u32
+                if v12 { continue(13, 3) } else { continue(16, 3) }
+            }
+            13 => {
+                Kernel.write_i16(0u16, v4)
+                v14 = Kernel.call_mv88e6xxx_g2_read(v0_chip, 26u32, v4)
+                let v15: bool = v14 == 0u32
+                if v15 { continue(18, 13) } else { continue(16, 13) }
+            }
+            16 => {
+                let t17: u32 = match prev { 13 => v14, 3 => v11, _ => 0 }
+                v17 = t17
+                Kernel.call_llvm_lifetime_end_p0(2u64, v4)
+                continue(32, 16)
+            }
+            18 => {
+                let v19: u16 = Kernel.read_i16(v4)
+                let v20: u8 = v19.to_u8()
+                Kernel.call_llvm_lifetime_end_p0(2u64, v4)
+                let v21: u8 = v8.to_u8()
+                let v22: u8 = v21 ^ 255u8
+                let v23: u8 = v20 & v22
+                let v24: u8 = v20 | v21
+                let v25: u8 = if v2 { v24 } else { v23 }
+                let v26: u32 = v6 << 8u32
+                let v27: u32 = v25.to_u32()
+                let v28: u32 = v26 | v27
+                let v29: u16 = v28.to_u16()
+                let v30: u16 = v29 | 32768u16
+                v31 = Kernel.call_mv88e6xxx_g2_write_2(v0_chip, 26u32, v30)
+                continue(32, 18)
+            }
+            32 => {
+                let t33: u32 = match prev { 18 => v31, 16 => v17, _ => 0 }
+                let v33: u32 = t33
+                return v33
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_mv88e6352_g2_scratch_gpio_get_pctl(v0_chip: u64, v1_pin: u32, v2_func: u64) -> u32 needs { Kernel } {
+    let v4: u64 = 0
+    let v9: u32 = 0
+    let v12: u32 = 0
+    let v15_err: u32 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                v4 = Kernel.stack_i16(1u32)
+                Kernel.call_llvm_lifetime_start_p0(2u64, v4)
+                let v5: u16 = v1_pin.to_u16()
+                let v6: u16 = v5 << 7u16
+                let v7: u16 = v6 & 65280u16
+                let v8: u16 = v7 + 26624u16
+                v9 = Kernel.call_mv88e6xxx_g2_write(v0_chip, 26u32, v8)
+                let v10: bool = v9 == 0u32
+                if v10 { continue(11, 3) } else { continue(14, 3) }
+            }
+            11 => {
+                Kernel.write_i16(0u16, v4)
+                v12 = Kernel.call_mv88e6xxx_g2_read(v0_chip, 26u32, v4)
+                let v13: bool = v12 == 0u32
+                if v13 { continue(16, 11) } else { continue(14, 11) }
+            }
+            14 => {
+                let t15: u32 = match prev { 11 => v12, 3 => v9, _ => 0 }
+                v15_err = t15
+                Kernel.call_llvm_lifetime_end_p0(2u64, v4)
+                continue(24, 14)
+            }
+            16 => {
+                let v17: u16 = Kernel.read_i16(v4)
+                Kernel.call_llvm_lifetime_end_p0(2u64, v4)
+                let v18: u32 = v1_pin << 2u32
+                let v19_offset: u32 = v18 & 4u32
+                let v20: u16 = v17 & 255u16
+                let v21: u32 = v20.to_u32()
+                let v22: u32 = v21 >> v19_offset
+                let v23: u32 = v22 & 7u32
+                Kernel.write_i32(v23, v2_func)
+                continue(24, 16)
+            }
+            24 => {
+                let t25: u32 = match prev { 16 => 0u32, 14 => v15_err, _ => 0 }
+                let v25: u32 = t25
+                return v25
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_mv88e6352_g2_scratch_gpio_set_pctl(v0_chip: u64, v1_pin: u32, v2_func: u32) -> u32 needs { Kernel } {
+    let v4: u64 = 0
+    let v6_reg: u32 = 0
+    let v9: u32 = 0
+    let v12: u32 = 0
+    let v15_err: u32 = 0
+    let v32: u32 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                v4 = Kernel.stack_i16(1u32)
+                let v5: u32 = v1_pin >> 1u32
+                v6_reg = v5 + 104u32
+                Kernel.call_llvm_lifetime_start_p0(2u64, v4)
+                let v7: u16 = v6_reg.to_u16()
+                let v8: u16 = v7 << 8u16
+                v9 = Kernel.call_mv88e6xxx_g2_write(v0_chip, 26u32, v8)
+                let v10: bool = v9 == 0u32
+                if v10 { continue(11, 3) } else { continue(14, 3) }
+            }
+            11 => {
+                Kernel.write_i16(0u16, v4)
+                v12 = Kernel.call_mv88e6xxx_g2_read(v0_chip, 26u32, v4)
+                let v13: bool = v12 == 0u32
+                if v13 { continue(16, 11) } else { continue(14, 11) }
+            }
+            14 => {
+                let t15: u32 = match prev { 11 => v12, 3 => v9, _ => 0 }
+                v15_err = t15
+                Kernel.call_llvm_lifetime_end_p0(2u64, v4)
+                continue(33, 14)
+            }
+            16 => {
+                let v17: u16 = Kernel.read_i16(v4)
+                Kernel.call_llvm_lifetime_end_p0(2u64, v4)
+                let v18: u32 = v1_pin << 2u32
+                let v19_offset: u32 = v18 & 4u32
+                let v20: u32 = 7u32 << v19_offset
+                let v21: u32 = v17.to_u32()
+                let v22: u32 = v20 ^ 4294967295u32
+                let v23: u32 = v21 & v22
+                let v24: u32 = v20 & v2_func
+                let v25: u32 = v24 << v19_offset
+                let v26: u32 = v23 | v25
+                let v27: u32 = v6_reg << 8u32
+                let v28: u32 = v26 & 255u32
+                let v29: u32 = v28 | v27
+                let v30: u16 = v29.to_u16()
+                let v31: u16 = v30 | 32768u16
+                v32 = Kernel.call_mv88e6xxx_g2_write_2(v0_chip, 26u32, v31)
+                continue(33, 16)
+            }
+            33 => {
+                let t34: u32 = match prev { 16 => v32, 14 => v15_err, _ => 0 }
+                let v34: u32 = t34
+                return v34
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_mv88e6390_g2_scratch_gpio_set_smi(v0_chip: u64, v1: bool) -> u32 needs { Kernel } {
+    let v3: u64 = 0
+    let v4: u64 = 0
+    let v5: u64 = 0
+    let v6: u32 = 0
+    let v9: u32 = 0
+    let v12_err: u32 = 0
+    let v20: u32 = 0
+    let v23: u32 = 0
+    let v26_err: u32 = 0
+    let v28: u16 = 0
+    let v29: u32 = 0
+    let v32: u32 = 0
+    let v35_err: u32 = 0
+    let v44: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = Kernel.stack_i16(1u32)
+                v4 = Kernel.stack_i16(1u32)
+                v5 = Kernel.stack_i16(1u32)
+                Kernel.call_llvm_lifetime_start_p0(2u64, v5)
+                v6 = Kernel.call_mv88e6xxx_g2_write(v0_chip, 26u32, 29184u16)
+                let v7: bool = v6 == 0u32
+                if v7 { continue(8, 2) } else { continue(11, 2) }
+            }
+            8 => {
+                Kernel.write_i16(0u16, v5)
+                v9 = Kernel.call_mv88e6xxx_g2_read(v0_chip, 26u32, v5)
+                let v10: bool = v9 == 0u32
+                if v10 { continue(13, 8) } else { continue(11, 8) }
+            }
+            11 => {
+                let t12: u32 = match prev { 8 => v9, 2 => v6, _ => 0 }
+                v12_err = t12
+                Kernel.call_llvm_lifetime_end_p0(2u64, v5)
+                continue(45, 11)
+            }
+            13 => {
+                let v14: u16 = Kernel.read_i16(v5)
+                let v15_val: u8 = v14.to_u8()
+                Kernel.call_llvm_lifetime_end_p0(2u64, v5)
+                let v16_p0_mode: u8 = v15_val & 15u8
+                let v17: u8 = v16_p0_mode + 255u8
+                let v18: bool = v17 < 2u8
+                if v18 { continue(45, 13) } else { continue(19, 13) }
+            }
+            19 => {
+                Kernel.call_llvm_lifetime_start_p0(2u64, v4)
+                v20 = Kernel.call_mv88e6xxx_g2_write_2(v0_chip, 26u32, 28928u16)
+                let v21: bool = v20 == 0u32
+                if v21 { continue(22, 19) } else { continue(25, 19) }
+            }
+            22 => {
+                Kernel.write_i16(0u16, v4)
+                v23 = Kernel.call_mv88e6xxx_g2_read(v0_chip, 26u32, v4)
+                let v24: bool = v23 == 0u32
+                if v24 { continue(27, 22) } else { continue(25, 22) }
+            }
+            25 => {
+                let t26: u32 = match prev { 22 => v23, 19 => v20, _ => 0 }
+                v26_err = t26
+                Kernel.call_llvm_lifetime_end_p0(2u64, v4)
+                continue(45, 25)
+            }
+            27 => {
+                v28 = Kernel.read_i16(v4)
+                Kernel.call_llvm_lifetime_end_p0(2u64, v4)
+                Kernel.call_llvm_lifetime_start_p0(2u64, v3)
+                v29 = Kernel.call_mv88e6xxx_g2_write_2(v0_chip, 26u32, 512u16)
+                let v30: bool = v29 == 0u32
+                if v30 { continue(31, 27) } else { continue(34, 27) }
+            }
+            31 => {
+                Kernel.write_i16(0u16, v3)
+                v32 = Kernel.call_mv88e6xxx_g2_read(v0_chip, 26u32, v3)
+                let v33: bool = v32 == 0u32
+                if v33 { continue(36, 31) } else { continue(34, 31) }
+            }
+            34 => {
+                let t35: u32 = match prev { 31 => v32, 27 => v29, _ => 0 }
+                v35_err = t35
+                Kernel.call_llvm_lifetime_end_p0(2u64, v3)
+                continue(45, 34)
+            }
+            36 => {
+                let v37: u16 = Kernel.read_i16(v3)
+                Kernel.call_llvm_lifetime_end_p0(2u64, v3)
+                let v38: u16 = v28 & 4u16
+                let v39: bool = v38 == 0u16
+                let v40: bool = v1 != v39
+                let v41: u16 = v37 & 127u16
+                let v42: u16 = if v40 { 33408u16 } else { 33280u16 }
+                let v43: u16 = v42 | v41
+                v44 = Kernel.call_mv88e6xxx_g2_write_2(v0_chip, 26u32, v43)
+                continue(45, 36)
+            }
+            45 => {
+                let t46: u32 = match prev { 36 => v44, 13 => 4294967280u32, 11 => v12_err, 25 => v26_err, 34 => v35_err, _ => 0 }
+                let v46: u32 = t46
+                return v46
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_mv88e6393x_g2_scratch_gpio_set_smi(v0_chip: u64, v1: bool) -> u32 needs { Kernel } {
+    let v3: u64 = 0
+    let v4: u32 = 0
+    let v7: u32 = 0
+    let v10_err: u32 = 0
+    let v16: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = Kernel.stack_i16(1u32)
+                Kernel.call_llvm_lifetime_start_p0(2u64, v3)
+                v4 = Kernel.call_mv88e6xxx_g2_write(v0_chip, 26u32, 512u16)
+                let v5: bool = v4 == 0u32
+                if v5 { continue(6, 2) } else { continue(9, 2) }
+            }
+            6 => {
+                Kernel.write_i16(0u16, v3)
+                v7 = Kernel.call_mv88e6xxx_g2_read(v0_chip, 26u32, v3)
+                let v8: bool = v7 == 0u32
+                if v8 { continue(11, 6) } else { continue(9, 6) }
+            }
+            9 => {
+                let t10: u32 = match prev { 6 => v7, 2 => v4, _ => 0 }
+                v10_err = t10
+                Kernel.call_llvm_lifetime_end_p0(2u64, v3)
+                continue(17, 9)
+            }
+            11 => {
+                let v12: u16 = Kernel.read_i16(v3)
+                Kernel.call_llvm_lifetime_end_p0(2u64, v3)
+                let v13: u16 = v12 & 127u16
+                let v14: u16 = if v1 { 33280u16 } else { 33408u16 }
+                let v15: u16 = v14 | v13
+                v16 = Kernel.call_mv88e6xxx_g2_write_2(v0_chip, 26u32, v15)
+                continue(17, 11)
+            }
+            17 => {
+                let t18: u32 = match prev { 11 => v16, 9 => v10_err, _ => 0 }
+                let v18: u32 = t18
+                return v18
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_mv88e6352_g2_cache_global_scratch_config3(v0_chip: u64) -> u32 needs { Kernel } {
+    let v2: u64 = 0
+    let v3: u32 = 0
+    let v6: u32 = 0
+    let v9_err: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2 = Kernel.stack_i16(1u32)
+                Kernel.call_llvm_lifetime_start_p0(2u64, v2)
+                v3 = Kernel.call_mv88e6xxx_g2_write(v0_chip, 26u32, 29440u16)
+                let v4: bool = v3 == 0u32
+                if v4 { continue(5, 1) } else { continue(8, 1) }
+            }
+            5 => {
+                Kernel.write_i16(0u16, v2)
+                v6 = Kernel.call_mv88e6xxx_g2_read(v0_chip, 26u32, v2)
+                let v7: bool = v6 == 0u32
+                if v7 { continue(10, 5) } else { continue(8, 5) }
+            }
+            8 => {
+                let t9: u32 = match prev { 5 => v6, 1 => v3, _ => 0 }
+                v9_err = t9
+                Kernel.call_llvm_lifetime_end_p0(2u64, v2)
+                continue(14, 8)
+            }
+            10 => {
+                let v11: u16 = Kernel.read_i16(v2)
+                let v12_config3: u8 = v11.to_u8()
+                Kernel.call_llvm_lifetime_end_p0(2u64, v2)
+                let v13: u64 = Kernel.offset_i8(v0_chip, 16984u64)
+                Kernel.write_i8_2(v12_config3, v13)
+                continue(14, 10)
+            }
+            14 => {
+                let t15: u32 = match prev { 10 => 0u32, 8 => v9_err, _ => 0 }
+                let v15: u32 = t15
+                return v15
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_mv88e6352_g2_scratch_port_has_serdes(v0_chip: u64, v1_port: u32) -> u32 needs { Kernel } {
+    let v3: u64 = Kernel.offset_i8(v0_chip, 16984u64)
+    let v4: u8 = Kernel.read_i8_2(v3)
+    let v5: u8 = v4 & 2u8
+    let v6: bool = v5 == 0u8
+    let v7_p: u32 = if v6 { 4u32 } else { 5u32 }
+    let v8: bool = v1_port == v7_p
+    let v9: u32 = Kernel.op_zext_i32(v8)
+    return v9
+}
+

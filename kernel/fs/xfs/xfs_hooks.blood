@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (c) 2022-2024 Oracle.  All Rights Reserved.
+// Author: Darrick J. Wong <djwong@kernel.org>
+// fs/xfs/xfs_hooks.c
+
+namespace unit_463cb5f0b94057fb
+
+extern service Kernel {
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn addr_xfs_hooks_init_key() -> u64 = "bk_addr_xfs_hooks_init_key"
+    fn call_init_rwsem(a0: u64, a1: u64, a2: u64) = "bk_call_init_rwsem"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn const_null() -> u64 = "bk_const_null"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn call_blocking_notifier_chain_register(a0: u64, a1: u64) -> u32 = "bk_call_blocking_notifier_chain_register"
+    fn call_blocking_notifier_chain_unregister(a0: u64, a1: u64) -> u32 = "bk_call_blocking_notifier_chain_unregister"
+    fn call_blocking_notifier_call_chain(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_blocking_notifier_call_chain"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_xfs_hooks_init_key: Fill = Fill.zero
+pub const init_str: str = "&(&chain->head)->rwsem\x00"
+
+@overflow(wrap)
+pub fn k_xfs_hooks_init(v0_chain: u64) needs { Kernel } {
+    Kernel.call_init_rwsem(v0_chain, Kernel.addr_str(), Kernel.addr_xfs_hooks_init_key())
+    let v2: u64 = Kernel.offset_i8(v0_chain, 32u64)
+    Kernel.write_ptr(Kernel.const_null(), v2)
+    return
+}
+
+@overflow(wrap)
+pub fn k_xfs_hooks_add(v0_chain: u64, v1_hook: u64) -> u32 needs { Kernel } {
+    let v3: u32 = Kernel.call_blocking_notifier_chain_register(v0_chain, v1_hook)
+    return v3
+}
+
+@overflow(wrap)
+pub fn k_xfs_hooks_del(v0_chain: u64, v1_hook: u64) needs { Kernel } {
+    let v3: u32 = Kernel.call_blocking_notifier_chain_unregister(v0_chain, v1_hook)
+    return
+}
+
+@overflow(wrap)
+pub fn k_xfs_hooks_call(v0_chain: u64, v1_val: u64, v2_priv: u64) -> u32 needs { Kernel } {
+    let v4: u32 = Kernel.call_blocking_notifier_call_chain(v0_chain, v1_val, v2_priv)
+    return v4
+}
+

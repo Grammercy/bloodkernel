@@ -1,0 +1,505 @@
+// SPDX-License-Identifier: GPL-2.0
+// Early serial console for 8250/16550 devices
+//
+// (c) Copyright 2004 Hewlett-Packard Development Company, L.P.
+// 	Bjorn Helgaas <bjorn.helgaas@hp.com>
+//
+// Based on the 8250.c serial driver, Copyright (C) 2001 Russell King,
+// and on early_printk.c by Andi Kleen.
+//
+// This is for use before the serial driver has initialized, in
+// particular, before the UARTs have been discovered and named.
+// Instead of specifying the console device as, e.g., "ttyS0",
+// we locate the device directly by its MMIO or I/O port address.
+//
+// The user can specify the device directly, e.g.,
+// 	earlycon=uart8250,io,0x3f8,9600n8
+// 	earlycon=uart8250,mmio,0xff5e0000,115200n8
+// 	earlycon=uart8250,mmio32,0xff5e0000,115200n8
+// or
+// 	console=uart8250,io,0x3f8,9600n8
+// 	console=uart8250,mmio,0xff5e0000,115200n8
+// 	console=uart8250,mmio32,0xff5e0000,115200n8
+// drivers/tty/serial/8250/8250_early.c
+
+namespace unit_fbfe9bb51199b728
+
+pub const text_asm_movb_1_0: str = "movb $$1,$$0"
+pub const text_asm_movw_1_0: str = "movw $$1,$$0"
+pub const text_asm_movl_1_0: str = "movl $$1,$$0"
+pub const text_asm_inb_1_w_0_b: str = "inb $${1:w}, $${0:b}"
+pub const text_asm_movb_0_1: str = "movb $$0,$$1"
+pub const text_asm_movw_0_1: str = "movw $$0,$$1"
+pub const text_asm_movl_0_1: str = "movl $$0,$$1"
+pub const text_asm_outb_0_b_1_w: str = "outb $${0:b}, $${1:w}"
+pub const text_asm_pause: str = "pause"
+
+extern service Kernel {
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn const_null() -> u64 = "bk_const_null"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn call_serial8250_early_in(a0: u64, a1: u32) -> u32 = "bk_call_serial8250_early_in"
+    fn call_serial8250_early_out(a0: u64, a1: u32, a2: u32) = "bk_call_serial8250_early_out"
+    fn call_init_port(a0: u64) = "bk_call_init_port"
+    fn addr_early_serial8250_write() -> u64 = "bk_addr_early_serial8250_write"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn read_i32_2(a0: u64) -> u32 = "bk_read_i32_2"
+    fn op_sext_i64(a0: u32) -> u64 = "bk_op_sext_i64"
+    fn asm_movb_1_0(a0: u64) -> u8 = "bk_asm_movb_1_0"
+    fn asm_movw_1_0(a0: u64) -> u16 = "bk_asm_movw_1_0"
+    fn asm_movl_1_0(a0: u64) -> u32 = "bk_asm_movl_1_0"
+    fn call_ioread32be(a0: u64) -> u32 = "bk_call_ioread32be"
+    fn asm_inb_1_w_0_b(a0: u16) -> u8 = "bk_asm_inb_1_w_0_b"
+    fn asm_movb_0_1(a0: u8, a1: u64) = "bk_asm_movb_0_1"
+    fn asm_movw_0_1(a0: u16, a1: u64) = "bk_asm_movw_0_1"
+    fn asm_movl_0_1(a0: u32, a1: u64) = "bk_asm_movl_0_1"
+    fn call_iowrite32be(a0: u32, a1: u64) = "bk_call_iowrite32be"
+    fn asm_outb_0_b_1_w(a0: u8, a1: u16) = "bk_asm_outb_0_b_1_w"
+    fn addr_serial_putc() -> u64 = "bk_addr_serial_putc"
+    fn call_uart_console_write(a0: u64, a1: u64, a2: u32, a3: u64) = "bk_call_uart_console_write"
+    fn op_ptrtoint_i64(a0: u64) -> u64 = "bk_op_ptrtoint_i64"
+    fn op_inttoptr_ptr(a0: u64) -> u64 = "bk_op_inttoptr_ptr"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+    fn const_poison() -> u64 = "bk_const_poison"
+    fn call_early_serial8250_setup(a0: u64, a1: u64) -> u32 = "bk_call_early_serial8250_setup"
+    fn call_iowrite32be_2(a0: u32, a1: u64) = "bk_call_iowrite32be_2"
+    fn asm_pause() = "bk_asm_pause"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_unique_id_earlycon_uart8250_430: (str, u8, Fill, str) = ("uart8250\x00\x00\x00\x00\x00\x00\x00", 0, Fill.zero, "early_serial8250_setup")
+pub const init_unique_id_earlycon_uart_431: (str, u8, Fill, str) = ("uart\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 0, Fill.zero, "early_serial8250_setup")
+pub const init_unique_id_earlycon_ns16550_432: (str, u8, str, str) = ("ns16550\x00\x00\x00\x00\x00\x00\x00\x00", 0, "ns16550\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", "early_serial8250_setup")
+pub const init_unique_id_earlycon_ns16550a_433: (str, u8, str, str) = ("ns16550a\x00\x00\x00\x00\x00\x00\x00", 0, "ns16550a\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", "early_serial8250_setup")
+pub const init_unique_id_earlycon_uart_434: (str, u8, str, str) = ("uart\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 0, "nvidia\x2Ctegra20-uart\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", "early_serial8250_setup")
+pub const init_unique_id_earlycon_uart_435: (str, u8, str, str) = ("uart\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 0, "snps\x2Cdw-apb-uart\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", "early_serial8250_setup")
+pub const init_unique_id_earlycon_uart_436: (str, u8, str, str) = ("uart\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 0, "intel\x2Cxscale-uart\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", "early_serial8250_xscale_setup")
+pub const init_unique_id_earlycon_uart_437: (str, u8, str, str) = ("uart\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 0, "mrvl\x2Cmmp-uart\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", "early_serial8250_rs2_setup")
+pub const init_unique_id_earlycon_uart_438: (str, u8, str, str) = ("uart\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 0, "mrvl\x2Cpxa-uart\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", "early_serial8250_rs2_setup")
+
+@overflow(wrap)
+pub fn k_early_serial8250_setup(v0_device: u64, v1: u64) -> u32 needs { Kernel } {
+    let v3_port: u64 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3_port = Kernel.offset_i8(v0_device, 8u64)
+                let v4: u64 = Kernel.offset_i8(v0_device, 24u64)
+                let v5: u64 = Kernel.read_ptr(v4)
+                let v6: bool = v5 == Kernel.const_null()
+                if v6 { continue(7, 2) } else { continue(11, 2) }
+            }
+            7 => {
+                let v8: u64 = Kernel.offset_i8(v0_device, 16u64)
+                let v9: u64 = Kernel.read_i64(v8)
+                let v10: bool = v9 == 0u64
+                if v10 { continue(24, 7) } else { continue(11, 7) }
+            }
+            11 => {
+                let v12: u64 = Kernel.offset_i8(v0_device, 592u64)
+                let v13: u32 = Kernel.read_i32(v12)
+                let v14: bool = v13 == 0u32
+                if v14 { continue(15, 11) } else { continue(18, 11) }
+            }
+            15 => {
+                let v16_ier: u32 = Kernel.call_serial8250_early_in(v3_port, 1u32)
+                let v17: u32 = v16_ier & 64u32
+                Kernel.call_serial8250_early_out(v3_port, 1u32, v17)
+                continue(19, 15)
+            }
+            18 => {
+                Kernel.call_init_port(v0_device)
+                continue(19, 18)
+            }
+            19 => {
+                let v20: u64 = Kernel.read_ptr(v0_device)
+                let v21: u64 = Kernel.offset_i8(v20, 16u64)
+                Kernel.write_ptr(Kernel.addr_early_serial8250_write(), v21)
+                let v22: u64 = Kernel.read_ptr(v0_device)
+                let v23: u64 = Kernel.offset_i8(v22, 24u64)
+                Kernel.write_ptr(Kernel.const_null(), v23)
+                continue(24, 19)
+            }
+            24 => {
+                let t25: u32 = match prev { 19 => 0u32, 7 => 4294967277u32, _ => 0 }
+                let v25: u32 = t25
+                return v25
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_serial8250_early_in(v0_port: u64, v1_offset: u32) -> u32 needs { Kernel } {
+    let v6_offset: u32 = 0
+    let v15: u32 = 0
+    let v22: u32 = 0
+    let v28: u32 = 0
+    let v34: u32 = 0
+    let v42: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3: u64 = Kernel.offset_i8(v0_port, 217u64)
+                let v4: u8 = Kernel.read_i8(v3)
+                let v5: u32 = v4.to_u32()
+                v6_offset = v1_offset << v5
+                let v7: u64 = Kernel.offset_i8(v0_port, 220u64)
+                let v8: u32 = Kernel.read_i32_2(v7)
+                match v8 {
+                    2 => continue(9, 2)
+                    7 => continue(16, 2)
+                    3 => continue(23, 2)
+                    6 => continue(29, 2)
+                    0 => continue(35, 2)
+                    _ => continue(43, 2)
+                }
+            }
+            9 => {
+                let v10: u64 = Kernel.offset_i8(v0_port, 16u64)
+                let v11: u64 = Kernel.read_ptr(v10)
+                let v12: u64 = Kernel.op_sext_i64(v6_offset)
+                let v13: u64 = Kernel.offset_i8(v11, v12)
+                let v14: u8 = Kernel.asm_movb_1_0(v13)
+                v15 = v14.to_u32()
+                continue(43, 9)
+            }
+            16 => {
+                let v17: u64 = Kernel.offset_i8(v0_port, 16u64)
+                let v18: u64 = Kernel.read_ptr(v17)
+                let v19: u64 = Kernel.op_sext_i64(v6_offset)
+                let v20: u64 = Kernel.offset_i8(v18, v19)
+                let v21: u16 = Kernel.asm_movw_1_0(v20)
+                v22 = v21.to_u32()
+                continue(43, 16)
+            }
+            23 => {
+                let v24: u64 = Kernel.offset_i8(v0_port, 16u64)
+                let v25: u64 = Kernel.read_ptr(v24)
+                let v26: u64 = Kernel.op_sext_i64(v6_offset)
+                let v27: u64 = Kernel.offset_i8(v25, v26)
+                v28 = Kernel.asm_movl_1_0(v27)
+                continue(43, 23)
+            }
+            29 => {
+                let v30: u64 = Kernel.offset_i8(v0_port, 16u64)
+                let v31: u64 = Kernel.read_ptr(v30)
+                let v32: u64 = Kernel.op_sext_i64(v6_offset)
+                let v33: u64 = Kernel.offset_i8(v31, v32)
+                v34 = Kernel.call_ioread32be(v33)
+                continue(43, 29)
+            }
+            35 => {
+                let v36: u64 = Kernel.offset_i8(v0_port, 8u64)
+                let v37: u64 = Kernel.read_i64(v36)
+                let v38: u64 = v6_offset.to_u64()
+                let v39: u64 = v37 + v38
+                let v40: u16 = v39.to_u16()
+                let v41: u8 = Kernel.asm_inb_1_w_0_b(v40)
+                v42 = v41.to_u32()
+                continue(43, 35)
+            }
+            43 => {
+                let t44: u32 = match prev { 9 => v15, 16 => v22, 23 => v28, 29 => v34, 35 => v42, 2 => 0u32, _ => 0 }
+                let v44: u32 = t44
+                return v44
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_serial8250_early_out(v0_port: u64, v1_offset: u32, v2_value: u32) needs { Kernel } {
+    let v7_offset: u32 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                let v4: u64 = Kernel.offset_i8(v0_port, 217u64)
+                let v5: u8 = Kernel.read_i8(v4)
+                let v6: u32 = v5.to_u32()
+                v7_offset = v1_offset << v6
+                let v8: u64 = Kernel.offset_i8(v0_port, 220u64)
+                let v9: u32 = Kernel.read_i32_2(v8)
+                match v9 {
+                    2 => continue(10, 3)
+                    7 => continue(16, 3)
+                    3 => continue(22, 3)
+                    6 => continue(27, 3)
+                    0 => continue(32, 3)
+                    _ => continue(39, 3)
+                }
+            }
+            10 => {
+                let v11: u8 = v2_value.to_u8()
+                let v12: u64 = Kernel.offset_i8(v0_port, 16u64)
+                let v13: u64 = Kernel.read_ptr(v12)
+                let v14: u64 = Kernel.op_sext_i64(v7_offset)
+                let v15: u64 = Kernel.offset_i8(v13, v14)
+                Kernel.asm_movb_0_1(v11, v15)
+                continue(39, 10)
+            }
+            16 => {
+                let v17: u16 = v2_value.to_u16()
+                let v18: u64 = Kernel.offset_i8(v0_port, 16u64)
+                let v19: u64 = Kernel.read_ptr(v18)
+                let v20: u64 = Kernel.op_sext_i64(v7_offset)
+                let v21: u64 = Kernel.offset_i8(v19, v20)
+                Kernel.asm_movw_0_1(v17, v21)
+                continue(39, 16)
+            }
+            22 => {
+                let v23: u64 = Kernel.offset_i8(v0_port, 16u64)
+                let v24: u64 = Kernel.read_ptr(v23)
+                let v25: u64 = Kernel.op_sext_i64(v7_offset)
+                let v26: u64 = Kernel.offset_i8(v24, v25)
+                Kernel.asm_movl_0_1(v2_value, v26)
+                continue(39, 22)
+            }
+            27 => {
+                let v28: u64 = Kernel.offset_i8(v0_port, 16u64)
+                let v29: u64 = Kernel.read_ptr(v28)
+                let v30: u64 = Kernel.op_sext_i64(v7_offset)
+                let v31: u64 = Kernel.offset_i8(v29, v30)
+                Kernel.call_iowrite32be(v2_value, v31)
+                continue(39, 27)
+            }
+            32 => {
+                let v33: u8 = v2_value.to_u8()
+                let v34: u64 = Kernel.offset_i8(v0_port, 8u64)
+                let v35: u64 = Kernel.read_i64(v34)
+                let v36: u64 = v7_offset.to_u64()
+                let v37: u64 = v35 + v36
+                let v38: u16 = v37.to_u16()
+                Kernel.asm_outb_0_b_1_w(v33, v38)
+                continue(39, 32)
+            }
+            39 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_init_port(v0_device: u64) needs { Kernel } {
+    let v2_port: u64 = 0
+    let v6_x: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2_port = Kernel.offset_i8(v0_device, 8u64)
+                Kernel.call_serial8250_early_out(v2_port, 3u32, 3u32)
+                let v3_ier: u32 = Kernel.call_serial8250_early_in(v2_port, 1u32)
+                let v4: u32 = v3_ier & 64u32
+                Kernel.call_serial8250_early_out(v2_port, 1u32, v4)
+                Kernel.call_serial8250_early_out(v2_port, 2u32, 0u32)
+                Kernel.call_serial8250_early_out(v2_port, 4u32, 3u32)
+                let v5: u64 = Kernel.offset_i8(v0_device, 216u64)
+                v6_x = Kernel.read_i32(v5)
+                let v7: bool = v6_x == 0u32
+                if v7 { continue(21, 1) } else { continue(8, 1) }
+            }
+            8 => {
+                let v9: u64 = Kernel.offset_i8(v0_device, 592u64)
+                let v10: u32 = Kernel.read_i32(v9)
+                let v11_d: u32 = v10 << 4u32
+                let v12: u32 = v11_d >> 1u32
+                let v13: u32 = v12 + v6_x
+                let v14_divisor: u32 = v13 / v11_d
+                let v15_c: u32 = Kernel.call_serial8250_early_in(v2_port, 3u32)
+                let v16: u32 = v15_c & 127u32
+                let v17: u32 = v16 | 128u32
+                Kernel.call_serial8250_early_out(v2_port, 3u32, v17)
+                let v18: u32 = v14_divisor & 255u32
+                Kernel.call_serial8250_early_out(v2_port, 0u32, v18)
+                let v19: u32 = v14_divisor >> 8u32
+                let v20: u32 = v19 & 255u32
+                Kernel.call_serial8250_early_out(v2_port, 1u32, v20)
+                Kernel.call_serial8250_early_out(v2_port, 3u32, v16)
+                continue(21, 8)
+            }
+            21 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_early_serial8250_write(v0_console: u64, v1_s: u64, v2_count: u32) needs { Kernel } {
+    let v4: u64 = Kernel.offset_i8(v0_console, 104u64)
+    let v5_device: u64 = Kernel.read_ptr(v4)
+    let v6_port: u64 = Kernel.offset_i8(v5_device, 8u64)
+    Kernel.call_uart_console_write(v6_port, v1_s, v2_count, Kernel.addr_serial_putc())
+    return
+}
+
+@overflow(wrap)
+pub fn k_early_serial8250_xscale_setup(v0_device: u64, v1: u64) -> u32 needs { Kernel } {
+    let v3: u64 = Kernel.offset_i8(v0_device, 24u64)
+    let v4: u64 = Kernel.read_ptr(v3)
+    let v5: u64 = Kernel.op_ptrtoint_i64(v4)
+    let v6: u64 = v5 & 18446744073709551612u64
+    let v7: u64 = Kernel.op_inttoptr_ptr(v6)
+    Kernel.write_ptr(v7, v3)
+    let v8: u64 = Kernel.offset_i8(v0_device, 225u64)
+    Kernel.write_i8(2u8, v8)
+    let v9: u32 = Kernel.call_early_serial8250_setup(v0_device, Kernel.const_poison())
+    return v9
+}
+
+@overflow(wrap)
+pub fn k_early_serial8250_rs2_setup(v0_device: u64, v1: u64) -> u32 needs { Kernel } {
+    let v3: u64 = Kernel.offset_i8(v0_device, 225u64)
+    Kernel.write_i8(2u8, v3)
+    let v4: u32 = Kernel.call_early_serial8250_setup(v0_device, Kernel.const_poison())
+    return v4
+}
+
+@overflow(wrap)
+pub fn k_serial_putc(v0_port: u64, v1_c: u8) needs { Kernel } {
+    let v3: u32 = 0
+    let v4: u64 = 0
+    let v5: u64 = 0
+    let v25: u64 = 0
+    let v26: u64 = 0
+    let v30: u32 = 0
+    let v37: u32 = 0
+    let v43: u32 = 0
+    let v48: u32 = 0
+    let v53: u32 = 0
+    let v60: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = v1_c.to_u32()
+                v4 = Kernel.offset_i8(v0_port, 217u64)
+                v5 = Kernel.offset_i8(v0_port, 220u64)
+                let v6: u32 = Kernel.read_i32_2(v5)
+                match v6 {
+                    2 => continue(7, 2)
+                    7 => continue(10, 2)
+                    3 => continue(14, 2)
+                    6 => continue(17, 2)
+                    0 => continue(20, 2)
+                    _ => continue(24, 2)
+                }
+            }
+            7 => {
+                let v8: u64 = Kernel.offset_i8(v0_port, 16u64)
+                let v9: u64 = Kernel.read_ptr(v8)
+                Kernel.asm_movb_0_1(v1_c, v9)
+                continue(24, 7)
+            }
+            10 => {
+                let v11: u16 = v1_c.to_u16()
+                let v12: u64 = Kernel.offset_i8(v0_port, 16u64)
+                let v13: u64 = Kernel.read_ptr(v12)
+                Kernel.asm_movw_0_1(v11, v13)
+                continue(24, 10)
+            }
+            14 => {
+                let v15: u64 = Kernel.offset_i8(v0_port, 16u64)
+                let v16: u64 = Kernel.read_ptr(v15)
+                Kernel.asm_movl_0_1(v3, v16)
+                continue(24, 14)
+            }
+            17 => {
+                let v18: u64 = Kernel.offset_i8(v0_port, 16u64)
+                let v19: u64 = Kernel.read_ptr(v18)
+                Kernel.call_iowrite32be_2(v3, v19)
+                continue(24, 17)
+            }
+            20 => {
+                let v21: u64 = Kernel.offset_i8(v0_port, 8u64)
+                let v22: u64 = Kernel.read_i64(v21)
+                let v23: u16 = v22.to_u16()
+                Kernel.asm_outb_0_b_1_w(v1_c, v23)
+                continue(24, 20)
+            }
+            24 => {
+                v25 = Kernel.offset_i8(v0_port, 8u64)
+                v26 = Kernel.offset_i8(v0_port, 16u64)
+                continue(27, 24)
+            }
+            27 => {
+                let v28: u8 = Kernel.read_i8(v4)
+                let v29: u32 = v28.to_u32()
+                v30 = 5u32 << v29
+                let v31: u32 = Kernel.read_i32_2(v5)
+                match v31 {
+                    2 => continue(32, 27)
+                    7 => continue(38, 27)
+                    3 => continue(44, 27)
+                    6 => continue(49, 27)
+                    0 => continue(54, 27)
+                    _ => continue(65, 27)
+                }
+            }
+            32 => {
+                let v33: u64 = Kernel.read_ptr(v26)
+                let v34: u64 = Kernel.op_sext_i64(v30)
+                let v35: u64 = Kernel.offset_i8(v33, v34)
+                let v36: u8 = Kernel.asm_movb_1_0(v35)
+                v37 = v36.to_u32()
+                continue(61, 32)
+            }
+            38 => {
+                let v39: u64 = Kernel.read_ptr(v26)
+                let v40: u64 = Kernel.op_sext_i64(v30)
+                let v41: u64 = Kernel.offset_i8(v39, v40)
+                let v42: u16 = Kernel.asm_movw_1_0(v41)
+                v43 = v42.to_u32()
+                continue(61, 38)
+            }
+            44 => {
+                let v45: u64 = Kernel.read_ptr(v26)
+                let v46: u64 = Kernel.op_sext_i64(v30)
+                let v47: u64 = Kernel.offset_i8(v45, v46)
+                v48 = Kernel.asm_movl_1_0(v47)
+                continue(61, 44)
+            }
+            49 => {
+                let v50: u64 = Kernel.read_ptr(v26)
+                let v51: u64 = Kernel.op_sext_i64(v30)
+                let v52: u64 = Kernel.offset_i8(v50, v51)
+                v53 = Kernel.call_ioread32be(v52)
+                continue(61, 49)
+            }
+            54 => {
+                let v55: u64 = Kernel.read_i64(v25)
+                let v56: u64 = v30.to_u64()
+                let v57: u64 = v55 + v56
+                let v58: u16 = v57.to_u16()
+                let v59: u8 = Kernel.asm_inb_1_w_0_b(v58)
+                v60 = v59.to_u32()
+                continue(61, 54)
+            }
+            61 => {
+                let t62: u32 = match prev { 32 => v37, 38 => v43, 44 => v48, 49 => v53, 54 => v60, _ => 0 }
+                let v62_status: u32 = t62
+                let v63: u32 = v62_status & 96u32
+                let v64: bool = v63 == 96u32
+                if v64 { continue(66, 61) } else { continue(65, 61) }
+            }
+            65 => {
+                Kernel.asm_pause()
+                continue(27, 65)
+            }
+            66 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+

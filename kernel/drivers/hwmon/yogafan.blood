@@ -1,0 +1,411 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// yoga_fan.c - Lenovo Yoga/Legion Fan Hardware Monitoring Driver
+//
+// Provides fan speed monitoring for Lenovo Yoga, Legion, and IdeaPad
+// laptops by interfacing with the Embedded Controller (EC) via ACPI.
+//
+// The driver implements a passive discrete-time first-order lag filter
+// with slew-rate limiting (RLLag). This addresses low-resolution
+// tachometer sampling in the EC by smoothing RPM readings based on
+// the time delta (dt) between userspace requests, ensuring physical
+// consistency without background task overhead or race conditions.
+// The filter implements multirate filtering with autoreset in case
+// of large sampling time.
+//
+// Copyright (C) 2021-2026 Sergio Melas <sergiomelas@gmail.com>
+// drivers/hwmon/yogafan.c
+
+namespace unit_40b371024a5b050e
+
+extern service Kernel {
+    fn stack_struct_platform_device_info(a0: u32) -> u64 = "bk_stack_struct_platform_device_info"
+    fn addr_mod_device_table_kmod_yogafan_dmi_yogafan_quirks() -> u64 = "bk_addr_mod_device_table_kmod_yogafan_dmi_yogafan_quirks"
+    fn call_dmi_check_system(a0: u64) -> u32 = "bk_call_dmi_check_system"
+    fn addr_yoga_fan_driver() -> u64 = "bk_addr_yoga_fan_driver"
+    fn addr_this_module() -> u64 = "bk_addr_this_module"
+    fn addr_str_14() -> u64 = "bk_addr_str_14"
+    fn call_platform_driver_register(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_platform_driver_register"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn call_llvm_memset_p0_i64(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn call_llvm_memset_p0_i64_2(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64_2"
+    fn call_platform_device_register_full(a0: u64) -> u64 = "bk_call_platform_device_register_full"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+    fn addr_yoga_fan_device() -> u64 = "bk_addr_yoga_fan_device"
+    fn const_inttoptr_i64_4096_to_ptr() -> u64 = "bk_const_inttoptr_i64_4096_to_ptr"
+    fn op_icmp_i1(a0: u64, a1: u64) -> bool = "bk_op_icmp_i1"
+    fn call_platform_driver_unregister(a0: u64) = "bk_call_platform_driver_unregister"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn op_ptrtoint_i64(a0: u64) -> u64 = "bk_op_ptrtoint_i64"
+    fn call_platform_device_unregister(a0: u64) = "bk_call_platform_device_unregister"
+    fn call_platform_driver_unregister_2(a0: u64) = "bk_call_platform_driver_unregister_2"
+    fn call_dmi_first_match(a0: u64) -> u64 = "bk_call_dmi_first_match"
+    fn const_null() -> u64 = "bk_const_null"
+    fn offset_i8_2(a0: u64, a1: u64) -> u64 = "bk_offset_i8_2"
+    fn call_devm_kmalloc(a0: u64, a1: u64, a2: u32) -> u64 = "bk_call_devm_kmalloc"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn read_i32_2(a0: u64) -> u32 = "bk_read_i32_2"
+    fn offset_2_x_ptr(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_2_x_ptr"
+    fn op_sext_i64(a0: u32) -> u64 = "bk_op_sext_i64"
+    fn offset_8_x_ptr(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_8_x_ptr"
+    fn call_acpi_get_handle(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_acpi_get_handle"
+    fn write_i32_2(a0: u32, a1: u64) = "bk_write_i32_2"
+    fn addr_yoga_fan_chip_info() -> u64 = "bk_addr_yoga_fan_chip_info"
+    fn call_devm_hwmon_device_register_with_info(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 = "bk_call_devm_hwmon_device_register_with_info"
+    fn stack_i64(a0: u32) -> u64 = "bk_stack_i64"
+    fn write_i64(a0: u64, a1: u64) = "bk_write_i64"
+    fn call_acpi_evaluate_integer(a0: u64, a1: u64, a2: u64, a3: u64) -> u32 = "bk_call_acpi_evaluate_integer"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn call_ktime_get_with_offset(a0: u32) -> u64 = "bk_call_ktime_get_with_offset"
+    fn offset_8_x_i64(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_8_x_i64"
+    fn op_sdiv_i64(a0: u64, a1: u64) -> u64 = "bk_op_sdiv_i64"
+    fn op_ashr_i64(a0: u64, a1: u64) -> u64 = "bk_op_ashr_i64"
+    fn call_llvm_smax_i64(a0: u64, a1: u64) -> u64 = "bk_call_llvm_smax_i64"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub fn init_mod_device_table_kmod_yogafan_dmi_yogafan_quirks() -> (u64, str, u8, str, u8, str, Fill, Fill, str, u64, str, u8, str, u8, str, Fill, Fill, str, u64, str, u8, str, u8, str, Fill, Fill, str, u64, str, u8, str, u8) { (0, ".str", 6, "LENOVO\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 12, "LOQ 15IAX9\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, "loq_15iax9_8bit_dual_cfg", 0, ".str.1", 6, "LENOVO\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 12, "XiaoXinPro-13ARE 2020\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, "xiaoxin_8bit_dual_cfg", 0, ".str.2", 6, "LENOVO\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 12, "IdeaPad 3 15ALC6\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, "ideapad_8bit_fan0_cfg", 0, ".str.3", 6, "LENOVO\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 12) }
+pub fn init_mod_device_table_kmod_yogafan_dmi_yogafan_quirks_at_32() -> (str, Fill, Fill, str, u64, str, u8, str, u8, str, Fill, Fill, str, u64, str, u8, str, u8, str, Fill, Fill, str, u64, str, u8, str, u8, str, Fill, Fill, str, u64) { ("Legion Pro 7 16AFR10H\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, "xiaoxin_8bit_dual_cfg", 0, ".str.4", 6, "LENOVO\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 12, "Yoga Pro 7 14IAH10\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, "loq_15iax9_8bit_dual_cfg", 0, ".str.5", 6, "LENOVO\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 12, "Yoga 7 16ARP8\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, "xiaoxin_8bit_dual_cfg", 0, ".str.6", 6, "LENOVO\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 12, "Yoga\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, "yoga_8bit_fans_cfg", 0) }
+pub fn init_mod_device_table_kmod_yogafan_dmi_yogafan_quirks_at_64() -> (str, u8, str, u8, str, Fill, Fill, str, u64, str, u8, str, u8, str, Fill, Fill, str, Fill) { (".str.7", 6, "LENOVO\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 12, "Legion\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, "legion_16bit_dual_cfg", 0, ".str.8", 6, "LENOVO\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 12, "IdeaPad\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, "ideapad_8bit_fan0_cfg", Fill.zero) }
+pub const init_unique_id_addressable_init_module_362: str = "init_module"
+pub const init_unique_id_addressable_cleanup_module_363: str = "cleanup_module"
+pub const init_unique_id_modinfo_364: str = "author=Sergio Melas <sergiomelas@gmail.com>\x00"
+pub const init_unique_id_modinfo_365: str = "description=Lenovo Yoga/Legion Fan Monitor Driver\x00"
+pub const init_unique_id_modinfo_366: str = "license=GPL\x00"
+pub const init_str: str = "Lenovo LOQ 15IAX9\x00"
+pub const init_loq_15iax9_8bit_dual_cfg: (u32, u32, str, str) = (100, 2, ".str.9", ".str.10")
+pub const init_str_1: str = "Lenovo XiaoXin Pro 13ARE 2020\x00"
+pub const init_xiaoxin_8bit_dual_cfg: (u32, u32, str, str) = (100, 2, ".str.11", ".str.12")
+pub const init_str_2: str = "Lenovo IdeaPad 3 15ALC6\x00"
+pub const init_ideapad_8bit_fan0_cfg: (u32, u32, str, u64) = (100, 1, ".str.13", 0)
+pub const init_str_3: str = "Lenovo Legion Pro 7 16AFR10H\x00"
+pub const init_str_4: str = "Lenovo Yoga Pro 7 14IAH10\x00"
+pub const init_str_5: str = "Lenovo Yoga 7 16ARP8\x00"
+pub const init_str_6: str = "Lenovo Yoga\x00"
+pub const init_yoga_8bit_fans_cfg: (u32, u32, str, u64) = (100, 1, ".str.11", 0)
+pub const init_str_7: str = "Lenovo Legion\x00"
+pub const init_legion_16bit_dual_cfg: (u32, u32, str, str) = (1, 2, ".str.11", ".str.12")
+pub const init_str_8: str = "Lenovo IdeaPad\x00"
+pub const init_str_9: str = "\x5C_SB.PC00.LPCB.EC0.FA1S\x00"
+pub const init_str_10: str = "\x5C_SB.PC00.LPCB.EC0.FA2S\x00"
+pub const init_str_11: str = "\x5C_SB.PCI0.LPC0.EC0.FANS\x00"
+pub const init_str_12: str = "\x5C_SB.PCI0.LPC0.EC0.FA2S\x00"
+pub const init_str_13: str = "\x5C_SB.PCI0.LPC0.EC0.FAN0\x00"
+pub const init_str_14: str = "yogafan\x00"
+pub const init_yoga_fan_device: u64 = 0
+pub const init_yoga_fan_driver: (str, u64, u64, u64, u64, str, u64, u64, u64, u8, Fill, u32, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, Fill, u64, u8, u8, Fill) = ("yoga_fan_probe", 0, 0, 0, 0, ".str.14", 0, 0, 0, 0, Fill.zero, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero, 0, 0, 0, Fill.zero)
+pub fn init_yoga_fan_chip_info() -> Vec<str> { ["yoga_fan_hwmon_ops", "yoga_fan_info"] }
+pub const init_yoga_fan_info: (str, u64) = (".compoundliteral.19", 0)
+pub const init_yoga_fan_hwmon_ops: (u16, Fill, str, str, u64, u64) = (0, Fill.zero, "yoga_fan_is_visible", "yoga_fan_read", 0, 0)
+pub fn init_compoundliteral() -> Vec<u32> { [2, 2, 2, 2, 2, 2, 2, 2, 0] }
+pub const init_compoundliteral_19: (u32, Fill, str) = (8, Fill.zero, ".compoundliteral")
+
+@overflow(wrap)
+pub fn k_init_module() -> u32 needs { Kernel } {
+    let v1: u64 = 0
+    let v5_ret: u32 = 0
+    let v16: u32 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                v1 = Kernel.stack_struct_platform_device_info(1u32)
+                let v2: u32 = Kernel.call_dmi_check_system(Kernel.addr_mod_device_table_kmod_yogafan_dmi_yogafan_quirks())
+                let v3: bool = v2 == 0u32
+                if v3 { continue(17, 0) } else { continue(4, 0) }
+            }
+            4 => {
+                v5_ret = Kernel.call_platform_driver_register(Kernel.addr_yoga_fan_driver(), Kernel.addr_this_module(), Kernel.addr_str_14())
+                let v6: bool = v5_ret == 0u32
+                if v6 { continue(7, 4) } else { continue(17, 4) }
+            }
+            7 => {
+                Kernel.call_llvm_lifetime_start_p0(96u64, v1)
+                let v8: u64 = Kernel.offset_i8(v1, 24u64)
+                Kernel.call_llvm_memset_p0_i64(v1, 0u8, 24u64, false)
+                Kernel.write_ptr(Kernel.addr_str_14(), v8)
+                let v9: u64 = Kernel.offset_i8(v1, 32u64)
+                Kernel.write_i32(4294967295u32, v9)
+                let v10: u64 = Kernel.offset_i8(v1, 36u64)
+                Kernel.call_llvm_memset_p0_i64_2(v10, 0u8, 60u64, false)
+                let v11: u64 = Kernel.call_platform_device_register_full(v1)
+                Kernel.call_llvm_lifetime_end_p0(96u64, v1)
+                Kernel.write_ptr(v11, Kernel.addr_yoga_fan_device())
+                let v12: bool = Kernel.op_icmp_i1(v11, Kernel.const_inttoptr_i64_4096_to_ptr())
+                if v12 { continue(13, 7) } else { continue(17, 7) }
+            }
+            13 => {
+                Kernel.call_platform_driver_unregister(Kernel.addr_yoga_fan_driver())
+                let v14: u64 = Kernel.read_ptr(Kernel.addr_yoga_fan_device())
+                let v15: u64 = Kernel.op_ptrtoint_i64(v14)
+                v16 = v15.to_u32()
+                continue(17, 13)
+            }
+            17 => {
+                let t18: u32 = match prev { 13 => v16, 0 => 4294967277u32, 4 => v5_ret, 7 => 0u32, _ => 0 }
+                let v18: u32 = t18
+                return v18
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_cleanup_module() needs { Kernel } {
+    let v1: u64 = Kernel.read_ptr(Kernel.addr_yoga_fan_device())
+    Kernel.call_platform_device_unregister(v1)
+    Kernel.call_platform_driver_unregister_2(Kernel.addr_yoga_fan_driver())
+    return
+}
+
+@overflow(wrap)
+pub fn k_yoga_fan_probe(v0_pdev: u64) -> u32 needs { Kernel } {
+    let v2_dmi_id: u64 = 0
+    let v6_cfg: u64 = 0
+    let v7: u64 = 0
+    let v8_data: u64 = 0
+    let v13: u64 = 0
+    let v17: u64 = 0
+    let v18: u64 = 0
+    let v20_i: u64 = 0
+    let v32_i: u64 = 0
+    let v41_hwmon_dev: u64 = 0
+    let v45: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2_dmi_id = Kernel.call_dmi_first_match(Kernel.addr_mod_device_table_kmod_yogafan_dmi_yogafan_quirks())
+                let v3: bool = v2_dmi_id == Kernel.const_null()
+                if v3 { continue(46, 1) } else { continue(4, 1) }
+            }
+            4 => {
+                let v5: u64 = Kernel.offset_i8_2(v2_dmi_id, 336u64)
+                v6_cfg = Kernel.read_ptr(v5)
+                v7 = Kernel.offset_i8_2(v0_pdev, 16u64)
+                v8_data = Kernel.call_devm_kmalloc(v7, 200u64, 3520u32)
+                let v9: bool = v8_data == Kernel.const_null()
+                if v9 { continue(46, 4) } else { continue(10, 4) }
+            }
+            10 => {
+                let v11: u32 = Kernel.read_i32(v6_cfg)
+                let v12: u64 = Kernel.offset_i8_2(v8_data, 192u64)
+                Kernel.write_i32(v11, v12)
+                v13 = Kernel.offset_i8_2(v6_cfg, 4u64)
+                let v14: u32 = Kernel.read_i32_2(v13)
+                let v15: bool = v14.to_i32() > 0u32.to_i32()
+                if v15 { continue(16, 10) } else { continue(36, 10) }
+            }
+            16 => {
+                v17 = Kernel.offset_i8_2(v6_cfg, 8u64)
+                v18 = Kernel.offset_i8_2(v8_data, 196u64)
+                continue(19, 16)
+            }
+            19 => {
+                let t20: u64 = match prev { 16 => 0u64, 31 => v32_i, _ => 0 }
+                v20_i = t20
+                let v21: u64 = Kernel.offset_2_x_ptr(v17, 0u64, v20_i)
+                let v22: u64 = Kernel.read_ptr(v21)
+                let v23: u32 = Kernel.read_i32_2(v18)
+                let v24: u64 = Kernel.op_sext_i64(v23)
+                let v25: u64 = Kernel.offset_8_x_ptr(v8_data, 0u64, v24)
+                let v26_status: u32 = Kernel.call_acpi_get_handle(Kernel.const_null(), v22, v25)
+                let v27: bool = v26_status == 0u32
+                if v27 { continue(28, 19) } else { continue(31, 19) }
+            }
+            28 => {
+                let v29: u32 = Kernel.read_i32_2(v18)
+                let v30: u32 = v29 + 1u32
+                Kernel.write_i32_2(v30, v18)
+                continue(31, 28)
+            }
+            31 => {
+                v32_i = v20_i + 1u64
+                let v33: u32 = Kernel.read_i32_2(v13)
+                let v34: u64 = Kernel.op_sext_i64(v33)
+                let v35: bool = v32_i.to_i64() < v34.to_i64()
+                if v35 { continue(19, 31) } else { continue(36, 31) }
+            }
+            36 => {
+                let v37: u64 = Kernel.offset_i8_2(v8_data, 196u64)
+                let v38: u32 = Kernel.read_i32_2(v37)
+                let v39: bool = v38 == 0u32
+                if v39 { continue(46, 36) } else { continue(40, 36) }
+            }
+            40 => {
+                v41_hwmon_dev = Kernel.call_devm_hwmon_device_register_with_info(v7, Kernel.addr_str_14(), v8_data, Kernel.addr_yoga_fan_chip_info(), Kernel.const_null())
+                let v42: bool = Kernel.op_icmp_i1(v41_hwmon_dev, Kernel.const_inttoptr_i64_4096_to_ptr())
+                if v42 { continue(43, 40) } else { continue(46, 40) }
+            }
+            43 => {
+                let v44: u64 = Kernel.op_ptrtoint_i64(v41_hwmon_dev)
+                v45 = v44.to_u32()
+                continue(46, 43)
+            }
+            46 => {
+                let t47: u32 = match prev { 1 => 4294967277u32, 4 => 4294967284u32, 36 => 4294967277u32, 43 => v45, 40 => 0u32, _ => 0 }
+                let v47: u32 = t47
+                return v47
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_yoga_fan_is_visible(v0: u64, v1_type: u32, v2: u32, v3_channel: u32) -> u16 needs { Kernel } {
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                let v5: bool = v1_type == 8u32
+                if v5 { continue(6, 4) } else { continue(10, 4) }
+            }
+            6 => {
+                let v7: u64 = Kernel.offset_i8_2(v0, 196u64)
+                let v8: u32 = Kernel.read_i32_2(v7)
+                let v9: bool = v3_channel.to_i32() < v8.to_i32()
+                if v9 { continue(11, 6) } else { continue(10, 6) }
+            }
+            10 => {
+                continue(11, 10)
+            }
+            11 => {
+                let t12: u16 = match prev { 10 => 0u16, 6 => 292u16, _ => 0 }
+                let v12: u16 = t12
+                return v12
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_yoga_fan_read(v0_dev: u64, v1_type: u32, v2_attr: u32, v3_channel: u32, v4_val: u64) -> u32 needs { Kernel } {
+    let v6: u64 = 0
+    let v8_data: u64 = 0
+    let v13: u64 = 0
+    let v23: u64 = 0
+    let v24: u64 = 0
+    let v26: u64 = 0
+    let v27: u64 = 0
+    let v28: u64 = 0
+    let v29: u64 = 0
+    let v44: u64 = 0
+    let v45: u64 = 0
+    let v68: u64 = 0
+    let v70: u64 = 0
+    loop (pc: u32 = 5, prev: u32 = 5) {
+        match pc {
+            5 => {
+                v6 = Kernel.stack_i64(1u32)
+                let v7: u64 = Kernel.offset_i8_2(v0_dev, 120u64)
+                v8_data = Kernel.read_ptr(v7)
+                Kernel.call_llvm_lifetime_start_p0(8u64, v6)
+                let v9: bool = v1_type != 8u32
+                let v10: bool = v2_attr != 1u32
+                let v11: bool = v9 || v10
+                if v11 { continue(73, 5) } else { continue(12, 5) }
+            }
+            12 => {
+                Kernel.write_i64(0u64, v6)
+                v13 = Kernel.op_sext_i64(v3_channel)
+                let v14: u64 = Kernel.offset_8_x_ptr(v8_data, 0u64, v13)
+                let v15: u64 = Kernel.read_ptr(v14)
+                let v16_status: u32 = Kernel.call_acpi_evaluate_integer(v15, Kernel.const_null(), Kernel.const_null(), v6)
+                let v17: bool = v16_status == 0u32
+                if v17 { continue(18, 12) } else { continue(73, 12) }
+            }
+            18 => {
+                let v19: u64 = Kernel.read_i64(v6)
+                let v20: u64 = Kernel.offset_i8_2(v8_data, 192u64)
+                let v21: u32 = Kernel.read_i32(v20)
+                let v22: u64 = Kernel.op_sext_i64(v21)
+                v23 = v19 * v22
+                v24 = Kernel.call_ktime_get_with_offset(1u32)
+                let v25: u64 = Kernel.offset_i8_2(v8_data, 128u64)
+                v26 = Kernel.offset_8_x_i64(v25, 0u64, v13)
+                v27 = Kernel.read_i64(v26)
+                v28 = v24 - v27
+                v29 = Kernel.op_sdiv_i64(v28, 1000000u64)
+                let v30: bool = v23.to_i64() < 50u64.to_i64()
+                if v30 { continue(31, 18) } else { continue(34, 18) }
+            }
+            31 => {
+                let v32: u64 = Kernel.offset_i8_2(v8_data, 64u64)
+                let v33: u64 = Kernel.offset_8_x_i64(v32, 0u64, v13)
+                Kernel.write_i64(0u64, v33)
+                continue(69, 31)
+            }
+            34 => {
+                let v35: bool = v27 == 0u64
+                let v36: bool = v28.to_i64() > 5000999999u64.to_i64()
+                let v37: bool = if v35 { true } else { v36 }
+                if v37 { continue(38, 34) } else { continue(41, 34) }
+            }
+            38 => {
+                let v39: u64 = Kernel.offset_i8_2(v8_data, 64u64)
+                let v40: u64 = Kernel.offset_8_x_i64(v39, 0u64, v13)
+                Kernel.write_i64(v23, v40)
+                continue(69, 38)
+            }
+            41 => {
+                let v42: bool = v28.to_i64() < 100000000u64.to_i64()
+                let v43: u64 = Kernel.offset_i8_2(v8_data, 64u64)
+                v44 = Kernel.offset_8_x_i64(v43, 0u64, v13)
+                v45 = Kernel.read_i64(v44)
+                if v42 { continue(71, 41) } else { continue(46, 41) }
+            }
+            46 => {
+                let v47: bool = v23 == v45
+                if v47 { continue(69, 46) } else { continue(48, 46) }
+            }
+            48 => {
+                let v49: u64 = v23 - v45
+                let v50: u32 = v29.to_u32()
+                let v51: u32 = v50 << 12u32
+                let v52: u32 = v50 + 1000u32
+                let v53: u32 = v51 / v52
+                let v54: u64 = v53.to_u64()
+                let v55: u64 = v49 * v54
+                let v56: u64 = Kernel.op_ashr_i64(v55, 12u64)
+                let v57: bool = v55 < 4096u64
+                let v58: bool = v49.to_i64() < 1u64.to_i64()
+                let v59: u64 = if v58 { 18446744073709551615u64 } else { 1u64 }
+                let v60: u64 = if v57 { v59 } else { v56 }
+                let v61: u32 = v50 * 1500u32
+                let v62: u32 = v61 / 1000u32
+                let v63: u64 = v62.to_u64()
+                let v64: bool = v60.to_i64() > v63.to_i64()
+                let v65: u64 = 0u64 - v63
+                let v66: u64 = Kernel.call_llvm_smax_i64(v60, v65)
+                let v67: u64 = if v64 { v63 } else { v66 }
+                v68 = v67 + v45
+                Kernel.write_i64(v68, v44)
+                continue(69, 48)
+            }
+            69 => {
+                let t70: u64 = match prev { 48 => v68, 46 => v23, 38 => v23, 31 => 0u64, _ => 0 }
+                v70 = t70
+                Kernel.write_i64(v24, v26)
+                continue(71, 69)
+            }
+            71 => {
+                let t72: u64 = match prev { 69 => v70, 41 => v45, _ => 0 }
+                let v72: u64 = t72
+                Kernel.write_i64(v72, v4_val)
+                continue(73, 71)
+            }
+            73 => {
+                let t74: u32 = match prev { 71 => 0u32, 5 => 4294967201u32, 12 => 4294967291u32, _ => 0 }
+                let v74: u32 = t74
+                Kernel.call_llvm_lifetime_end_p0(8u64, v6)
+                return v74
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

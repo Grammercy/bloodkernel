@@ -1,0 +1,413 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// ledtrig-cpu.c - LED trigger based on CPU activity
+//
+// This LED trigger will be registered for first 8 CPUs and named
+// as cpu0..cpu7. There's additional trigger called cpu that
+// is on when any CPU is active.
+//
+// If you want support for arbitrary number of CPUs, make it one trigger,
+// with additional sysfs file selecting which CPU to watch.
+//
+// It can be bound to any LED just like other triggers using either a
+// board file or via sysfs interface.
+//
+// An API named ledtrig_cpu is exported for any user, who want to add CPU
+// activity indication in their code.
+//
+// Copyright 2011 Linus Walleij <linus.walleij@linaro.org>
+// Copyright 2011 - 2012 Bryan Wu <bryan.wu@canonical.com>
+// drivers/leds/trigger/ledtrig-cpu.c
+
+namespace unit_84b2fc916bdca1b7
+
+pub const text_asm_movq_gs_1_0: str = "movq %gs:$$1, $$0"
+pub const text_asm_lock_addl_1_0: str = "lock addl $$1, $$0"
+
+extern service Kernel {
+    fn addr_this_cpu_off() -> u64 = "bk_addr_this_cpu_off"
+    fn asm_movq_gs_1_0(a0: u64) -> u64 = "bk_asm_movq_gs_1_0"
+    fn const_ptrtoint_ptr_cpu_trig_to_i64() -> u64 = "bk_const_ptrtoint_ptr_cpu_trig_to_i64"
+    fn op_inttoptr_ptr(a0: u64) -> u64 = "bk_op_inttoptr_ptr"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn op_trunc_i1(a0: u8) -> bool = "bk_op_trunc_i1"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+    fn addr_num_active_cpus() -> u64 = "bk_addr_num_active_cpus"
+    fn asm_lock_addl_1_0(a0: u64, a1: u32, a2: u64) = "bk_asm_lock_addl_1_0"
+    fn read_volatile_i32(a0: u64) -> u32 = "bk_read_volatile_i32"
+    fn addr_nr_cpu_ids() -> u64 = "bk_addr_nr_cpu_ids"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn addr_cpu_present_mask() -> u64 = "bk_addr_cpu_present_mask"
+    fn call_bitmap_weight(a0: u64, a1: u32) -> u32 = "bk_call_bitmap_weight"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn call_led_trigger_event(a0: u64, a1: u32) = "bk_call_led_trigger_event"
+    fn addr_trig_cpu_all() -> u64 = "bk_addr_trig_cpu_all"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn call_led_trigger_register_simple(a0: u64, a1: u64) = "bk_call_led_trigger_register_simple"
+    fn addr_cpu_possible_mask() -> u64 = "bk_addr_cpu_possible_mask"
+    fn call_find_next_bit(a0: u64, a1: u64, a2: u64) -> u64 = "bk_call_find_next_bit"
+    fn addr_per_cpu_offset() -> u64 = "bk_addr_per_cpu_offset"
+    fn offset_8192_x_i64(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_8192_x_i64"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn addr_str_1() -> u64 = "bk_addr_str_1"
+    fn call_snprintf(a0: u64, a1: u64, a2: u64, a3: u32) -> u32 = "bk_call_snprintf"
+    fn call_led_trigger_register_simple_2(a0: u64, a1: u64) = "bk_call_led_trigger_register_simple_2"
+    fn addr_ledtrig_cpu_syscore() -> u64 = "bk_addr_ledtrig_cpu_syscore"
+    fn call_register_syscore(a0: u64) = "bk_call_register_syscore"
+    fn addr_str_2() -> u64 = "bk_addr_str_2"
+    fn addr_ledtrig_online_cpu() -> u64 = "bk_addr_ledtrig_online_cpu"
+    fn addr_ledtrig_prepare_down_cpu() -> u64 = "bk_addr_ledtrig_prepare_down_cpu"
+    fn call_cpuhp_setup_state(a0: u32, a1: u64, a2: bool, a3: u64, a4: u64, a5: bool) -> u32 = "bk_call_cpuhp_setup_state"
+    fn addr_str_3() -> u64 = "bk_addr_str_3"
+    fn call_printk(a0: u64, a1: u32) -> u32 = "bk_call_printk"
+    fn addr_str_7() -> u64 = "bk_addr_str_7"
+    fn call_printk_2(a0: u64) -> u32 = "bk_call_printk_2"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const module_asm_0: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_ledtrig_cpu: ; .asciz \x22\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad ledtrig_cpu ; .previous"
+pub const module_asm_1: str = ".section\t\x22.initcall6.init\x22, \x22a\x22\t\t"
+pub const module_asm_2: str = "__initcall__kmod_ledtrig_cpu__425_176_ledtrig_cpu_init6:\t\t\t"
+pub const module_asm_3: str = ".long\tledtrig_cpu_init - .\t"
+pub const module_asm_4: str = ".previous\t\t\t\t\t"
+pub const init_cpu_trig: Fill = Fill.zero
+pub const init_num_active_cpus: Fill = Fill.zero
+pub const init_trig_cpu_all: u64 = 0
+pub const init_unique_id_addressable_ledtrig_cpu_423: str = "ledtrig_cpu"
+pub const init_unique_id_addressable_ledtrig_cpu_init_426: str = "ledtrig_cpu_init"
+pub const init_str: str = "cpu\x00"
+pub const init_str_1: str = "cpu%u\x00"
+pub const init_ledtrig_cpu_syscore: (Fill, str, u64) = (Fill.zero, "ledtrig_cpu_syscore_ops", 0)
+pub const init_str_2: str = "leds/trigger:starting\x00"
+pub const init_ledtrig_cpu_init_entry: (str, str, str, u32, u64, u64) = (".str.3", ".str.4", ".str.5", 170, 0, 0)
+pub const init_str_3: str = "\x013CPU hotplug notifier for ledtrig-cpu could not be registered: %d\x0A\x00"
+pub const init_str_4: str = "ledtrig_cpu_init\x00"
+pub const init_str_5: str = "drivers/leds/trigger/ledtrig-cpu.c\x00"
+pub const init_ledtrig_cpu_init_entry_ptr: str = "ledtrig_cpu_init._entry"
+pub const init_ledtrig_cpu_init_entry_6: (str, str, str, u32, u64, u64) = (".str.7", ".str.4", ".str.5", 172, 0, 0)
+pub const init_str_7: str = "\x016ledtrig-cpu: registered to indicate activity on CPUs\x0A\x00"
+pub const init_ledtrig_cpu_init_entry_ptr_8: str = "ledtrig_cpu_init._entry.6"
+pub fn init_ledtrig_cpu_syscore_ops() -> Vec<str> { ["ledtrig_cpu_syscore_suspend", "ledtrig_cpu_syscore_resume", "ledtrig_cpu_syscore_shutdown"] }
+
+@overflow(wrap)
+pub fn k_ledtrig_cpu(v0_ledevt: u32) needs { Kernel } {
+    let v4_trig: u64 = 0
+    let v5_is_active: u8 = 0
+    let v8_is_active: u8 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.asm_movq_gs_1_0(Kernel.addr_this_cpu_off())
+                let v3_tcp_ptr: u64 = v2 + Kernel.const_ptrtoint_ptr_cpu_trig_to_i64()
+                v4_trig = Kernel.op_inttoptr_ptr(v3_tcp_ptr)
+                v5_is_active = Kernel.read_i8(v4_trig)
+                match v0_ledevt {
+                    1 => continue(7, 1)
+                    2 => continue(7, 1)
+                    0 => continue(6, 1)
+                    3 => continue(6, 1)
+                    4 => continue(6, 1)
+                    _ => continue(24, 1)
+                }
+            }
+            6 => {
+                continue(7, 6)
+            }
+            7 => {
+                let t8: u8 = match prev { 6 => 0u8, 1 => 1u8, _ => 0 }
+                v8_is_active = t8
+                let v9: bool = v8_is_active == v5_is_active
+                if v9 { continue(24, 7) } else { continue(10, 7) }
+            }
+            10 => {
+                let v11: bool = Kernel.op_trunc_i1(v8_is_active)
+                Kernel.write_i8(v8_is_active, v4_trig)
+                let v12: u32 = if v11 { 1u32 } else { 4294967295u32 }
+                Kernel.asm_lock_addl_1_0(Kernel.addr_num_active_cpus(), v12, Kernel.addr_num_active_cpus())
+                let v13_active_cpus: u32 = Kernel.read_volatile_i32(Kernel.addr_num_active_cpus())
+                let v14: u32 = Kernel.read_i32(Kernel.addr_nr_cpu_ids())
+                let v15_total_cpus: u32 = Kernel.call_bitmap_weight(Kernel.addr_cpu_present_mask(), v14)
+                let v16: u64 = Kernel.offset_i8(v4_trig, 16u64)
+                let v17: u64 = Kernel.read_ptr(v16)
+                let v18: u32 = if v11 { 255u32 } else { 0u32 }
+                Kernel.call_led_trigger_event(v17, v18)
+                let v19: u64 = Kernel.read_ptr(Kernel.addr_trig_cpu_all())
+                let v20: u32 = v13_active_cpus * 255u32
+                let v21: u32 = v20 + 4294967295u32
+                let v22: u32 = v21 + v15_total_cpus
+                let v23: u32 = v22 / v15_total_cpus
+                Kernel.call_led_trigger_event(v19, v23)
+                continue(24, 10)
+            }
+            24 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_ledtrig_cpu_init() -> u32 needs { Kernel } {
+    let v1: u32 = 0
+    let v7: u64 = 0
+    let v8: u32 = 0
+    let v9_cpu: u32 = 0
+    let v22: u32 = 0
+    let v24: u32 = 0
+    let v25: u64 = 0
+    let v27_ret: u32 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                Kernel.call_led_trigger_register_simple(Kernel.addr_str(), Kernel.addr_trig_cpu_all())
+                v1 = Kernel.read_i32(Kernel.addr_nr_cpu_ids())
+                continue(2, 0)
+            }
+            2 => {
+                let t3: u32 = match prev { 0 => v1, 23 => v24, _ => 0 }
+                let t4: u64 = match prev { 0 => 0u64, 23 => v25, _ => 0 }
+                let v3: u32 = t3
+                let v4: u64 = t4
+                let v5: u64 = v4 & 4294967295u64
+                let v6: u64 = v3.to_u64()
+                v7 = Kernel.call_find_next_bit(Kernel.addr_cpu_possible_mask(), v6, v5)
+                v8 = Kernel.read_i32(Kernel.addr_nr_cpu_ids())
+                v9_cpu = v7.to_u32()
+                let v10: bool = v8 > v9_cpu
+                if v10 { continue(11, 2) } else { continue(26, 2) }
+            }
+            11 => {
+                let v12: bool = v9_cpu > 7u32
+                if v12 { continue(23, 11) } else { continue(13, 11) }
+            }
+            13 => {
+                let v14: u64 = v7 & 7u64
+                let v15: u64 = Kernel.offset_8192_x_i64(Kernel.addr_per_cpu_offset(), 0u64, v14)
+                let v16: u64 = Kernel.read_i64(v15)
+                let v17_trig: u64 = v16 + Kernel.const_ptrtoint_ptr_cpu_trig_to_i64()
+                let v18_trig: u64 = Kernel.op_inttoptr_ptr(v17_trig)
+                let v19: u64 = Kernel.offset_i8(v18_trig, 1u64)
+                let v20: u32 = Kernel.call_snprintf(v19, 8u64, Kernel.addr_str_1(), v9_cpu)
+                let v21: u64 = Kernel.offset_i8(v18_trig, 16u64)
+                Kernel.call_led_trigger_register_simple_2(v19, v21)
+                v22 = Kernel.read_i32(Kernel.addr_nr_cpu_ids())
+                continue(23, 13)
+            }
+            23 => {
+                let t24: u32 = match prev { 11 => v8, 13 => v22, _ => 0 }
+                v24 = t24
+                v25 = v7 + 1u64
+                continue(2, 23)
+            }
+            26 => {
+                Kernel.call_register_syscore(Kernel.addr_ledtrig_cpu_syscore())
+                v27_ret = Kernel.call_cpuhp_setup_state(191u32, Kernel.addr_str_2(), true, Kernel.addr_ledtrig_online_cpu(), Kernel.addr_ledtrig_prepare_down_cpu(), false)
+                let v28: bool = v27_ret.to_i32() < 0u32.to_i32()
+                if v28 { continue(29, 26) } else { continue(31, 26) }
+            }
+            29 => {
+                let v30: u32 = Kernel.call_printk(Kernel.addr_str_3(), v27_ret)
+                continue(31, 29)
+            }
+            31 => {
+                let v32: u32 = Kernel.call_printk_2(Kernel.addr_str_7())
+                return 0u32
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_ledtrig_online_cpu(v0: u32) -> u32 needs { Kernel } {
+    let v4: u64 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.asm_movq_gs_1_0(Kernel.addr_this_cpu_off())
+                let v3: u64 = v2 + Kernel.const_ptrtoint_ptr_cpu_trig_to_i64()
+                v4 = Kernel.op_inttoptr_ptr(v3)
+                let v5: u8 = Kernel.read_i8(v4)
+                let v6: bool = v5 == 0u8
+                if v6 { continue(7, 1) } else { continue(18, 1) }
+            }
+            7 => {
+                Kernel.write_i8(1u8, v4)
+                Kernel.asm_lock_addl_1_0(Kernel.addr_num_active_cpus(), 1u32, Kernel.addr_num_active_cpus())
+                let v8: u32 = Kernel.read_volatile_i32(Kernel.addr_num_active_cpus())
+                let v9: u32 = Kernel.read_i32(Kernel.addr_nr_cpu_ids())
+                let v10: u32 = Kernel.call_bitmap_weight(Kernel.addr_cpu_present_mask(), v9)
+                let v11: u64 = Kernel.offset_i8(v4, 16u64)
+                let v12: u64 = Kernel.read_ptr(v11)
+                Kernel.call_led_trigger_event(v12, 255u32)
+                let v13: u64 = Kernel.read_ptr(Kernel.addr_trig_cpu_all())
+                let v14: u32 = v8 * 255u32
+                let v15: u32 = v14 + 4294967295u32
+                let v16: u32 = v15 + v10
+                let v17: u32 = v16 / v10
+                Kernel.call_led_trigger_event(v13, v17)
+                continue(18, 7)
+            }
+            18 => {
+                return 0u32
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_ledtrig_prepare_down_cpu(v0: u32) -> u32 needs { Kernel } {
+    let v4: u64 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.asm_movq_gs_1_0(Kernel.addr_this_cpu_off())
+                let v3: u64 = v2 + Kernel.const_ptrtoint_ptr_cpu_trig_to_i64()
+                v4 = Kernel.op_inttoptr_ptr(v3)
+                let v5: u8 = Kernel.read_i8(v4)
+                let v6: bool = v5 == 0u8
+                if v6 { continue(18, 1) } else { continue(7, 1) }
+            }
+            7 => {
+                Kernel.write_i8(0u8, v4)
+                Kernel.asm_lock_addl_1_0(Kernel.addr_num_active_cpus(), 4294967295u32, Kernel.addr_num_active_cpus())
+                let v8: u32 = Kernel.read_volatile_i32(Kernel.addr_num_active_cpus())
+                let v9: u32 = Kernel.read_i32(Kernel.addr_nr_cpu_ids())
+                let v10: u32 = Kernel.call_bitmap_weight(Kernel.addr_cpu_present_mask(), v9)
+                let v11: u64 = Kernel.offset_i8(v4, 16u64)
+                let v12: u64 = Kernel.read_ptr(v11)
+                Kernel.call_led_trigger_event(v12, 0u32)
+                let v13: u64 = Kernel.read_ptr(Kernel.addr_trig_cpu_all())
+                let v14: u32 = v8 * 255u32
+                let v15: u32 = v14 + 4294967295u32
+                let v16: u32 = v15 + v10
+                let v17: u32 = v16 / v10
+                Kernel.call_led_trigger_event(v13, v17)
+                continue(18, 7)
+            }
+            18 => {
+                return 0u32
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_ledtrig_cpu_syscore_suspend(v0: u64) -> u32 needs { Kernel } {
+    let v4: u64 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.asm_movq_gs_1_0(Kernel.addr_this_cpu_off())
+                let v3: u64 = v2 + Kernel.const_ptrtoint_ptr_cpu_trig_to_i64()
+                v4 = Kernel.op_inttoptr_ptr(v3)
+                let v5: u8 = Kernel.read_i8(v4)
+                let v6: bool = v5 == 0u8
+                if v6 { continue(18, 1) } else { continue(7, 1) }
+            }
+            7 => {
+                Kernel.write_i8(0u8, v4)
+                Kernel.asm_lock_addl_1_0(Kernel.addr_num_active_cpus(), 4294967295u32, Kernel.addr_num_active_cpus())
+                let v8: u32 = Kernel.read_volatile_i32(Kernel.addr_num_active_cpus())
+                let v9: u32 = Kernel.read_i32(Kernel.addr_nr_cpu_ids())
+                let v10: u32 = Kernel.call_bitmap_weight(Kernel.addr_cpu_present_mask(), v9)
+                let v11: u64 = Kernel.offset_i8(v4, 16u64)
+                let v12: u64 = Kernel.read_ptr(v11)
+                Kernel.call_led_trigger_event(v12, 0u32)
+                let v13: u64 = Kernel.read_ptr(Kernel.addr_trig_cpu_all())
+                let v14: u32 = v8 * 255u32
+                let v15: u32 = v14 + 4294967295u32
+                let v16: u32 = v15 + v10
+                let v17: u32 = v16 / v10
+                Kernel.call_led_trigger_event(v13, v17)
+                continue(18, 7)
+            }
+            18 => {
+                return 0u32
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_ledtrig_cpu_syscore_resume(v0: u64) needs { Kernel } {
+    let v4: u64 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.asm_movq_gs_1_0(Kernel.addr_this_cpu_off())
+                let v3: u64 = v2 + Kernel.const_ptrtoint_ptr_cpu_trig_to_i64()
+                v4 = Kernel.op_inttoptr_ptr(v3)
+                let v5: u8 = Kernel.read_i8(v4)
+                let v6: bool = v5 == 0u8
+                if v6 { continue(7, 1) } else { continue(18, 1) }
+            }
+            7 => {
+                Kernel.write_i8(1u8, v4)
+                Kernel.asm_lock_addl_1_0(Kernel.addr_num_active_cpus(), 1u32, Kernel.addr_num_active_cpus())
+                let v8: u32 = Kernel.read_volatile_i32(Kernel.addr_num_active_cpus())
+                let v9: u32 = Kernel.read_i32(Kernel.addr_nr_cpu_ids())
+                let v10: u32 = Kernel.call_bitmap_weight(Kernel.addr_cpu_present_mask(), v9)
+                let v11: u64 = Kernel.offset_i8(v4, 16u64)
+                let v12: u64 = Kernel.read_ptr(v11)
+                Kernel.call_led_trigger_event(v12, 255u32)
+                let v13: u64 = Kernel.read_ptr(Kernel.addr_trig_cpu_all())
+                let v14: u32 = v8 * 255u32
+                let v15: u32 = v14 + 4294967295u32
+                let v16: u32 = v15 + v10
+                let v17: u32 = v16 / v10
+                Kernel.call_led_trigger_event(v13, v17)
+                continue(18, 7)
+            }
+            18 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_ledtrig_cpu_syscore_shutdown(v0: u64) needs { Kernel } {
+    let v4: u64 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.asm_movq_gs_1_0(Kernel.addr_this_cpu_off())
+                let v3: u64 = v2 + Kernel.const_ptrtoint_ptr_cpu_trig_to_i64()
+                v4 = Kernel.op_inttoptr_ptr(v3)
+                let v5: u8 = Kernel.read_i8(v4)
+                let v6: bool = v5 == 0u8
+                if v6 { continue(18, 1) } else { continue(7, 1) }
+            }
+            7 => {
+                Kernel.write_i8(0u8, v4)
+                Kernel.asm_lock_addl_1_0(Kernel.addr_num_active_cpus(), 4294967295u32, Kernel.addr_num_active_cpus())
+                let v8: u32 = Kernel.read_volatile_i32(Kernel.addr_num_active_cpus())
+                let v9: u32 = Kernel.read_i32(Kernel.addr_nr_cpu_ids())
+                let v10: u32 = Kernel.call_bitmap_weight(Kernel.addr_cpu_present_mask(), v9)
+                let v11: u64 = Kernel.offset_i8(v4, 16u64)
+                let v12: u64 = Kernel.read_ptr(v11)
+                Kernel.call_led_trigger_event(v12, 0u32)
+                let v13: u64 = Kernel.read_ptr(Kernel.addr_trig_cpu_all())
+                let v14: u32 = v8 * 255u32
+                let v15: u32 = v14 + 4294967295u32
+                let v16: u32 = v15 + v10
+                let v17: u32 = v16 / v10
+                Kernel.call_led_trigger_event(v13, v17)
+                continue(18, 7)
+            }
+            18 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+

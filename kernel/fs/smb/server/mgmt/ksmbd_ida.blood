@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//   Copyright (C) 2018 Samsung Electronics Co., Ltd.
+// fs/smb/server/mgmt/ksmbd_ida.c
+
+namespace unit_6f1831859b115279
+
+extern service Kernel {
+    fn call_ida_alloc_range(a0: u64, a1: u32, a2: u32, a3: u32) -> u32 = "bk_call_ida_alloc_range"
+    fn call_ida_free(a0: u64, a1: u32) = "bk_call_ida_free"
+}
+
+@overflow(wrap)
+pub fn k_ksmbd_acquire_smb2_tid(v0_ida: u64) -> u32 needs { Kernel } {
+    let v2: u32 = Kernel.call_ida_alloc_range(v0_ida, 1u32, 4294967294u32, 19648u32)
+    return v2
+}
+
+@overflow(wrap)
+pub fn k_ksmbd_acquire_smb2_uid(v0_ida: u64) -> u32 needs { Kernel } {
+    let v2_id: u32 = 0
+    let v5_id: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2_id = Kernel.call_ida_alloc_range(v0_ida, 1u32, 4294967295u32, 19648u32)
+                let v3: bool = v2_id == 65534u32
+                if v3 { continue(4, 1) } else { continue(6, 1) }
+            }
+            4 => {
+                v5_id = Kernel.call_ida_alloc_range(v0_ida, 1u32, 4294967295u32, 19648u32)
+                continue(6, 4)
+            }
+            6 => {
+                let t7: u32 = match prev { 4 => v5_id, 1 => v2_id, _ => 0 }
+                let v7_id: u32 = t7
+                return v7_id
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_ksmbd_acquire_async_msg_id(v0_ida: u64) -> u32 needs { Kernel } {
+    let v2: u32 = Kernel.call_ida_alloc_range(v0_ida, 1u32, 4294967295u32, 19648u32)
+    return v2
+}
+
+@overflow(wrap)
+pub fn k_ksmbd_acquire_id(v0_ida: u64) -> u32 needs { Kernel } {
+    let v2: u32 = Kernel.call_ida_alloc_range(v0_ida, 0u32, 4294967295u32, 19648u32)
+    return v2
+}
+
+@overflow(wrap)
+pub fn k_ksmbd_release_id(v0_ida: u64, v1_id: u32) needs { Kernel } {
+    Kernel.call_ida_free(v0_ida, v1_id)
+    return
+}
+

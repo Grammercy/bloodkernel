@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//  Copyright (C) 2017 Chelsio Communications.  All rights reserved.
+// drivers/net/ethernet/chelsio/cxgb4/cudbg_common.c
+
+namespace unit_2bcc381bfe9d913d
+
+extern service Kernel {
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn read_i32_2(a0: u64) -> u32 = "bk_read_i32_2"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn write_i32_2(a0: u32, a1: u64) = "bk_write_i32_2"
+    fn call_llvm_memset_p0_i64(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64"
+    fn call_llvm_memset_p0_i64_2(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64_2"
+}
+
+@overflow(wrap)
+pub fn k_cudbg_get_buff(v0_pdbg_init: u64, v1_pdbg_buff: u64, v2_size: u32, v3_pin_buff: u64) -> u32 needs { Kernel } {
+    let v6_offset: u32 = 0
+    let v20: u64 = 0
+    let v25: u64 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                let v5: u64 = Kernel.offset_i8(v1_pdbg_buff, 4u64)
+                v6_offset = Kernel.read_i32(v5)
+                let v7: u32 = v6_offset + v2_size
+                let v8: u32 = Kernel.read_i32_2(v1_pdbg_buff)
+                let v9: bool = v7 > v8
+                if v9 { continue(31, 4) } else { continue(10, 4) }
+            }
+            10 => {
+                let v11: u64 = Kernel.offset_i8(v0_pdbg_init, 20u64)
+                let v12: u8 = Kernel.read_i8(v11)
+                let v13: bool = v12 == 1u8
+                if v13 { continue(21, 10) } else { continue(14, 10) }
+            }
+            14 => {
+                let v15: u64 = Kernel.offset_i8(v0_pdbg_init, 32u64)
+                let v16: u32 = Kernel.read_i32_2(v15)
+                let v17: bool = v2_size > v16
+                if v17 { continue(31, 14) } else { continue(18, 14) }
+            }
+            18 => {
+                let v19: u64 = Kernel.offset_i8(v0_pdbg_init, 24u64)
+                v20 = Kernel.read_ptr(v19)
+                continue(26, 18)
+            }
+            21 => {
+                let v22: u64 = Kernel.offset_i8(v1_pdbg_buff, 8u64)
+                let v23: u64 = Kernel.read_ptr(v22)
+                let v24: u64 = v6_offset.to_u64()
+                v25 = Kernel.offset_i8(v23, v24)
+                continue(26, 21)
+            }
+            26 => {
+                let t27: u64 = match prev { 21 => v25, 18 => v20, _ => 0 }
+                let t28: u32 = match prev { 21 => v6_offset, 18 => 0u32, _ => 0 }
+                let v27: u64 = t27
+                let v28: u32 = t28
+                let v29: u64 = Kernel.offset_i8(v3_pin_buff, 8u64)
+                Kernel.write_ptr(v27, v29)
+                let v30: u64 = Kernel.offset_i8(v3_pin_buff, 4u64)
+                Kernel.write_i32(v28, v30)
+                Kernel.write_i32_2(v2_size, v3_pin_buff)
+                continue(31, 26)
+            }
+            31 => {
+                let t32: u32 = match prev { 4 => 4294967277u32, 14 => 4294967277u32, 26 => 0u32, _ => 0 }
+                let v32: u32 = t32
+                return v32
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_cudbg_put_buff(v0_pdbg_init: u64, v1_pin_buff: u64) needs { Kernel } {
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3: u64 = Kernel.offset_i8(v0_pdbg_init, 20u64)
+                let v4: u8 = Kernel.read_i8(v3)
+                let v5: bool = v4 == 1u8
+                if v5 { continue(12, 2) } else { continue(6, 2) }
+            }
+            6 => {
+                let v7: u64 = Kernel.offset_i8(v0_pdbg_init, 32u64)
+                let v8: u32 = Kernel.read_i32_2(v7)
+                let v9_fortify_size: u64 = v8.to_u64()
+                let v10: u64 = Kernel.offset_i8(v0_pdbg_init, 24u64)
+                let v11: u64 = Kernel.read_ptr(v10)
+                Kernel.call_llvm_memset_p0_i64(v11, 0u8, v9_fortify_size, false)
+                continue(12, 6)
+            }
+            12 => {
+                Kernel.call_llvm_memset_p0_i64_2(v1_pin_buff, 0u8, 16u64, false)
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_cudbg_update_buff(v0_pin_buff: u64, v1_pout_buff: u64) needs { Kernel } {
+    let v3: u32 = Kernel.read_i32_2(v0_pin_buff)
+    let v4: u64 = Kernel.offset_i8(v1_pout_buff, 4u64)
+    let v5: u32 = Kernel.read_i32(v4)
+    let v6: u32 = v5 + v3
+    Kernel.write_i32(v6, v4)
+    return
+}
+

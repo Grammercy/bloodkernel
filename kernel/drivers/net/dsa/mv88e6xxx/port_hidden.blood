@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Marvell 88E6xxx Switch Hidden Registers support
+//
+// Copyright (c) 2008 Marvell Semiconductor
+//
+// Copyright (c) 2019 Andrew Lunn <andrew@lunn.ch>
+// drivers/net/dsa/mv88e6xxx/port_hidden.c
+
+namespace unit_550eeff141b21009
+
+extern service Kernel {
+    fn call_mv88e6xxx_port_write(a0: u64, a1: u32, a2: u32, a3: u16) -> u32 = "bk_call_mv88e6xxx_port_write"
+    fn call_mv88e6xxx_port_wait_bit(a0: u64, a1: u32, a2: u32, a3: u32, a4: u32) -> u32 = "bk_call_mv88e6xxx_port_wait_bit"
+    fn call_mv88e6xxx_port_read(a0: u64, a1: u32, a2: u32, a3: u64) -> u32 = "bk_call_mv88e6xxx_port_read"
+}
+
+@overflow(wrap)
+pub fn k_mv88e6xxx_port_hidden_write(v0_chip: u64, v1_block: u32, v2_port: u32, v3_reg: u32, v4_val: u16) -> u32 needs { Kernel } {
+    let v6_err: u32 = 0
+    let v15: u32 = 0
+    loop (pc: u32 = 5, prev: u32 = 5) {
+        match pc {
+            5 => {
+                v6_err = Kernel.call_mv88e6xxx_port_write(v0_chip, 5u32, 26u32, v4_val)
+                let v7: bool = v6_err == 0u32
+                if v7 { continue(8, 5) } else { continue(16, 5) }
+            }
+            8 => {
+                let v9: u32 = v1_block << 10u32
+                let v10: u32 = v2_port << 5u32
+                let v11: u32 = v10 | v9
+                let v12: u32 = v11 | v3_reg
+                let v13: u16 = v12.to_u16()
+                let v14_ctrl: u16 = v13 | 49152u16
+                v15 = Kernel.call_mv88e6xxx_port_write(v0_chip, 4u32, 26u32, v14_ctrl)
+                continue(16, 8)
+            }
+            16 => {
+                let t17: u32 = match prev { 8 => v15, 5 => v6_err, _ => 0 }
+                let v17: u32 = t17
+                return v17
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_mv88e6xxx_port_hidden_wait(v0_chip: u64) -> u32 needs { Kernel } {
+    let v2: u32 = Kernel.call_mv88e6xxx_port_wait_bit(v0_chip, 4u32, 26u32, 15u32, 0u32)
+    return v2
+}
+
+@overflow(wrap)
+pub fn k_mv88e6xxx_port_hidden_read(v0_chip: u64, v1_block: u32, v2_port: u32, v3_reg: u32, v4_val: u64) -> u32 needs { Kernel } {
+    let v12_err: u32 = 0
+    let v15_err: u32 = 0
+    let v18: u32 = 0
+    loop (pc: u32 = 5, prev: u32 = 5) {
+        match pc {
+            5 => {
+                let v6: u32 = v1_block << 10u32
+                let v7: u32 = v2_port << 5u32
+                let v8: u32 = v7 | v6
+                let v9: u32 = v8 | v3_reg
+                let v10: u16 = v9.to_u16()
+                let v11_ctrl: u16 = v10 | 32768u16
+                v12_err = Kernel.call_mv88e6xxx_port_write(v0_chip, 4u32, 26u32, v11_ctrl)
+                let v13: bool = v12_err == 0u32
+                if v13 { continue(14, 5) } else { continue(19, 5) }
+            }
+            14 => {
+                v15_err = Kernel.call_mv88e6xxx_port_wait_bit(v0_chip, 4u32, 26u32, 15u32, 0u32)
+                let v16: bool = v15_err == 0u32
+                if v16 { continue(17, 14) } else { continue(19, 14) }
+            }
+            17 => {
+                v18 = Kernel.call_mv88e6xxx_port_read(v0_chip, 5u32, 26u32, v4_val)
+                continue(19, 17)
+            }
+            19 => {
+                let t20: u32 = match prev { 17 => v18, 5 => v12_err, 14 => v15_err, _ => 0 }
+                let v20: u32 = t20
+                return v20
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

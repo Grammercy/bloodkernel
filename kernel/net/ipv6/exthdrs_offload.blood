@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// net/ipv6/exthdrs_offload.c
+
+namespace unit_edadddfb33e6a50b
+
+extern service Kernel {
+    fn addr_rthdr_offload() -> u64 = "bk_addr_rthdr_offload"
+    fn call_inet6_add_offload(a0: u64, a1: u8) -> u32 = "bk_call_inet6_add_offload"
+    fn addr_dstopt_offload() -> u64 = "bk_addr_dstopt_offload"
+    fn addr_hbh_offload() -> u64 = "bk_addr_hbh_offload"
+    fn call_inet6_del_offload(a0: u64, a1: u8) -> u32 = "bk_call_inet6_del_offload"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_rthdr_offload: (Fill, u32, u32) = (Fill.zero, 1, 0)
+pub const init_dstopt_offload: (Fill, u32, u32) = (Fill.zero, 1, 0)
+pub const init_hbh_offload: (Fill, u32, u32) = (Fill.zero, 1, 0)
+
+@overflow(wrap)
+pub fn k_ipv6_exthdrs_offload_init() -> u32 needs { Kernel } {
+    let v1_ret: u32 = 0
+    let v4_ret: u32 = 0
+    let v7_ret: u32 = 0
+    let v14_ret: u32 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                v1_ret = Kernel.call_inet6_add_offload(Kernel.addr_rthdr_offload(), 43u8)
+                let v2: bool = v1_ret == 0u32
+                if v2 { continue(3, 0) } else { continue(9, 0) }
+            }
+            3 => {
+                v4_ret = Kernel.call_inet6_add_offload(Kernel.addr_dstopt_offload(), 60u8)
+                let v5: bool = v4_ret == 0u32
+                if v5 { continue(6, 3) } else { continue(13, 3) }
+            }
+            6 => {
+                v7_ret = Kernel.call_inet6_add_offload(Kernel.addr_hbh_offload(), 0u8)
+                let v8: bool = v7_ret == 0u32
+                if v8 { continue(9, 6) } else { continue(11, 6) }
+            }
+            9 => {
+                let t10: u32 = match prev { 0 => v1_ret, 13 => v14_ret, 6 => 0u32, _ => 0 }
+                let v10_ret: u32 = t10
+                return v10_ret
+            }
+            11 => {
+                let v12: u32 = Kernel.call_inet6_del_offload(Kernel.addr_dstopt_offload(), 60u8)
+                continue(13, 11)
+            }
+            13 => {
+                let t14: u32 = match prev { 3 => v4_ret, 11 => v7_ret, _ => 0 }
+                v14_ret = t14
+                let v15: u32 = Kernel.call_inet6_del_offload(Kernel.addr_rthdr_offload(), 43u8)
+                continue(9, 13)
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Hardware monitoring driver for Analog Devices MAX16545/MAX16550 and
+// Volterra VT7505 PMBus controllers.
+//
+// Copyright 2026 Hewlett Packard Enterprise Development LP
+// drivers/hwmon/pmbus/vt7505.c
+
+namespace unit_f110896ab5e2a989
+
+extern service Kernel {
+    fn addr_this_module() -> u64 = "bk_addr_this_module"
+    fn addr_vt7505_driver() -> u64 = "bk_addr_vt7505_driver"
+    fn call_i2c_register_driver(a0: u64, a1: u64) -> u32 = "bk_call_i2c_register_driver"
+    fn call_i2c_del_driver(a0: u64) = "bk_call_i2c_del_driver"
+    fn call_i2c_get_match_data(a0: u64) -> u64 = "bk_call_i2c_get_match_data"
+    fn const_null() -> u64 = "bk_const_null"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn call_devm_kmalloc(a0: u64, a1: u64, a2: u32) -> u64 = "bk_call_devm_kmalloc"
+    fn addr_vt7505_pdata() -> u64 = "bk_addr_vt7505_pdata"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn addr_vt7505_read_word_data() -> u64 = "bk_addr_vt7505_read_word_data"
+    fn addr_vt7505_write_word_data() -> u64 = "bk_addr_vt7505_write_word_data"
+    fn write_i32_2(a0: u32, a1: u64) = "bk_write_i32_2"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn call_pmbus_do_probe(a0: u64, a1: u64) -> u32 = "bk_call_pmbus_do_probe"
+    fn call_pmbus_read_word_data(a0: u64, a1: u32, a2: u32, a3: u8) -> u32 = "bk_call_pmbus_read_word_data"
+    fn call_llvm_fshl_i32(a0: u32, a1: u32, a2: u32) -> u32 = "bk_call_llvm_fshl_i32"
+    fn call_pmbus_write_byte(a0: u64, a1: u32, a2: u8) -> u32 = "bk_call_pmbus_write_byte"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_mod_device_table_kmod_vt7505_of_vt7505_of_match: (Fill, Fill, str, str, Fill, Fill, str, str, Fill, Fill, str, str, Fill) = (Fill.zero, Fill.zero, "adi\x2Cmax16545\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", "max16545_data", Fill.zero, Fill.zero, "adi\x2Cmax16550\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", "max16550_data", Fill.zero, Fill.zero, "adi\x2Cvt7505\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", "vt7505_data", Fill.zero)
+pub const init_unique_id_addressable_init_module_527: str = "init_module"
+pub const init_unique_id_addressable_cleanup_module_528: str = "cleanup_module"
+pub const init_unique_id_modinfo_529: str = "author=Georgi Vlaev <gvlaev@juniper.net>\x00"
+pub const init_unique_id_modinfo_530: str = "description=PMBus driver for Analog Devices MAX16545/MAX16550 and Volterra VT7505\x00"
+pub const init_unique_id_modinfo_531: str = "license=GPL\x00"
+pub const init_unique_id_modinfo_532: str = "import_ns=PMBUS\x00"
+pub const init_mod_device_table_kmod_vt7505_i2c_vt7505_id: (str, Fill, str, str, Fill, str, str, Fill, str, Fill) = ("max16545\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, "max16545_data", "max16550\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, "max16550_data", "vt7505\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, "vt7505_data", Fill.zero)
+pub const init_max16545_data: (u32, u32, u8, Fill) = (205, 6545, 0, Fill.zero)
+pub const init_max16550_data: (u32, u32, u8, Fill) = (199, 7046, 1, Fill.zero)
+pub const init_vt7505_data: (u32, u32, u8, Fill) = (205, 6545, 1, Fill.zero)
+pub const init_str: str = "vt7505\x00"
+pub fn init_vt7505_driver() -> (u32, Fill, str, u64, u64, u64, u64, str, u64, u64, u64, u8, Fill, u32, str, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, Fill, str, u64, u64, Fill, u32) { (0, Fill.zero, "vt7505_probe", 0, 0, 0, 0, ".str", 0, 0, 0, 0, Fill.zero, 0, "__mod_device_table__kmod_vt7505__of__vt7505_of_match", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero, "__mod_device_table__kmod_vt7505__i2c__vt7505_id", 0, 0, Fill.zero, 0) }
+pub const init_vt7505_driver_at_33: Fill = Fill.zero
+pub const init_vt7505_pdata: (u32, u32, u64) = (16, 0, 0)
+
+@overflow(wrap)
+pub fn k_init_module() -> u32 needs { Kernel } {
+    let v1: u32 = Kernel.call_i2c_register_driver(Kernel.addr_this_module(), Kernel.addr_vt7505_driver())
+    return v1
+}
+
+@overflow(wrap)
+pub fn k_cleanup_module() needs { Kernel } {
+    Kernel.call_i2c_del_driver(Kernel.addr_vt7505_driver())
+    return
+}
+
+@overflow(wrap)
+pub fn k_vt7505_probe(v0_client: u64) -> u32 needs { Kernel } {
+    let v2_chip: u64 = 0
+    let v6_info: u64 = 0
+    let v38: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2_chip = Kernel.call_i2c_get_match_data(v0_client)
+                let v3: bool = v2_chip == Kernel.const_null()
+                if v3 { continue(39, 1) } else { continue(4, 1) }
+            }
+            4 => {
+                let v5_dev: u64 = Kernel.offset_i8(v0_client, 32u64)
+                v6_info = Kernel.call_devm_kmalloc(v5_dev, 576u64, 3520u32)
+                let v7: bool = v6_info == Kernel.const_null()
+                if v7 { continue(39, 4) } else { continue(8, 4) }
+            }
+            8 => {
+                let v9: u64 = Kernel.offset_i8(v0_client, 144u64)
+                Kernel.write_ptr(Kernel.addr_vt7505_pdata(), v9)
+                Kernel.write_i32(1u32, v6_info)
+                let v10: u64 = Kernel.offset_i8(v6_info, 496u64)
+                Kernel.write_ptr(Kernel.addr_vt7505_read_word_data(), v10)
+                let v11: u64 = Kernel.offset_i8(v6_info, 512u64)
+                Kernel.write_ptr(Kernel.addr_vt7505_write_word_data(), v11)
+                let v12: u64 = Kernel.offset_i8(v6_info, 36u64)
+                Kernel.write_i32_2(2u32, v12)
+                let v13: u64 = Kernel.offset_i8(v6_info, 40u64)
+                Kernel.write_i32_2(2u32, v13)
+                let v14: u64 = Kernel.offset_i8(v6_info, 44u64)
+                Kernel.write_i32_2(2u32, v14)
+                let v15: u64 = Kernel.offset_i8(v6_info, 48u64)
+                Kernel.write_i32_2(2u32, v15)
+                let v16: u64 = Kernel.offset_i8(v6_info, 52u64)
+                Kernel.write_i32_2(2u32, v16)
+                let v17: u64 = Kernel.offset_i8(v6_info, 56u64)
+                Kernel.write_i32_2(2u32, v17)
+                let v18: u64 = Kernel.offset_i8(v6_info, 196u64)
+                Kernel.write_i32_2(7578u32, v18)
+                let v19: u64 = Kernel.offset_i8(v6_info, 260u64)
+                Kernel.write_i32_2(4294967294u32, v19)
+                let v20: u64 = Kernel.offset_i8(v6_info, 200u64)
+                Kernel.write_i32_2(7578u32, v20)
+                let v21: u64 = Kernel.offset_i8(v6_info, 264u64)
+                Kernel.write_i32_2(4294967294u32, v21)
+                let v22: u64 = Kernel.offset_i8(v6_info, 204u64)
+                let v23: u64 = Kernel.offset_i8(v6_info, 236u64)
+                Kernel.write_i32_2(4294962996u32, v23)
+                let v24: u64 = Kernel.offset_i8(v6_info, 268u64)
+                Kernel.write_i32_2(4294967293u32, v24)
+                let v25: u64 = Kernel.offset_i8(v6_info, 208u64)
+                let v26: u64 = Kernel.offset_i8(v6_info, 240u64)
+                Kernel.write_i32_2(4294962996u32, v26)
+                let v27: u64 = Kernel.offset_i8(v6_info, 272u64)
+                Kernel.write_i32_2(4294967293u32, v27)
+                let v28: u64 = Kernel.offset_i8(v6_info, 212u64)
+                let v29: u64 = Kernel.offset_i8(v6_info, 244u64)
+                Kernel.write_i32_2(4294958196u32, v29)
+                let v30: u64 = Kernel.offset_i8(v6_info, 276u64)
+                Kernel.write_i32_2(4294967294u32, v30)
+                Kernel.write_i32_2(18164u32, v22)
+                Kernel.write_i32_2(18164u32, v25)
+                Kernel.write_i32_2(4251u32, v28)
+                let v31: u32 = Kernel.read_i32(v2_chip)
+                let v32: u64 = Kernel.offset_i8(v6_info, 216u64)
+                Kernel.write_i32_2(v31, v32)
+                let v33: u64 = Kernel.offset_i8(v2_chip, 4u64)
+                let v34: u32 = Kernel.read_i32(v33)
+                let v35: u64 = Kernel.offset_i8(v6_info, 248u64)
+                Kernel.write_i32_2(v34, v35)
+                let v36: u64 = Kernel.offset_i8(v6_info, 280u64)
+                Kernel.write_i32_2(4294967294u32, v36)
+                let v37: u64 = Kernel.offset_i8(v6_info, 292u64)
+                Kernel.write_i32_2(62013u32, v37)
+                v38 = Kernel.call_pmbus_do_probe(v0_client, v6_info)
+                continue(39, 8)
+            }
+            39 => {
+                let t40: u32 = match prev { 8 => v38, 1 => 4294967277u32, 4 => 4294967284u32, _ => 0 }
+                let v40: u32 = t40
+                return v40
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_vt7505_read_word_data(v0_client: u64, v1_page: u32, v2_phase: u32, v3_reg: u32) -> u32 needs { Kernel } {
+    let v6: u32 = 0
+    let v8: u32 = 0
+    let v10: u32 = 0
+    let v12: u32 = 0
+    let v14: u32 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                match v3_reg {
+                    263 => continue(5, 4)
+                    283 => continue(7, 4)
+                    271 => continue(9, 4)
+                    259 => continue(11, 4)
+                    279 => continue(13, 4)
+                    264 => continue(16, 4)
+                    284 => continue(16, 4)
+                    272 => continue(16, 4)
+                    260 => continue(16, 4)
+                    280 => continue(16, 4)
+                    _ => continue(15, 4)
+                }
+            }
+            5 => {
+                v6 = Kernel.call_pmbus_read_word_data(v0_client, v1_page, v2_phase, 209u8)
+                continue(16, 5)
+            }
+            7 => {
+                v8 = Kernel.call_pmbus_read_word_data(v0_client, v1_page, v2_phase, 210u8)
+                continue(16, 7)
+            }
+            9 => {
+                v10 = Kernel.call_pmbus_read_word_data(v0_client, v1_page, v2_phase, 211u8)
+                continue(16, 9)
+            }
+            11 => {
+                v12 = Kernel.call_pmbus_read_word_data(v0_client, v1_page, v2_phase, 212u8)
+                continue(16, 11)
+            }
+            13 => {
+                v14 = Kernel.call_pmbus_read_word_data(v0_client, v1_page, v2_phase, 253u8)
+                continue(16, 13)
+            }
+            15 => {
+                continue(16, 15)
+            }
+            16 => {
+                let t17: u32 = match prev { 15 => 4294967235u32, 5 => v6, 7 => v8, 9 => v10, 11 => v12, 13 => v14, 4 => 0u32, _ => 0 }
+                let v17: u32 = t17
+                return v17
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_vt7505_write_word_data(v0_client: u64, v1_page: u32, v2_reg: u32, v3: u16) -> u32 needs { Kernel } {
+    let v8: u32 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                let v5: u32 = v2_reg + 4294967036u32
+                let v6: u32 = Kernel.call_llvm_fshl_i32(v5, v5, 30u32)
+                match v6 {
+                    1 => continue(7, 4)
+                    6 => continue(7, 4)
+                    3 => continue(7, 4)
+                    0 => continue(7, 4)
+                    5 => continue(7, 4)
+                    _ => continue(9, 4)
+                }
+            }
+            7 => {
+                v8 = Kernel.call_pmbus_write_byte(v0_client, v1_page, 213u8)
+                continue(9, 7)
+            }
+            9 => {
+                let t10: u32 = match prev { 7 => v8, 4 => 4294967235u32, _ => 0 }
+                let v10: u32 = t10
+                return v10
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

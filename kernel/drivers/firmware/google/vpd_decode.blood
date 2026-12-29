@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// vpd_decode.c
+//
+// Google VPD decoding routines.
+//
+// Copyright 2017 Google Inc.
+// drivers/firmware/google/vpd_decode.c
+
+namespace unit_6fb23d5c2f7cf8ee
+
+extern service Kernel {
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn op_sext_i64(a0: u32) -> u64 = "bk_op_sext_i64"
+    fn call_indirect(a0: u64, a1: u64, a2: u32, a3: u64, a4: u32, a5: u64) -> u32 = "bk_call_indirect"
+}
+
+@overflow(wrap)
+pub fn k_vpd_decode_string(v0_max_len: u32, v1_input_buf: u64, v2_consumed: u64, v3_callback: u64, v4_callback_arg: u64) -> u32 needs { Kernel } {
+    let v6: u32 = 0
+    let v11: u8 = 0
+    let v13: u32 = 0
+    let v14: u32 = 0
+    let v16: u64 = 0
+    let v18: u32 = 0
+    let v19: u32 = 0
+    let v28_key_len: u32 = 0
+    let v29: u32 = 0
+    let v34: u32 = 0
+    let v36_key: u64 = 0
+    let v40: u32 = 0
+    let v41: u32 = 0
+    let v43: u64 = 0
+    let v45: u32 = 0
+    let v46: u32 = 0
+    let v55_value_len: u32 = 0
+    let v56: u32 = 0
+    let v61: u32 = 0
+    let v63_value: u64 = 0
+    let v70: u32 = 0
+    loop (pc: u32 = 5, prev: u32 = 5) {
+        match pc {
+            5 => {
+                v6 = Kernel.read_i32(v2_consumed)
+                let v7: bool = v6 < v0_max_len
+                if v7 { continue(8, 5) } else { continue(71, 5) }
+            }
+            8 => {
+                let v9: u64 = v6.to_u64()
+                let v10: u64 = Kernel.offset_i8(v1_input_buf, v9)
+                v11 = Kernel.read_i8(v10)
+                match v11 {
+                    254 => continue(12, 8)
+                    1 => continue(12, 8)
+                    _ => continue(71, 8)
+                }
+            }
+            12 => {
+                v13 = v6 + 1u32
+                Kernel.write_i32(v13, v2_consumed)
+                v14 = v0_max_len - v13
+                let v15: u64 = v13.to_u64()
+                v16 = Kernel.offset_i8(v1_input_buf, v15)
+                continue(17, 12)
+            }
+            17 => {
+                let t18: u32 = match prev { 12 => 0u32, 21 => v28_key_len, _ => 0 }
+                let t19: u32 = match prev { 12 => 0u32, 21 => v29, _ => 0 }
+                v18 = t18
+                v19 = t19
+                let v20: bool = v19 == v14
+                if v20 { continue(71, 17) } else { continue(21, 17) }
+            }
+            21 => {
+                let v22: u64 = Kernel.op_sext_i64(v19)
+                let v23: u64 = Kernel.offset_i8(v16, v22)
+                let v24: u8 = Kernel.read_i8(v23)
+                let v25_key_len: u32 = v18 << 7u32
+                let v26: u8 = v24 & 127u8
+                let v27: u32 = v26.to_u32()
+                v28_key_len = v25_key_len | v27
+                v29 = v19 + 1u32
+                let v30: bool = v24.to_i8() > 255u8.to_i8()
+                if v30 { continue(31, 21) } else { continue(17, 21) }
+            }
+            31 => {
+                let v32: bool = v14 < v29
+                if v32 { continue(71, 31) } else { continue(33, 31) }
+            }
+            33 => {
+                v34 = v29 + v13
+                let v35: u64 = v34.to_u64()
+                v36_key = Kernel.offset_i8(v1_input_buf, v35)
+                let v37: u32 = v0_max_len - v34
+                let v38: bool = v37 < v28_key_len
+                if v38 { continue(71, 33) } else { continue(39, 33) }
+            }
+            39 => {
+                v40 = v28_key_len + v34
+                Kernel.write_i32(v40, v2_consumed)
+                v41 = v0_max_len - v40
+                let v42: u64 = v40.to_u64()
+                v43 = Kernel.offset_i8(v1_input_buf, v42)
+                continue(44, 39)
+            }
+            44 => {
+                let t45: u32 = match prev { 39 => 0u32, 48 => v55_value_len, _ => 0 }
+                let t46: u32 = match prev { 39 => 0u32, 48 => v56, _ => 0 }
+                v45 = t45
+                v46 = t46
+                let v47: bool = v46 == v41
+                if v47 { continue(71, 44) } else { continue(48, 44) }
+            }
+            48 => {
+                let v49: u64 = Kernel.op_sext_i64(v46)
+                let v50: u64 = Kernel.offset_i8(v43, v49)
+                let v51: u8 = Kernel.read_i8(v50)
+                let v52_value_len: u32 = v45 << 7u32
+                let v53: u8 = v51 & 127u8
+                let v54: u32 = v53.to_u32()
+                v55_value_len = v52_value_len | v54
+                v56 = v46 + 1u32
+                let v57: bool = v51.to_i8() > 255u8.to_i8()
+                if v57 { continue(58, 48) } else { continue(44, 48) }
+            }
+            58 => {
+                let v59: bool = v41 < v56
+                if v59 { continue(71, 58) } else { continue(60, 58) }
+            }
+            60 => {
+                v61 = v56 + v40
+                let v62: u64 = v61.to_u64()
+                v63_value = Kernel.offset_i8(v1_input_buf, v62)
+                let v64: u32 = v0_max_len - v61
+                let v65: bool = v64 < v55_value_len
+                if v65 { continue(71, 60) } else { continue(66, 60) }
+            }
+            66 => {
+                let v67: u32 = v55_value_len + v61
+                Kernel.write_i32(v67, v2_consumed)
+                let v68: bool = v11 == 1u8
+                if v68 { continue(69, 66) } else { continue(71, 66) }
+            }
+            69 => {
+                v70 = Kernel.call_indirect(v3_callback, v36_key, v28_key_len, v63_value, v55_value_len, v4_callback_arg)
+                continue(71, 69)
+            }
+            71 => {
+                let t72: u32 = match prev { 69 => v70, 5 => 1u32, 8 => 1u32, 66 => 0u32, 31 => 1u32, 33 => 1u32, 58 => 1u32, 60 => 1u32, 44 => 1u32, 17 => 1u32, _ => 0 }
+                let v72: u32 = t72
+                return v72
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

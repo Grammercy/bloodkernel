@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// From scripts/kallsyms.c, Copyright 2002 by Kai Germaschewski
+namespace ksyms
+
+@derive(Copy)
+priv struct Address { value: u64 }
+priv struct Symbol {
+    addr: Address
+    kind: u8
+    name: str
+    rank: u64
+    order: u64
+}
+
+priv struct Symbols {
+    base: Address
+    rows: Vec<Symbol>
+}
+
+priv struct BadMap { detail: str }
+
+priv fn keep(kind: u8, name: str) -> bool {
+    match kind {
+        117 | 110 => false,
+        65 | 97 => name == "__kernel_syscall_via_break" || name == "__kernel_syscall_via_epc"
+            || name == "__kernel_sigtramp" || name == "__gp",
+        _ => true,
+    }
+}
+
+priv fn priority(kind: u8, name: str) -> u64 {
+    let r: u64 = 0
+    if kind == 119 || kind == 87 { r += 2048 }
+    if name.len() >= 8 && name.starts_with("__") && (
+        name.starts_with("__start_") || name.starts_with("__stop_") || name.starts_with("__end_")
+        || name.ends_with("_start") || name.ends_with("_end")
+    ) { r += 1024 }
+    let i: u64 = 0
+    while i < name.len() && name.byte(i) == 95 { i += 1 }
+    r + i
+}
+
+priv fn read_map(input: str) -> Symbols fails { BadMap } {
+    let result = Symbols { base: Address { value: 0 }, rows: [] }
+    for line in input.lines() {
+        if line.is_empty() { continue }
+        let entry = std.text.split_once(line, " ") ?? { fail BadMap { detail: line.clone() } }
+        let addr = std.num.parse_u64_radix(entry.before, 16) ?? { fail BadMap { detail: line.clone() } }
+        let rest = entry.after.clone()
+        if rest.len() < 3 || rest.byte(1) != 32 || rest.len() - 2 >= 512 {
+            fail BadMap { detail: line.clone() }
+        }
+        let name = rest[2..rest.len()].clone()
+        let kind = rest.byte(0)
+        if name == "_text" { result.base = Address { value: addr } }
+        if !keep(kind, name) { continue }
+        for c in std.bytes.of_str(rest) {
+            if c >= 128 || c == 34 || c == 92 || c == 0 { fail BadMap { detail: line.clone() } }
+        }
+        let rank = priority(kind, name)
+        let order = result.rows.len()
+        result.rows.push(Symbol { addr: Address { value: addr }, kind, name: move name, rank, order })
+    }
+    result.rows.sort_by(|a: Symbol, b: Symbol| -> std.Ordering {
+        a.addr.value.cmp(b.addr.value).then(a.rank.cmp(b.rank)).then(a.order.cmp(b.order))
+    })
+    if result.rows.len() > 16777216 { fail BadMap { detail: "24-bit name index overflow" } }
+    move result
+}
+
+@overflow(wrap)
+priv fn offset(addr: Address, base: Address) -> i32 fails { BadMap } {
+    let delta = (addr.value - base.value).to_i64()
+    if delta < -2147483648i64 || delta > 2147483647i64 { fail BadMap { detail: "offset out of range" } }
+    delta.to_i32()
+}

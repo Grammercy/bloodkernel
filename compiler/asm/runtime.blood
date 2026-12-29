@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: GPL-2.0-only
+namespace linux_asm
+
+priv struct Program {
+    text: str = ""
+    pending: bool = false
+}
+
+priv fn start(mut p: Program) {
+    if p.pending { p.text.push("; ") }
+    p.pending = true
+}
+
+priv fn lines(mut p: Program, count: u64) {
+    for _ in 0..count { p.text.push("\n") }
+    p.pending = false
+}
+
+priv fn location(mut p: Program, line: u64, path: str, flags: str) {
+    p.text.push("# $line \"$path\"$flags\n")
+}
+
+priv fn label(mut p: Program, name: str) {
+    start(mut p)
+    p.text.push(name)
+    p.text.push(":")
+}
+
+priv fn assign(mut p: Program, symbol: str, expr: str) {
+    start(mut p)
+    p.text.push("$symbol = $expr")
+}
+
+priv fn op(mut p: Program, mnemonic: str, operands: Vec<str>) {
+    start(mut p)
+    p.text.push(mnemonic)
+    if !operands.is_empty() {
+        p.text.push(" ")
+        p.text.push(std.text.join(operands, ", "))
+    }
+}
+
+priv fn directive(mut p: Program, name: str, operands: Vec<str>) {
+    op(mut p, ".$name", operands)
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let p = Program {}
+        assemble(mut p)
+        try {
+            std.sys.Stdio.write_out(std.bytes.of_str(p.text))?
+            0
+        } catch {
+            std.sys.IoError { .. } => 1
+        }
+    }
+}

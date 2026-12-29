@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: GPL-2.0-only
+namespace kb
+
+priv fn digit(c: u8) -> bool { c >= 48 && c <= 57 }
+
+priv fn word(c: u8) -> bool {
+    c == 95 || digit(c) || (c >= 97 && c <= 122) || (c >= 65 && c <= 90)
+}
+
+priv fn local_names(line: str, mut names: Map<str, str>) -> str fails { Invalid } {
+    let at = 0u64
+    let start = 0u64
+    let out = ""
+    while at < line.len() {
+        let left = line.find_from("v", at) ?? line.len()
+        if left == line.len() { break }
+        at = left + 1
+        if (left > 0 && word(line.byte(left - 1))) || at == line.len() || !digit(line.byte(at)) {
+            continue
+        }
+        while at < line.len() && digit(line.byte(at)) { at += 1 }
+        let slot_end = at
+        if at < line.len() && line.byte(at) == 95 {
+            while at < line.len() && word(line.byte(at)) { at += 1 }
+            out.push(line[start..slot_end])
+            start = at
+        }
+        let slot_name = line[left..slot_end].clone()
+        let binding = line[left..at].clone()
+        if names.get_view(slot_name) is .Some(prev) {
+            if prev != binding { fail reject("inconsistent name for $slot_name") }
+        } else {
+            names.insert(move slot_name, move binding)
+        }
+    }
+    if start == 0 { return line.clone() }
+    out.push(line[start..line.len()])
+    move out
+}

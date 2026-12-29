@@ -1,0 +1,444 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Marvell 88E6xxx Switch Global 2 Registers support
+//
+// Copyright (c) 2008 Marvell Semiconductor
+//
+// Copyright (c) 2016-2017 Savoir-faire Linux Inc.
+// 	Vivien Didelot <vivien.didelot@savoirfairelinux.com>
+//
+// Copyright (c) 2017 National Instruments
+// 	Brandon Streiff <brandon.streiff@ni.com>
+// drivers/net/dsa/mv88e6xxx/global2_avb.c
+
+namespace unit_d2a957b9c5c572fc
+
+extern service Kernel {
+    fn call_mv88e6xxx_g2_wait_bit(a0: u64, a1: u32, a2: u32, a3: u32) -> u32 = "bk_call_mv88e6xxx_g2_wait_bit"
+    fn call_mv88e6xxx_g2_write(a0: u64, a1: u32, a2: u16) -> u32 = "bk_call_mv88e6xxx_g2_write"
+    fn offset_i16(a0: u64, a1: u64) -> u64 = "bk_offset_i16"
+    fn call_mv88e6xxx_g2_read(a0: u64, a1: u32, a2: u64) -> u32 = "bk_call_mv88e6xxx_g2_read"
+    fn call_mv88e6352_g2_avb_port_ptp_read(a0: u64, a1: u32, a2: u32, a3: u64, a4: u32) -> u32 = "bk_call_mv88e6352_g2_avb_port_ptp_read"
+    fn call_mv88e6390_g2_avb_port_ptp_read(a0: u64, a1: u32, a2: u32, a3: u64, a4: u32) -> u32 = "bk_call_mv88e6390_g2_avb_port_ptp_read"
+}
+
+pub fn init_mv88e6352_avb_ops() -> Vec<str> { ["mv88e6352_g2_avb_port_ptp_read", "mv88e6352_g2_avb_port_ptp_write", "mv88e6352_g2_avb_ptp_read", "mv88e6352_g2_avb_ptp_write", "mv88e6352_g2_avb_tai_read", "mv88e6352_g2_avb_tai_write"] }
+pub fn init_mv88e6165_avb_ops() -> Vec<str> { ["mv88e6352_g2_avb_port_ptp_read", "mv88e6352_g2_avb_port_ptp_write", "mv88e6352_g2_avb_ptp_read", "mv88e6352_g2_avb_ptp_write", "mv88e6165_g2_avb_tai_read", "mv88e6165_g2_avb_tai_write"] }
+pub fn init_mv88e6390_avb_ops() -> Vec<str> { ["mv88e6390_g2_avb_port_ptp_read", "mv88e6390_g2_avb_port_ptp_write", "mv88e6390_g2_avb_ptp_read", "mv88e6390_g2_avb_ptp_write", "mv88e6390_g2_avb_tai_read", "mv88e6390_g2_avb_tai_write"] }
+
+@overflow(wrap)
+pub fn k_mv88e6352_g2_avb_port_ptp_read(v0_chip: u64, v1_port: u32, v2_addr: u32, v3_data: u64, v4_len: u32) -> u32 needs { Kernel } {
+    let v11_readop: u16 = 0
+    let v12: u32 = 0
+    let v18: u32 = 0
+    let v21: u32 = 0
+    let v26: u64 = 0
+    let v28: u64 = 0
+    let v31: u64 = 0
+    let v33: u32 = 0
+    loop (pc: u32 = 5, prev: u32 = 5) {
+        match pc {
+            5 => {
+                let v6: bool = v4_len == 1u32
+                let v7: u32 = if v6 { 16384u32 } else { 24576u32 }
+                let v8: u32 = v1_port << 8u32
+                let v9: u32 = v2_addr | v8
+                let v10: u32 = v9 | v7
+                v11_readop = v10.to_u16()
+                v12 = Kernel.call_mv88e6xxx_g2_wait_bit(v0_chip, 22u32, 15u32, 0u32)
+                let v13: bool = v12 == 0u32
+                if v13 { continue(14, 5) } else { continue(35, 5) }
+            }
+            14 => {
+                let v15: bool = v4_len.to_i32() > 4u32.to_i32()
+                if v15 { continue(35, 14) } else { continue(16, 14) }
+            }
+            16 => {
+                let v17: u16 = v11_readop | 32768u16
+                v18 = Kernel.call_mv88e6xxx_g2_write(v0_chip, 22u32, v17)
+                let v19: bool = v18 == 0u32
+                if v19 { continue(20, 16) } else { continue(35, 16) }
+            }
+            20 => {
+                v21 = Kernel.call_mv88e6xxx_g2_wait_bit(v0_chip, 22u32, 15u32, 0u32)
+                let v22: bool = v21 == 0u32
+                if v22 { continue(23, 20) } else { continue(35, 20) }
+            }
+            23 => {
+                let v24: bool = v4_len.to_i32() > 0u32.to_i32()
+                if v24 { continue(25, 23) } else { continue(35, 23) }
+            }
+            25 => {
+                v26 = v4_len.to_u64()
+                continue(30, 25)
+            }
+            27 => {
+                v28 = v31 + 1u64
+                let v29: bool = v28 == v26
+                if v29 { continue(35, 27) } else { continue(30, 27) }
+            }
+            30 => {
+                let t31: u64 = match prev { 25 => 0u64, 27 => v28, _ => 0 }
+                v31 = t31
+                let v32: u64 = Kernel.offset_i16(v3_data, v31)
+                v33 = Kernel.call_mv88e6xxx_g2_read(v0_chip, 23u32, v32)
+                let v34: bool = v33 == 0u32
+                if v34 { continue(27, 30) } else { continue(35, 30) }
+            }
+            35 => {
+                let t36: u32 = match prev { 5 => v12, 14 => 4294967289u32, 16 => v18, 20 => v21, 23 => 0u32, 27 => 0u32, 30 => v33, _ => 0 }
+                let v36: u32 = t36
+                return v36
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_mv88e6352_g2_avb_port_ptp_write(v0_chip: u64, v1_port: u32, v2_addr: u32, v3_data: u16) -> u32 needs { Kernel } {
+    let v7: u16 = 0
+    let v8: u32 = 0
+    let v11: u32 = 0
+    let v16: u32 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                let v5: u32 = v1_port << 8u32
+                let v6: u32 = v5 | v2_addr
+                v7 = v6.to_u16()
+                v8 = Kernel.call_mv88e6xxx_g2_wait_bit(v0_chip, 22u32, 15u32, 0u32)
+                let v9: bool = v8 == 0u32
+                if v9 { continue(10, 4) } else { continue(17, 4) }
+            }
+            10 => {
+                v11 = Kernel.call_mv88e6xxx_g2_write(v0_chip, 23u32, v3_data)
+                let v12: bool = v11 == 0u32
+                if v12 { continue(13, 10) } else { continue(17, 10) }
+            }
+            13 => {
+                let v14: u16 = v7 | 45056u16
+                let v15: u32 = Kernel.call_mv88e6xxx_g2_write(v0_chip, 22u32, v14)
+                v16 = Kernel.call_mv88e6xxx_g2_wait_bit(v0_chip, 22u32, 15u32, 0u32)
+                continue(17, 13)
+            }
+            17 => {
+                let t18: u32 = match prev { 13 => v16, 4 => v8, 10 => v11, _ => 0 }
+                let v18: u32 = t18
+                return v18
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_mv88e6352_g2_avb_ptp_read(v0_chip: u64, v1_addr: u32, v2_data: u64, v3_len: u32) -> u32 needs { Kernel } {
+    let v5: u32 = Kernel.call_mv88e6352_g2_avb_port_ptp_read(v0_chip, 15u32, v1_addr, v2_data, v3_len)
+    return v5
+}
+
+@overflow(wrap)
+pub fn k_mv88e6352_g2_avb_ptp_write(v0_chip: u64, v1_addr: u32, v2_data: u16) -> u32 needs { Kernel } {
+    let v4: u16 = 0
+    let v5: u32 = 0
+    let v8: u32 = 0
+    let v13: u32 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                v4 = v1_addr.to_u16()
+                v5 = Kernel.call_mv88e6xxx_g2_wait_bit(v0_chip, 22u32, 15u32, 0u32)
+                let v6: bool = v5 == 0u32
+                if v6 { continue(7, 3) } else { continue(14, 3) }
+            }
+            7 => {
+                v8 = Kernel.call_mv88e6xxx_g2_write(v0_chip, 23u32, v2_data)
+                let v9: bool = v8 == 0u32
+                if v9 { continue(10, 7) } else { continue(14, 7) }
+            }
+            10 => {
+                let v11: u16 = v4 | 48896u16
+                let v12: u32 = Kernel.call_mv88e6xxx_g2_write(v0_chip, 22u32, v11)
+                v13 = Kernel.call_mv88e6xxx_g2_wait_bit(v0_chip, 22u32, 15u32, 0u32)
+                continue(14, 10)
+            }
+            14 => {
+                let t15: u32 = match prev { 10 => v13, 3 => v5, 7 => v8, _ => 0 }
+                let v15: u32 = t15
+                return v15
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_mv88e6352_g2_avb_tai_read(v0_chip: u64, v1_addr: u32, v2_data: u64, v3_len: u32) -> u32 needs { Kernel } {
+    let v5: u32 = Kernel.call_mv88e6352_g2_avb_port_ptp_read(v0_chip, 14u32, v1_addr, v2_data, v3_len)
+    return v5
+}
+
+@overflow(wrap)
+pub fn k_mv88e6352_g2_avb_tai_write(v0_chip: u64, v1_addr: u32, v2_data: u16) -> u32 needs { Kernel } {
+    let v4: u16 = 0
+    let v5: u32 = 0
+    let v8: u32 = 0
+    let v13: u32 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                v4 = v1_addr.to_u16()
+                v5 = Kernel.call_mv88e6xxx_g2_wait_bit(v0_chip, 22u32, 15u32, 0u32)
+                let v6: bool = v5 == 0u32
+                if v6 { continue(7, 3) } else { continue(14, 3) }
+            }
+            7 => {
+                v8 = Kernel.call_mv88e6xxx_g2_write(v0_chip, 23u32, v2_data)
+                let v9: bool = v8 == 0u32
+                if v9 { continue(10, 7) } else { continue(14, 7) }
+            }
+            10 => {
+                let v11: u16 = v4 | 48640u16
+                let v12: u32 = Kernel.call_mv88e6xxx_g2_write(v0_chip, 22u32, v11)
+                v13 = Kernel.call_mv88e6xxx_g2_wait_bit(v0_chip, 22u32, 15u32, 0u32)
+                continue(14, 10)
+            }
+            14 => {
+                let t15: u32 = match prev { 10 => v13, 3 => v5, 7 => v8, _ => 0 }
+                let v15: u32 = t15
+                return v15
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_mv88e6165_g2_avb_tai_read(v0_chip: u64, v1_addr: u32, v2_data: u64, v3_len: u32) -> u32 needs { Kernel } {
+    let v5: u32 = Kernel.call_mv88e6352_g2_avb_port_ptp_read(v0_chip, 15u32, v1_addr, v2_data, v3_len)
+    return v5
+}
+
+@overflow(wrap)
+pub fn k_mv88e6165_g2_avb_tai_write(v0_chip: u64, v1_addr: u32, v2_data: u16) -> u32 needs { Kernel } {
+    let v4: u16 = 0
+    let v5: u32 = 0
+    let v8: u32 = 0
+    let v13: u32 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                v4 = v1_addr.to_u16()
+                v5 = Kernel.call_mv88e6xxx_g2_wait_bit(v0_chip, 22u32, 15u32, 0u32)
+                let v6: bool = v5 == 0u32
+                if v6 { continue(7, 3) } else { continue(14, 3) }
+            }
+            7 => {
+                v8 = Kernel.call_mv88e6xxx_g2_write(v0_chip, 23u32, v2_data)
+                let v9: bool = v8 == 0u32
+                if v9 { continue(10, 7) } else { continue(14, 7) }
+            }
+            10 => {
+                let v11: u16 = v4 | 48896u16
+                let v12: u32 = Kernel.call_mv88e6xxx_g2_write(v0_chip, 22u32, v11)
+                v13 = Kernel.call_mv88e6xxx_g2_wait_bit(v0_chip, 22u32, 15u32, 0u32)
+                continue(14, 10)
+            }
+            14 => {
+                let t15: u32 = match prev { 10 => v13, 3 => v5, 7 => v8, _ => 0 }
+                let v15: u32 = t15
+                return v15
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_mv88e6390_g2_avb_port_ptp_read(v0_chip: u64, v1_port: u32, v2_addr: u32, v3_data: u64, v4_len: u32) -> u32 needs { Kernel } {
+    let v11_readop: u16 = 0
+    let v12: u32 = 0
+    let v18: u32 = 0
+    let v21: u32 = 0
+    let v26: u64 = 0
+    let v28: u64 = 0
+    let v31: u64 = 0
+    let v33: u32 = 0
+    loop (pc: u32 = 5, prev: u32 = 5) {
+        match pc {
+            5 => {
+                let v6: bool = v4_len == 1u32
+                let v7: u32 = if v6 { 0u32 } else { 16384u32 }
+                let v8: u32 = v1_port << 8u32
+                let v9: u32 = v2_addr | v8
+                let v10: u32 = v9 | v7
+                v11_readop = v10.to_u16()
+                v12 = Kernel.call_mv88e6xxx_g2_wait_bit(v0_chip, 22u32, 15u32, 0u32)
+                let v13: bool = v12 == 0u32
+                if v13 { continue(14, 5) } else { continue(35, 5) }
+            }
+            14 => {
+                let v15: bool = v4_len.to_i32() > 4u32.to_i32()
+                if v15 { continue(35, 14) } else { continue(16, 14) }
+            }
+            16 => {
+                let v17: u16 = v11_readop | 32768u16
+                v18 = Kernel.call_mv88e6xxx_g2_write(v0_chip, 22u32, v17)
+                let v19: bool = v18 == 0u32
+                if v19 { continue(20, 16) } else { continue(35, 16) }
+            }
+            20 => {
+                v21 = Kernel.call_mv88e6xxx_g2_wait_bit(v0_chip, 22u32, 15u32, 0u32)
+                let v22: bool = v21 == 0u32
+                if v22 { continue(23, 20) } else { continue(35, 20) }
+            }
+            23 => {
+                let v24: bool = v4_len.to_i32() > 0u32.to_i32()
+                if v24 { continue(25, 23) } else { continue(35, 23) }
+            }
+            25 => {
+                v26 = v4_len.to_u64()
+                continue(30, 25)
+            }
+            27 => {
+                v28 = v31 + 1u64
+                let v29: bool = v28 == v26
+                if v29 { continue(35, 27) } else { continue(30, 27) }
+            }
+            30 => {
+                let t31: u64 = match prev { 25 => 0u64, 27 => v28, _ => 0 }
+                v31 = t31
+                let v32: u64 = Kernel.offset_i16(v3_data, v31)
+                v33 = Kernel.call_mv88e6xxx_g2_read(v0_chip, 23u32, v32)
+                let v34: bool = v33 == 0u32
+                if v34 { continue(27, 30) } else { continue(35, 30) }
+            }
+            35 => {
+                let t36: u32 = match prev { 5 => v12, 14 => 4294967289u32, 16 => v18, 20 => v21, 23 => 0u32, 27 => 0u32, 30 => v33, _ => 0 }
+                let v36: u32 = t36
+                return v36
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_mv88e6390_g2_avb_port_ptp_write(v0_chip: u64, v1_port: u32, v2_addr: u32, v3_data: u16) -> u32 needs { Kernel } {
+    let v7: u16 = 0
+    let v8: u32 = 0
+    let v11: u32 = 0
+    let v16: u32 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                let v5: u32 = v1_port << 8u32
+                let v6: u32 = v5 | v2_addr
+                v7 = v6.to_u16()
+                v8 = Kernel.call_mv88e6xxx_g2_wait_bit(v0_chip, 22u32, 15u32, 0u32)
+                let v9: bool = v8 == 0u32
+                if v9 { continue(10, 4) } else { continue(17, 4) }
+            }
+            10 => {
+                v11 = Kernel.call_mv88e6xxx_g2_write(v0_chip, 23u32, v3_data)
+                let v12: bool = v11 == 0u32
+                if v12 { continue(13, 10) } else { continue(17, 10) }
+            }
+            13 => {
+                let v14: u16 = v7 | 57344u16
+                let v15: u32 = Kernel.call_mv88e6xxx_g2_write(v0_chip, 22u32, v14)
+                v16 = Kernel.call_mv88e6xxx_g2_wait_bit(v0_chip, 22u32, 15u32, 0u32)
+                continue(17, 13)
+            }
+            17 => {
+                let t18: u32 = match prev { 13 => v16, 4 => v8, 10 => v11, _ => 0 }
+                let v18: u32 = t18
+                return v18
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_mv88e6390_g2_avb_ptp_read(v0_chip: u64, v1_addr: u32, v2_data: u64, v3_len: u32) -> u32 needs { Kernel } {
+    let v5: u32 = Kernel.call_mv88e6390_g2_avb_port_ptp_read(v0_chip, 31u32, v1_addr, v2_data, v3_len)
+    return v5
+}
+
+@overflow(wrap)
+pub fn k_mv88e6390_g2_avb_ptp_write(v0_chip: u64, v1_addr: u32, v2_data: u16) -> u32 needs { Kernel } {
+    let v4: u16 = 0
+    let v5: u32 = 0
+    let v8: u32 = 0
+    let v13: u32 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                v4 = v1_addr.to_u16()
+                v5 = Kernel.call_mv88e6xxx_g2_wait_bit(v0_chip, 22u32, 15u32, 0u32)
+                let v6: bool = v5 == 0u32
+                if v6 { continue(7, 3) } else { continue(14, 3) }
+            }
+            7 => {
+                v8 = Kernel.call_mv88e6xxx_g2_write(v0_chip, 23u32, v2_data)
+                let v9: bool = v8 == 0u32
+                if v9 { continue(10, 7) } else { continue(14, 7) }
+            }
+            10 => {
+                let v11: u16 = v4 | 65280u16
+                let v12: u32 = Kernel.call_mv88e6xxx_g2_write(v0_chip, 22u32, v11)
+                v13 = Kernel.call_mv88e6xxx_g2_wait_bit(v0_chip, 22u32, 15u32, 0u32)
+                continue(14, 10)
+            }
+            14 => {
+                let t15: u32 = match prev { 10 => v13, 3 => v5, 7 => v8, _ => 0 }
+                let v15: u32 = t15
+                return v15
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_mv88e6390_g2_avb_tai_read(v0_chip: u64, v1_addr: u32, v2_data: u64, v3_len: u32) -> u32 needs { Kernel } {
+    let v5: u32 = Kernel.call_mv88e6390_g2_avb_port_ptp_read(v0_chip, 30u32, v1_addr, v2_data, v3_len)
+    return v5
+}
+
+@overflow(wrap)
+pub fn k_mv88e6390_g2_avb_tai_write(v0_chip: u64, v1_addr: u32, v2_data: u16) -> u32 needs { Kernel } {
+    let v4: u16 = 0
+    let v5: u32 = 0
+    let v8: u32 = 0
+    let v13: u32 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                v4 = v1_addr.to_u16()
+                v5 = Kernel.call_mv88e6xxx_g2_wait_bit(v0_chip, 22u32, 15u32, 0u32)
+                let v6: bool = v5 == 0u32
+                if v6 { continue(7, 3) } else { continue(14, 3) }
+            }
+            7 => {
+                v8 = Kernel.call_mv88e6xxx_g2_write(v0_chip, 23u32, v2_data)
+                let v9: bool = v8 == 0u32
+                if v9 { continue(10, 7) } else { continue(14, 7) }
+            }
+            10 => {
+                let v11: u16 = v4 | 65024u16
+                let v12: u32 = Kernel.call_mv88e6xxx_g2_write(v0_chip, 22u32, v11)
+                v13 = Kernel.call_mv88e6xxx_g2_wait_bit(v0_chip, 22u32, 15u32, 0u32)
+                continue(14, 10)
+            }
+            14 => {
+                let t15: u32 = match prev { 10 => v13, 3 => v5, 7 => v8, _ => 0 }
+                let v15: u32 = t15
+                return v15
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

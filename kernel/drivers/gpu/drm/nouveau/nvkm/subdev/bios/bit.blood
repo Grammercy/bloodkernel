@@ -1,0 +1,110 @@
+// Copyright 2012 Red Hat Inc.
+//
+// Permission is hereby granted, free of charge, to any person obtaining a
+// copy of this software and associated documentation files (the "Software"),
+// to deal in the Software without restriction, including without limitation
+// the rights to use, copy, modify, merge, publish, distribute, sublicense,
+// and/or sell copies of the Software, and to permit persons to whom the
+// Software is furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+// THE COPYRIGHT HOLDER(S) OR AUTHOR(S) BE LIABLE FOR ANY CLAIM, DAMAGES OR
+// OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+// ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+// OTHER DEALINGS IN THE SOFTWARE.
+//
+// Authors: Ben Skeggs
+// drivers/gpu/drm/nouveau/nvkm/subdev/bios/bit.c
+
+namespace unit_4a53e8965a11e466
+
+extern service Kernel {
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn call_nvbios_rd08(a0: u64, a1: u32) -> u8 = "bk_call_nvbios_rd08"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+    fn write_i8_2(a0: u8, a1: u64) = "bk_write_i8_2"
+    fn call_nvbios_rd16(a0: u64, a1: u32) -> u16 = "bk_call_nvbios_rd16"
+    fn write_i16(a0: u16, a1: u64) = "bk_write_i16"
+}
+
+@overflow(wrap)
+pub fn k_bit_entry(v0_bios: u64, v1_id: u8, v2_bit: u64) -> u32 needs { Kernel } {
+    let v4: u64 = 0
+    let v5: u32 = 0
+    let v9_entries: u8 = 0
+    let v13_entry: u32 = 0
+    let v15: u8 = 0
+    let v16_entry: u32 = 0
+    let v31: u8 = 0
+    let v36_entry: u32 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                v4 = Kernel.offset_i8(v0_bios, 196u64)
+                v5 = Kernel.read_i32(v4)
+                let v6: bool = v5 == 0u32
+                if v6 { continue(38, 3) } else { continue(7, 3) }
+            }
+            7 => {
+                let v8: u32 = v5 + 10u32
+                v9_entries = Kernel.call_nvbios_rd08(v0_bios, v8)
+                let v10: bool = v9_entries == 0u8
+                if v10 { continue(38, 7) } else { continue(11, 7) }
+            }
+            11 => {
+                let v12: u32 = Kernel.read_i32(v4)
+                v13_entry = v12 + 12u32
+                continue(14, 11)
+            }
+            14 => {
+                let t15: u8 = match prev { 30 => v31, 11 => v9_entries, _ => 0 }
+                let t16: u32 = match prev { 30 => v36_entry, 11 => v13_entry, _ => 0 }
+                v15 = t15
+                v16_entry = t16
+                let v17: u8 = Kernel.call_nvbios_rd08(v0_bios, v16_entry)
+                let v18: bool = v17 == v1_id
+                if v18 { continue(19, 14) } else { continue(30, 14) }
+            }
+            19 => {
+                let v20: u8 = Kernel.call_nvbios_rd08(v0_bios, v16_entry)
+                Kernel.write_i8(v20, v2_bit)
+                let v21: u32 = v16_entry + 1u32
+                let v22: u8 = Kernel.call_nvbios_rd08(v0_bios, v21)
+                let v23: u64 = Kernel.offset_i8(v2_bit, 1u64)
+                Kernel.write_i8_2(v22, v23)
+                let v24: u32 = v16_entry + 2u32
+                let v25: u16 = Kernel.call_nvbios_rd16(v0_bios, v24)
+                let v26: u64 = Kernel.offset_i8(v2_bit, 2u64)
+                Kernel.write_i16(v25, v26)
+                let v27: u32 = v16_entry + 4u32
+                let v28: u16 = Kernel.call_nvbios_rd16(v0_bios, v27)
+                let v29: u64 = Kernel.offset_i8(v2_bit, 4u64)
+                Kernel.write_i16(v28, v29)
+                continue(38, 19)
+            }
+            30 => {
+                v31 = v15 + 255u8
+                let v32: u32 = Kernel.read_i32(v4)
+                let v33: u32 = v32 + 9u32
+                let v34: u8 = Kernel.call_nvbios_rd08(v0_bios, v33)
+                let v35: u32 = v34.to_u32()
+                v36_entry = v16_entry + v35
+                let v37: bool = v31 == 0u8
+                if v37 { continue(38, 30) } else { continue(14, 30) }
+            }
+            38 => {
+                let t39: u32 = match prev { 19 => 0u32, 3 => 4294967274u32, 7 => 4294967294u32, 30 => 4294967294u32, _ => 0 }
+                let v39: u32 = t39
+                return v39
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

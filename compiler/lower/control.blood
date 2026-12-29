@@ -1,0 +1,208 @@
+// SPDX-License-Identifier: GPL-2.0-only
+namespace kb
+
+priv fn edge(text: str, block: u64, sig: Vec<str>) -> str fails { Invalid } {
+    let parts = split(inside(text, "continue(", ")")?, ", ")?
+    if number(parts.after)? != block || slot(sig, parts.before)? != "label" {
+        fail reject("invalid control transfer '$text' from block $block")
+    }
+    "label %${parts.before}"
+}
+
+priv fn branch(text: str, block: u64, lib: Library, sig: Vec<str>) -> str fails { Invalid } {
+    if text.starts_with("continue(") { return "br ${edge(text, block, sig)?}" }
+    let cond = split(inside(text, "if ", " }")?, " { ")?
+    let choices = split(cond.after, " } else { ")?
+    let a = edge(choices.before, block, sig)?
+    let b = edge(choices.after, block, sig)?
+    "br i1 ${operand(cond.before, lib)?}, $a, $b"
+}
+
+priv fn targets(mut code: Lines, block: u64, sig: Vec<str>, indirect: bool) -> str fails { Invalid } {
+    expect(mut code, "match Kernel.jump_index() {")?
+    let labels = Vec.new<str>()
+    while !begins(code, "}") {
+        let arm = split(next(mut code)?, " => ")?
+        if arm.before != "_" && number(arm.before)? != labels.len() { fail reject("invalid jump index") }
+        labels.push(edge(arm.after, block, sig)?)
+        if arm.before == "_" { break }
+    }
+    expect(mut code, "}")?
+    if labels.is_empty() { fail reject("no jump targets") }
+    if indirect { return ", [${std.text.join(labels, ", ")}]" }
+    let rest = labels.slice(1, labels.len())
+    "\n          to ${labels[0]} [${std.text.join(rest, ", ")}]"
+}
+
+priv fn dispatch(text: str, mut code: Lines, block: u64, lib: Library, sig: Vec<str>) -> str fails { Invalid } {
+    let key = inside(text, "match ", " {")?
+    let ty = type_of(key, sig, lib)?
+    let cases = ""
+    let fallback = ""
+    while !begins(code, "}") {
+        let arm = split(next(mut code)?, " => ")?
+        let dest = edge(arm.after, block, sig)?
+        if arm.before == "_" {
+            fallback = dest.clone()
+            break
+        }
+        if arm.before != "true" && arm.before != "false" { let _ = number(arm.before)? }
+        cases.push("    $ty ${arm.before}, $dest\n")
+    }
+    expect(mut code, "}")?
+    if fallback.is_empty() { fail reject("missing switch default") }
+    "switch $ty ${operand(key, lib)?}, $fallback [\n${cases}  ]"
+}
+
+priv fn blood_type(ty: str) -> str {
+    match ty {
+        "i1" => "bool"
+        "i8" => "u8"
+        "i16" => "u16"
+        "i32" => "u32"
+        "i64" => "u64"
+        "void" => "()"
+        _ => {
+            if ty.starts_with("i") && (std.num.parse_u64(ty[1..ty.len()]) ?? 64) < 32 { return "u32" }
+            "u64"
+        }
+    }
+}
+
+priv fn result_name(n: u64, sig: Vec<str>, shared: Set<u64>) -> str fails { Invalid } {
+    let ty = slot(sig, "$n")?
+    if shared.contains(n) { return "v$n" }
+    "let v$n: ${blood_type(ty)}"
+}
+
+priv fn unreachable_line(ty: str) -> str {
+    match ty {
+        "void" => "assert false; return"
+        "i1" => "assert false; return false"
+        _ => "assert false; return 0"
+    }
+}
+
+priv fn instruction(text: str, mut code: Lines, block: u64, lib: Library, sig: Vec<str>,
+                    shared: Set<u64>, flags: str, mut cursor: u64, mut pending: Vec<str>) -> str fails { Invalid } {
+    if text == "return" { return "ret void" }
+    if text.starts_with("return ") {
+        let value = operand(text[7..text.len()].clone(), lib)?
+        return "ret ${sig[2]} $value"
+    }
+    if text == unreachable_line(sig[2]) { return "unreachable" }
+    if text.starts_with("if ") || text.starts_with("continue(") { return branch(text, block, lib, sig)? }
+    if text.starts_with("match ") { return dispatch(text, mut code, block, lib, sig)? }
+    let line = ""
+    if text.starts_with("Kernel.") {
+        line = intrinsic(text, lib)?
+    } else {
+        let part = split(text, " = ")?
+        let id = cursor
+        let ty = slot(sig, "$id")?
+        let lhs = result_name(id, sig, shared)?
+        if part.after.starts_with("match prev ") {
+            let expected = "let t$id: ${blood_type(ty)}"
+            if part.before != expected { fail reject("expected $expected, got ${part.before}") }
+            pending.push("$lhs = t$id")
+        } else if part.before != lhs {
+            fail reject("expected '$lhs', got '$text' in ${sig[1]}")
+        }
+        let expr = expression(part.after, ty, lib, sig, flags)?
+        line = "%$id = $expr"
+        cursor += 1
+    }
+    if begins(code, "match Kernel.jump_index() {") {
+        let indirect = line.starts_with("indirectbr ")
+        if !indirect && !line.contains("callbr ") { fail reject("jump index without branch") }
+        line.push(targets(mut code, block, sig, indirect)?)
+    }
+    move line
+}
+
+priv fn function(mut code: Lines, mut layout: Lines, lib: Library, sig: Vec<str>, mut out: str) fails { Invalid } {
+    expect(mut code, "@overflow(wrap)")?
+    let args = Vec.new<str>()
+    let blocks = Vec.new<u64>()
+    for i in 3..sig.len() {
+        let offset = i - 3
+        if sig[i] == "label" {
+            blocks.push(offset)
+        } else if blocks.is_empty() {
+            args.push("v$offset: ${blood_type(sig[i])}")
+        }
+    }
+    if blocks.is_empty() { fail reject("no entry block in ${sig[1]}") }
+    let header = "pub fn ${sig[1]}(${std.text.join(args, ", ")})"
+    if sig[2] != "void" { header.push(" -> ${blood_type(sig[2])}") }
+    let decl = next(mut code)?
+    if decl != "$header {" && decl != "$header needs { Kernel } {" { fail reject("signature mismatch for $header") }
+    let shared = Set.new<u64>()
+    let entry = blocks[0]
+    if blocks.len() > 1 || begins(code, "let (") {
+        while begins(code, "let (") {
+            let pair = split(inside(next(mut code)?, "let (", ")")?, ") = (")?
+            let names = pair.before.split(", ")
+            let values = pair.after.split(", ")
+            if names.len() != values.len() { fail reject("tuple arity mismatch") }
+            for i in 0..names.len() {
+                let id = inside(names[i], "v", "")?
+                let ty = slot(sig, id)?
+                let init = if ty == "i1" { "false" } else { "0${blood_type(ty)}" }
+                if values[i] != init || !shared.insert(number(id)?) {
+                    fail reject("invalid tuple binding for v$id")
+                }
+            }
+        }
+        while begins(code, "let v") {
+            let binding = next(mut code)?
+            let id = inside(split(binding, ": ")?.before, "let v", "")?
+            let ty = slot(sig, id)?
+            let init = if ty == "i1" { "false" } else { "0" }
+            if binding != "let v$id: ${blood_type(ty)} = $init" || !shared.insert(number(id)?) {
+                fail reject("invalid cross-block local '$binding'")
+            }
+        }
+    }
+    if blocks.len() > 1 {
+        expect(mut code, "loop (pc: u32 = $entry, prev: u32 = $entry) {")?
+        expect(mut code, "match pc {")?
+    }
+    let cursor = entry
+    for block in blocks {
+        if cursor != block { fail reject("wrong block index $block in ${sig[1]}") }
+        cursor += 1
+        if blocks.len() > 1 { expect(mut code, "$block => {")? }
+        out.push("${block}:\n")
+        let pending = Vec.new<str>()
+        while !begins(code, "}") {
+            if !pending.is_empty() && !begins(code, "let t") {
+                for binding in pending { expect(mut code, binding)? }
+                pending.clear()
+                continue
+            }
+            while begins(layout, "    #dbg_") {
+                out.push(next(mut layout)?)
+                out.push("\n")
+            }
+            let anno = next(mut layout)?.split("\t")
+            if anno.len() != 3 || anno[0] != "@I" { fail reject("annotation mismatch for ${sig[1]}") }
+            let text = next(mut code)?
+            let op = instruction(text, mut code, block, lib, sig, shared, anno[1], mut cursor, mut pending)?
+            out.push("  ")
+            out.push(op)
+            out.push(anno[2])
+            out.push("\n")
+        }
+        if !pending.is_empty() { fail reject("missing incoming assignments in ${sig[1]}") }
+        expect(mut code, "}")?
+    }
+    if cursor + 3 != sig.len() { fail reject("unexpected slot count in ${sig[1]}") }
+    if blocks.len() > 1 {
+        expect(mut code, "_ => { ${unreachable_line(sig[2])} }")?
+        expect(mut code, "}")?
+        expect(mut code, "}")?
+        expect(mut code, "}")?
+    }
+    expect(mut layout, "@E")?
+}

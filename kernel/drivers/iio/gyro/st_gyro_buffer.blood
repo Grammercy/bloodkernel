@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// STMicroelectronics gyroscopes driver
+//
+// Copyright 2012-2013 STMicroelectronics Inc.
+//
+// Denis Ciocca <denis.ciocca@st.com>
+// drivers/iio/gyro/st_gyro_buffer.c
+
+namespace unit_fc0240887c2ade97
+
+extern service Kernel {
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn call_st_sensors_set_dataready_irq(a0: u64, a1: bool) -> u32 = "bk_call_st_sensors_set_dataready_irq"
+    fn const_null() -> u64 = "bk_const_null"
+    fn addr_st_sensors_trigger_handler() -> u64 = "bk_addr_st_sensors_trigger_handler"
+    fn addr_st_gyro_buffer_setup_ops() -> u64 = "bk_addr_st_gyro_buffer_setup_ops"
+    fn call_devm_iio_triggered_buffer_setup_ext(a0: u64, a1: u64, a2: u64, a3: u64, a4: u32, a5: u64, a6: u64) -> u32 = "bk_call_devm_iio_triggered_buffer_setup_ext"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn call_st_sensors_set_axis_enable(a0: u64, a1: u8) -> u32 = "bk_call_st_sensors_set_axis_enable"
+    fn call_st_sensors_set_enable(a0: u64, a1: bool) -> u32 = "bk_call_st_sensors_set_enable"
+}
+
+pub const init_st_gyro_buffer_setup_ops: (u64, str, str, u64, u64) = (0, "st_gyro_buffer_postenable", "st_gyro_buffer_predisable", 0, 0)
+
+@overflow(wrap)
+pub fn k_st_gyro_trig_set_state(v0_trig: u64, v1: bool) -> u32 needs { Kernel } {
+    let v3: u64 = Kernel.offset_i8(v0_trig, 152u64)
+    let v4_indio_dev: u64 = Kernel.read_ptr(v3)
+    let v5: u32 = Kernel.call_st_sensors_set_dataready_irq(v4_indio_dev, v1)
+    return v5
+}
+
+@overflow(wrap)
+pub fn k_st_gyro_allocate_ring(v0_indio_dev: u64) -> u32 needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_indio_dev, 72u64)
+    let v3: u64 = Kernel.read_ptr(v2)
+    let v4: u32 = Kernel.call_devm_iio_triggered_buffer_setup_ext(v3, v0_indio_dev, Kernel.const_null(), Kernel.addr_st_sensors_trigger_handler(), 0u32, Kernel.addr_st_gyro_buffer_setup_ops(), Kernel.const_null())
+    return v4
+}
+
+@overflow(wrap)
+pub fn k_st_gyro_buffer_postenable(v0_indio_dev: u64) -> u32 needs { Kernel } {
+    let v6_err: u32 = 0
+    let v9_err: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.offset_i8(v0_indio_dev, 856u64)
+                let v3: u64 = Kernel.read_ptr(v2)
+                let v4: u64 = Kernel.read_i64(v3)
+                let v5: u8 = v4.to_u8()
+                v6_err = Kernel.call_st_sensors_set_axis_enable(v0_indio_dev, v5)
+                let v7: bool = v6_err.to_i32() < 0u32.to_i32()
+                if v7 { continue(13, 1) } else { continue(8, 1) }
+            }
+            8 => {
+                v9_err = Kernel.call_st_sensors_set_enable(v0_indio_dev, true)
+                let v10: bool = v9_err.to_i32() < 0u32.to_i32()
+                if v10 { continue(11, 8) } else { continue(13, 8) }
+            }
+            11 => {
+                let v12: u32 = Kernel.call_st_sensors_set_axis_enable(v0_indio_dev, 7u8)
+                continue(13, 11)
+            }
+            13 => {
+                let t14: u32 = match prev { 11 => v9_err, 1 => v6_err, 8 => 0u32, _ => 0 }
+                let v14: u32 = t14
+                return v14
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_st_gyro_buffer_predisable(v0_indio_dev: u64) -> u32 needs { Kernel } {
+    let v2_err: u32 = 0
+    let v5: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2_err = Kernel.call_st_sensors_set_enable(v0_indio_dev, false)
+                let v3: bool = v2_err.to_i32() < 0u32.to_i32()
+                if v3 { continue(6, 1) } else { continue(4, 1) }
+            }
+            4 => {
+                v5 = Kernel.call_st_sensors_set_axis_enable(v0_indio_dev, 7u8)
+                continue(6, 4)
+            }
+            6 => {
+                let t7: u32 = match prev { 4 => v5, 1 => v2_err, _ => 0 }
+                let v7: u32 = t7
+                return v7
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

@@ -1,0 +1,513 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// 	Watchdog Timer Driver
+// 	   for ITE IT87xx Environment Control - Low Pin Count Input / Output
+//
+// 	(c) Copyright 2007  Oliver Schuster <olivers137@aol.com>
+//
+// 	Based on softdog.c	by Alan Cox,
+// 		 83977f_wdt.c	by Jose Goncalves,
+// 		 it87.c		by Chris Gauthron, Jean Delvare
+//
+// 	Data-sheets: Publicly available at the ITE website
+// 		    http://www.ite.com.tw/
+//
+// 	Support of the watchdog timers, which are available on
+// 	IT8607, IT8613, IT8620, IT8622, IT8625, IT8628, IT8655, IT8659,
+// 	IT8665, IT8686, IT8702, IT8712, IT8716, IT8718, IT8720, IT8721,
+// 	IT8726,	IT8728, IT8772, IT8783, IT8784 and IT8786.
+// drivers/watchdog/it87_wdt.c
+
+namespace unit_cd70060c22c5783f
+
+pub const text_asm_outb_0_b_1_w: str = "outb $${0:b}, $${1:w}"
+pub const text_asm_inb_1_w_0_b: str = "inb $${1:w}, $${0:b}"
+pub const text_asm_lock_orb_1_b_0: str = "lock orb $${1:b},$$0"
+
+extern service Kernel {
+    fn addr_ioport_resource() -> u64 = "bk_addr_ioport_resource"
+    fn addr_str_18() -> u64 = "bk_addr_str_18"
+    fn call_request_region(a0: u64, a1: u64, a2: u64, a3: u64, a4: u32) -> u64 = "bk_call_request_region"
+    fn const_null() -> u64 = "bk_const_null"
+    fn asm_outb_0_b_1_w(a0: u8, a1: u16) = "bk_asm_outb_0_b_1_w"
+    fn asm_inb_1_w_0_b(a0: u16) -> u8 = "bk_asm_inb_1_w_0_b"
+    fn addr_chip_type() -> u64 = "bk_addr_chip_type"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn call_release_region(a0: u64, a1: u64, a2: u64) = "bk_call_release_region"
+    fn addr_it87_quirks() -> u64 = "bk_addr_it87_quirks"
+    fn call_dmi_first_match(a0: u64) -> u64 = "bk_call_dmi_first_match"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn op_ptrtoint_i64(a0: u64) -> u64 = "bk_op_ptrtoint_i64"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn call_printk(a0: u64, a1: u32, a2: u32) -> u32 = "bk_call_printk"
+    fn addr_str_4() -> u64 = "bk_addr_str_4"
+    fn call_printk_2(a0: u64) -> u32 = "bk_call_printk_2"
+    fn addr_str_7() -> u64 = "bk_addr_str_7"
+    fn addr_max_units() -> u64 = "bk_addr_max_units"
+    fn addr_str_10() -> u64 = "bk_addr_str_10"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_wdt_de() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_wdt_de"
+    fn asm_lock_orb_1_b_0(a0: u64, a1: u32, a2: u64) = "bk_asm_lock_orb_1_b_0"
+    fn addr_timeout() -> u64 = "bk_addr_timeout"
+    fn addr_str_13() -> u64 = "bk_addr_str_13"
+    fn call_printk_3(a0: u64, a1: u32) -> u32 = "bk_call_printk_3"
+    fn op_srem_i32(a0: u32, a1: u32) -> u32 = "bk_op_srem_i32"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_wdt_de_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_wdt_de_2"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_wdt_de_3() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_wdt_de_3"
+    fn write_i32_2(a0: u32, a1: u64) = "bk_write_i32_2"
+    fn addr_wdt_dev() -> u64 = "bk_addr_wdt_dev"
+    fn call_watchdog_register_device(a0: u64) -> u32 = "bk_call_watchdog_register_device"
+    fn addr_nowayout() -> u64 = "bk_addr_nowayout"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn addr_testmode() -> u64 = "bk_addr_testmode"
+    fn addr_str_16() -> u64 = "bk_addr_str_16"
+    fn call_printk_4(a0: u64, a1: u32, a2: u32, a3: u32, a4: u32, a5: u32) -> u32 = "bk_call_printk_4"
+    fn call_watchdog_unregister_device(a0: u64) = "bk_call_watchdog_unregister_device"
+    fn call_wdt_update_timeout(a0: u32) -> u32 = "bk_call_wdt_update_timeout"
+    fn read_volatile_i64(a0: u64) -> u64 = "bk_read_volatile_i64"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_param_str_timeout: str = "timeout\x00"
+pub const init_timeout: u32 = 60
+pub const init_param_timeout: (str, str, str, u16, u8, u8, Fill, str) = ("__param_str_timeout", "__this_module", "param_ops_int", 0, 255, 0, Fill.zero, "timeout")
+pub const init_unique_id_modinfo_351: str = "parmtype=timeout:int\x00"
+pub const init_unique_id_modinfo_352: str = "parm=timeout:Watchdog timeout in seconds\x2C default=60\x00"
+pub const init_param_str_testmode: str = "testmode\x00"
+pub const init_testmode: u32 = 0
+pub const init_param_testmode: (str, str, str, u16, u8, u8, Fill, str) = ("__param_str_testmode", "__this_module", "param_ops_int", 0, 255, 0, Fill.zero, "testmode")
+pub const init_unique_id_modinfo_353: str = "parmtype=testmode:int\x00"
+pub const init_unique_id_modinfo_354: str = "parm=testmode:Watchdog test mode (1 = no reboot)\x2C default=0\x00"
+pub const init_param_str_nowayout: str = "nowayout\x00"
+pub const init_nowayout: u8 = 0
+pub const init_param_nowayout: (str, str, str, u16, u8, u8, Fill, str) = ("__param_str_nowayout", "__this_module", "param_ops_bool", 0, 255, 0, Fill.zero, "nowayout")
+pub const init_unique_id_modinfo_355: str = "parmtype=nowayout:bool\x00"
+pub const init_unique_id_modinfo_356: str = "parm=nowayout:Watchdog cannot be stopped once started\x2C default=0\x00"
+pub const init_unique_id_addressable_init_module_357: str = "init_module"
+pub const init_unique_id_addressable_cleanup_module_358: str = "cleanup_module"
+pub const init_unique_id_modinfo_359: str = "author=Oliver Schuster\x00"
+pub const init_unique_id_modinfo_360: str = "description=Hardware Watchdog Device Driver for IT87xx EC-LPC I/O\x00"
+pub const init_unique_id_modinfo_361: str = "license=GPL\x00"
+pub const init_chip_type: u32 = 0
+pub const init_it87_quirks: (u64, u64, u8, str, Fill, Fill, Fill, u64, Fill) = (0, 0, 142, "QCML04\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, Fill.zero, 1, Fill.zero)
+pub const init_max_units: u32 = 0
+pub const init_it87_wdt_init_entry: (str, str, str, u32, u64, u64) = (".str", ".str.1", ".str.2", 345, 0, 0)
+pub const init_str: str = "\x013it87_wdt: Unsupported Chip found\x2C Chip %04x Revision %02x\x0A\x00"
+pub const init_str_1: str = "it87_wdt_init\x00"
+pub const init_str_2: str = "drivers/watchdog/it87_wdt.c\x00"
+pub const init_it87_wdt_init_entry_ptr: str = "it87_wdt_init._entry"
+pub const init_it87_wdt_init_entry_3: (str, str, str, u32, u64, u64) = (".str.4", ".str.1", ".str.2", 348, 0, 0)
+pub const init_str_4: str = "\x013it87_wdt: no device\x0A\x00"
+pub const init_it87_wdt_init_entry_ptr_5: str = "it87_wdt_init._entry.3"
+pub const init_it87_wdt_init_entry_6: (str, str, str, u32, u64, u64) = (".str.7", ".str.1", ".str.2", 352, 0, 0)
+pub const init_str_7: str = "\x013it87_wdt: Unknown Chip found\x2C Chip %04x Revision %04x\x0A\x00"
+pub const init_it87_wdt_init_entry_ptr_8: str = "it87_wdt_init._entry.6"
+pub const init_it87_wdt_init_entry_9: (str, str, str, u32, u64, u64) = (".str.10", ".str.1", ".str.2", 385, 0, 0)
+pub const init_str_10: str = "\x016it87_wdt: Left running by firmware.\x0A\x00"
+pub const init_it87_wdt_init_entry_ptr_11: str = "it87_wdt_init._entry.9"
+pub const init_it87_wdt_init_entry_12: (str, str, str, u32, u64, u64) = (".str.13", ".str.1", ".str.2", 394, 0, 0)
+pub const init_str_13: str = "\x014it87_wdt: Timeout value out of range\x2C use default %d sec\x0A\x00"
+pub const init_it87_wdt_init_entry_ptr_14: str = "it87_wdt_init._entry.12"
+pub const init_it87_wdt_init_entry_15: (str, str, str, u32, u64, u64) = (".str.16", ".str.1", ".str.2", 409, 0, 0)
+pub const init_str_16: str = "\x016it87_wdt: Chip IT%04x revision %d initialized. timeout=%d sec (nowayout=%d testmode=%d)\x0A\x00"
+pub const init_it87_wdt_init_entry_ptr_17: str = "it87_wdt_init._entry.15"
+pub const init_str_18: str = "IT87 WDT\x00"
+pub const init_ident: (u32, u32, str) = (33152, 1, "IT87 WDT\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00")
+pub const init_wdt_ops: (str, str, str, u64, u64, str, u64, u64, u64, u64) = ("__this_module", "wdt_start", "wdt_stop", 0, 0, "wdt_set_timeout", 0, 0, 0, 0)
+pub const init_wdt_dev: (u32, Fill, u64, u64, str, str, u64, u32, u32, u32, u32, u32, u32, u32, Fill, Fill, Fill, Fill, u64, u64, u64, Fill) = (0, Fill.zero, 0, 0, "ident", "wdt_ops", 0, 0, 0, 0, 1, 0, 0, 0, Fill.zero, Fill.zero, Fill.zero, Fill.zero, 0, 0, 0, Fill.zero)
+
+@overflow(wrap)
+pub fn k_init_module() -> u32 needs { Kernel } {
+    let v11: u32 = 0
+    let v12: u32 = 0
+    let v13_dmi_id: u64 = 0
+    let v20: bool = false
+    let v22: bool = false
+    let v23: u32 = 0
+    let v27: u32 = 0
+    let v47: u8 = 0
+    let v64: u32 = 0
+    let v67: u32 = 0
+    let v72: u32 = 0
+    let v73: u32 = 0
+    let v75: u32 = 0
+    let v76: u32 = 0
+    let v81: u32 = 0
+    let v85_rc: u32 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                let v1: u64 = Kernel.call_request_region(Kernel.addr_ioport_resource(), 46u64, 2u64, Kernel.addr_str_18(), 4194304u32)
+                let v2: bool = v1 == Kernel.const_null()
+                if v2 { continue(94, 0) } else { continue(3, 0) }
+            }
+            3 => {
+                Kernel.asm_outb_0_b_1_w(135u8, 46u16)
+                Kernel.asm_outb_0_b_1_w(1u8, 46u16)
+                Kernel.asm_outb_0_b_1_w(85u8, 46u16)
+                Kernel.asm_outb_0_b_1_w(85u8, 46u16)
+                Kernel.asm_outb_0_b_1_w(32u8, 46u16)
+                let v4: u8 = Kernel.asm_inb_1_w_0_b(47u16)
+                let v5: u32 = v4.to_u32()
+                let v6: u32 = v5 << 8u32
+                Kernel.asm_outb_0_b_1_w(33u8, 46u16)
+                let v7: u8 = Kernel.asm_inb_1_w_0_b(47u16)
+                let v8: u32 = v7.to_u32()
+                let v9: u32 = v6 | v8
+                Kernel.write_i32(v9, Kernel.addr_chip_type())
+                Kernel.asm_outb_0_b_1_w(34u8, 46u16)
+                let v10: u8 = Kernel.asm_inb_1_w_0_b(47u16)
+                v11 = v10.to_u32()
+                v12 = v11 & 15u32
+                Kernel.asm_outb_0_b_1_w(2u8, 46u16)
+                Kernel.asm_outb_0_b_1_w(2u8, 47u16)
+                Kernel.call_release_region(Kernel.addr_ioport_resource(), 46u64, 2u64)
+                v13_dmi_id = Kernel.call_dmi_first_match(Kernel.addr_it87_quirks())
+                let v14: bool = v13_dmi_id == Kernel.const_null()
+                if v14 { continue(21, 3) } else { continue(15, 3) }
+            }
+            15 => {
+                let v16: u64 = Kernel.offset_i8(v13_dmi_id, 336u64)
+                let v17: u64 = Kernel.read_ptr(v16)
+                let v18: u64 = Kernel.op_ptrtoint_i64(v17)
+                let v19: u64 = v18 & 1u64
+                v20 = v19 == 0u64
+                continue(21, 15)
+            }
+            21 => {
+                let t22: bool = match prev { 15 => v20, 3 => true, _ => false }
+                v22 = t22
+                v23 = Kernel.read_i32(Kernel.addr_chip_type())
+                match v23 {
+                    34562 => continue(35, 21)
+                    34578 => continue(24, 21)
+                    34311 => continue(28, 21)
+                    34323 => continue(28, 21)
+                    34336 => continue(28, 21)
+                    34338 => continue(28, 21)
+                    34341 => continue(28, 21)
+                    34344 => continue(28, 21)
+                    34389 => continue(28, 21)
+                    34393 => continue(28, 21)
+                    34405 => continue(28, 21)
+                    34438 => continue(28, 21)
+                    34582 => continue(28, 21)
+                    34584 => continue(28, 21)
+                    34592 => continue(28, 21)
+                    34593 => continue(28, 21)
+                    34598 => continue(28, 21)
+                    34600 => continue(28, 21)
+                    34674 => continue(28, 21)
+                    34691 => continue(28, 21)
+                    34692 => continue(28, 21)
+                    34694 => continue(28, 21)
+                    34565 => continue(29, 21)
+                    65535 => continue(31, 21)
+                    _ => continue(33, 21)
+                }
+            }
+            24 => {
+                let v25: u32 = v11 & 8u32
+                let v26: bool = v25 == 0u32
+                v27 = if v26 { 255u32 } else { 65535u32 }
+                continue(35, 24)
+            }
+            28 => {
+                continue(35, 28)
+            }
+            29 => {
+                let v30: u32 = Kernel.call_printk(Kernel.addr_str(), 34565u32, v12)
+                continue(94, 29)
+            }
+            31 => {
+                let v32: u32 = Kernel.call_printk_2(Kernel.addr_str_4())
+                continue(94, 31)
+            }
+            33 => {
+                let v34: u32 = Kernel.call_printk(Kernel.addr_str_7(), v23, v12)
+                continue(94, 33)
+            }
+            35 => {
+                let t36: u32 = match prev { 28 => 65535u32, 24 => v27, 21 => 255u32, _ => 0 }
+                let v36: u32 = t36
+                Kernel.write_i32(v36, Kernel.addr_max_units())
+                let v37: u64 = Kernel.call_request_region(Kernel.addr_ioport_resource(), 46u64, 2u64, Kernel.addr_str_18(), 4194304u32)
+                let v38: bool = v37 == Kernel.const_null()
+                if v38 { continue(94, 35) } else { continue(39, 35) }
+            }
+            39 => {
+                Kernel.asm_outb_0_b_1_w(135u8, 46u16)
+                Kernel.asm_outb_0_b_1_w(1u8, 46u16)
+                Kernel.asm_outb_0_b_1_w(85u8, 46u16)
+                Kernel.asm_outb_0_b_1_w(85u8, 46u16)
+                Kernel.asm_outb_0_b_1_w(7u8, 46u16)
+                Kernel.asm_outb_0_b_1_w(7u8, 47u16)
+                Kernel.asm_outb_0_b_1_w(114u8, 46u16)
+                Kernel.asm_outb_0_b_1_w(128u8, 47u16)
+                let v40: u32 = Kernel.read_i32(Kernel.addr_chip_type())
+                match v40 {
+                    34692 => continue(41, 39)
+                    34694 => continue(41, 39)
+                    _ => continue(44, 39)
+                }
+            }
+            41 => {
+                Kernel.asm_outb_0_b_1_w(113u8, 46u16)
+                let v42: u8 = Kernel.asm_inb_1_w_0_b(47u16)
+                let v43: u8 = v42 & 8u8
+                Kernel.asm_outb_0_b_1_w(113u8, 46u16)
+                Kernel.asm_outb_0_b_1_w(v43, 47u16)
+                continue(45, 41)
+            }
+            44 => {
+                Kernel.asm_outb_0_b_1_w(113u8, 46u16)
+                Kernel.asm_outb_0_b_1_w(0u8, 47u16)
+                continue(45, 44)
+            }
+            45 => {
+                if v22 { continue(52, 45) } else { continue(46, 45) }
+            }
+            46 => {
+                Kernel.asm_outb_0_b_1_w(7u8, 46u16)
+                Kernel.asm_outb_0_b_1_w(4u8, 47u16)
+                Kernel.asm_outb_0_b_1_w(250u8, 46u16)
+                v47 = Kernel.asm_inb_1_w_0_b(47u16)
+                let v48: u8 = v47 & 32u8
+                let v49: bool = v48 == 0u8
+                if v49 { continue(50, 46) } else { continue(52, 46) }
+            }
+            50 => {
+                let v51: u8 = v47 | 32u8
+                Kernel.asm_outb_0_b_1_w(250u8, 46u16)
+                Kernel.asm_outb_0_b_1_w(v51, 47u16)
+                continue(52, 50)
+            }
+            52 => {
+                Kernel.asm_outb_0_b_1_w(115u8, 46u16)
+                let v53: u8 = Kernel.asm_inb_1_w_0_b(47u16)
+                let v54: bool = v53 == 0u8
+                if v54 { continue(55, 52) } else { continue(61, 52) }
+            }
+            55 => {
+                let v56: u32 = Kernel.read_i32(Kernel.addr_max_units())
+                let v57: bool = v56 > 255u32
+                if v57 { continue(58, 55) } else { continue(63, 55) }
+            }
+            58 => {
+                Kernel.asm_outb_0_b_1_w(116u8, 46u16)
+                let v59: u8 = Kernel.asm_inb_1_w_0_b(47u16)
+                let v60: bool = v59 == 0u8
+                if v60 { continue(63, 58) } else { continue(61, 58) }
+            }
+            61 => {
+                let v62: u32 = Kernel.call_printk_2(Kernel.addr_str_10())
+                Kernel.asm_lock_orb_1_b_0(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_wdt_de(), 8u32, Kernel.const_getelementptr_inbounds_nuw_i8_ptr_wdt_de())
+                continue(63, 61)
+            }
+            63 => {
+                Kernel.asm_outb_0_b_1_w(2u8, 46u16)
+                Kernel.asm_outb_0_b_1_w(2u8, 47u16)
+                Kernel.call_release_region(Kernel.addr_ioport_resource(), 46u64, 2u64)
+                v64 = Kernel.read_i32(Kernel.addr_timeout())
+                let v65: bool = v64 == 0u32
+                if v65 { continue(70, 63) } else { continue(66, 63) }
+            }
+            66 => {
+                v67 = Kernel.read_i32(Kernel.addr_max_units())
+                let v68: u32 = v67 * 60u32
+                let v69: bool = v64 > v68
+                if v69 { continue(70, 66) } else { continue(74, 66) }
+            }
+            70 => {
+                Kernel.write_i32(60u32, Kernel.addr_timeout())
+                let v71: u32 = Kernel.call_printk_3(Kernel.addr_str_13(), 60u32)
+                v72 = Kernel.read_i32(Kernel.addr_timeout())
+                v73 = Kernel.read_i32(Kernel.addr_max_units())
+                continue(74, 70)
+            }
+            74 => {
+                let t75: u32 = match prev { 70 => v73, 66 => v67, _ => 0 }
+                let t76: u32 = match prev { 70 => v72, 66 => v64, _ => 0 }
+                v75 = t75
+                v76 = t76
+                let v77: bool = v76 > v75
+                if v77 { continue(78, 74) } else { continue(82, 74) }
+            }
+            78 => {
+                let v79: u32 = v76 + 59u32
+                let v80: u32 = Kernel.op_srem_i32(v79, 60u32)
+                v81 = v79 - v80
+                Kernel.write_i32(v81, Kernel.addr_timeout())
+                continue(82, 78)
+            }
+            82 => {
+                let t83: u32 = match prev { 78 => v81, 74 => v76, _ => 0 }
+                let v83: u32 = t83
+                Kernel.write_i32(v83, Kernel.const_getelementptr_inbounds_nuw_i8_ptr_wdt_de_2())
+                let v84: u32 = v75 * 60u32
+                Kernel.write_i32_2(v84, Kernel.const_getelementptr_inbounds_nuw_i8_ptr_wdt_de_3())
+                Kernel.asm_lock_orb_1_b_0(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_wdt_de(), 4u32, Kernel.const_getelementptr_inbounds_nuw_i8_ptr_wdt_de())
+                v85_rc = Kernel.call_watchdog_register_device(Kernel.addr_wdt_dev())
+                let v86: bool = v85_rc == 0u32
+                if v86 { continue(87, 82) } else { continue(94, 82) }
+            }
+            87 => {
+                let v88: u32 = Kernel.read_i32(Kernel.addr_chip_type())
+                let v89: u32 = Kernel.read_i32(Kernel.addr_timeout())
+                let v90: u8 = Kernel.read_i8(Kernel.addr_nowayout())
+                let v91: u32 = v90.to_u32()
+                let v92: u32 = Kernel.read_i32(Kernel.addr_testmode())
+                let v93: u32 = Kernel.call_printk_4(Kernel.addr_str_16(), v88, v12, v89, v91, v92)
+                continue(94, 87)
+            }
+            94 => {
+                let t95: u32 = match prev { 33 => 4294967277u32, 87 => 0u32, 29 => 4294967277u32, 31 => 4294967277u32, 82 => v85_rc, 0 => 4294967280u32, 35 => 4294967280u32, _ => 0 }
+                let v95: u32 = t95
+                return v95
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_cleanup_module() needs { Kernel } {
+    Kernel.call_watchdog_unregister_device(Kernel.addr_wdt_dev())
+    return
+}
+
+@overflow(wrap)
+pub fn k_wdt_start(v0_wdd: u64) -> u32 needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_wdd, 52u64)
+    let v3: u32 = Kernel.read_i32(v2)
+    let v4: u32 = Kernel.call_wdt_update_timeout(v3)
+    return v4
+}
+
+@overflow(wrap)
+pub fn k_wdt_stop(v0: u64) -> u32 needs { Kernel } {
+    let v2: u32 = Kernel.call_wdt_update_timeout(0u32)
+    return v2
+}
+
+@overflow(wrap)
+pub fn k_wdt_set_timeout(v0_wdd: u64, v1_t: u32) -> u32 needs { Kernel } {
+    let v8_t: u32 = 0
+    let v10_t: u32 = 0
+    let v17_ret: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3: u32 = Kernel.read_i32(Kernel.addr_max_units())
+                let v4: bool = v1_t > v3
+                if v4 { continue(5, 2) } else { continue(9, 2) }
+            }
+            5 => {
+                let v6: u32 = v1_t + 59u32
+                let v7: u32 = Kernel.op_srem_i32(v6, 60u32)
+                v8_t = v6 - v7
+                continue(9, 5)
+            }
+            9 => {
+                let t10: u32 = match prev { 5 => v8_t, 2 => v1_t, _ => 0 }
+                v10_t = t10
+                let v11: u64 = Kernel.offset_i8(v0_wdd, 52u64)
+                Kernel.write_i32(v10_t, v11)
+                let v12: u64 = Kernel.offset_i8(v0_wdd, 168u64)
+                let v13: u64 = Kernel.read_volatile_i64(v12)
+                let v14: u64 = v13 & 8u64
+                let v15: bool = v14 == 0u64
+                if v15 { continue(18, 9) } else { continue(16, 9) }
+            }
+            16 => {
+                v17_ret = Kernel.call_wdt_update_timeout(v10_t)
+                continue(18, 16)
+            }
+            18 => {
+                let t19: u32 = match prev { 16 => v17_ret, 9 => 0u32, _ => 0 }
+                let v19_ret: u32 = t19
+                return v19_ret
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_wdt_update_timeout(v0_t: u32) -> u32 needs { Kernel } {
+    let v7: u8 = 0
+    let v11: u8 = 0
+    let v13: u32 = 0
+    let v15: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.call_request_region(Kernel.addr_ioport_resource(), 46u64, 2u64, Kernel.addr_str_18(), 4194304u32)
+                let v3: bool = v2 == Kernel.const_null()
+                if v3 { continue(28, 1) } else { continue(4, 1) }
+            }
+            4 => {
+                Kernel.asm_outb_0_b_1_w(135u8, 46u16)
+                Kernel.asm_outb_0_b_1_w(1u8, 46u16)
+                Kernel.asm_outb_0_b_1_w(85u8, 46u16)
+                Kernel.asm_outb_0_b_1_w(85u8, 46u16)
+                Kernel.asm_outb_0_b_1_w(7u8, 46u16)
+                Kernel.asm_outb_0_b_1_w(7u8, 47u16)
+                let v5: u32 = Kernel.read_i32(Kernel.addr_testmode())
+                let v6: bool = v5 == 0u32
+                v7 = if v6 { 64u8 } else { 0u8 }
+                let v8: u32 = Kernel.read_i32(Kernel.addr_max_units())
+                let v9: bool = v0_t > v8
+                if v9 { continue(12, 4) } else { continue(10, 4) }
+            }
+            10 => {
+                v11 = v7 | 128u8
+                continue(14, 10)
+            }
+            12 => {
+                v13 = v0_t / 60u32
+                continue(14, 12)
+            }
+            14 => {
+                let t15: u32 = match prev { 10 => v0_t, 12 => v13, _ => 0 }
+                let t16: u8 = match prev { 10 => v11, 12 => v7, _ => 0 }
+                v15 = t15
+                let v16: u8 = t16
+                let v17: u32 = Kernel.read_i32(Kernel.addr_chip_type())
+                let v18: bool = v17 == 34593u32
+                let v19: u8 = v16 | 16u8
+                let v20: u8 = if v18 { v16 } else { v19 }
+                Kernel.asm_outb_0_b_1_w(114u8, 46u16)
+                Kernel.asm_outb_0_b_1_w(v20, 47u16)
+                Kernel.asm_outb_0_b_1_w(115u8, 46u16)
+                let v21: u8 = v15.to_u8()
+                Kernel.asm_outb_0_b_1_w(v21, 47u16)
+                let v22: u32 = Kernel.read_i32(Kernel.addr_max_units())
+                let v23: bool = v22 > 255u32
+                if v23 { continue(24, 14) } else { continue(27, 14) }
+            }
+            24 => {
+                let v25: u32 = v15 >> 8u32
+                Kernel.asm_outb_0_b_1_w(116u8, 46u16)
+                let v26: u8 = v25.to_u8()
+                Kernel.asm_outb_0_b_1_w(v26, 47u16)
+                continue(27, 24)
+            }
+            27 => {
+                Kernel.asm_outb_0_b_1_w(2u8, 46u16)
+                Kernel.asm_outb_0_b_1_w(2u8, 47u16)
+                Kernel.call_release_region(Kernel.addr_ioport_resource(), 46u64, 2u64)
+                continue(28, 27)
+            }
+            28 => {
+                let t29: u32 = match prev { 27 => 0u32, 1 => 4294967280u32, _ => 0 }
+                let v29: u32 = t29
+                return v29
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

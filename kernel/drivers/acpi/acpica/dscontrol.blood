@@ -1,0 +1,472 @@
+// SPDX-License-Identifier: BSD-3-Clause OR GPL-2.0
+// ****************************************************************************
+//
+// Module Name: dscontrol - Support for execution control opcodes -
+//                          if/else/while/return
+//
+// Copyright (C) 2000 - 2026, Intel Corp.
+//
+// ***************************************************************************
+// drivers/acpi/acpica/dscontrol.c
+
+namespace unit_387339eb77c8dfbc
+
+extern service Kernel {
+    fn addr_acpi_dbg_level() -> u64 = "bk_addr_acpi_dbg_level"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn addr_acpi_dbg_layer() -> u64 = "bk_addr_acpi_dbg_layer"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_i16(a0: u64) -> u16 = "bk_read_i16"
+    fn addr_func_acpi_ds_exec_begin_control_op() -> u64 = "bk_addr_func_acpi_ds_exec_begin_control_op"
+    fn addr_acpi_module_name() -> u64 = "bk_addr_acpi_module_name"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn call_acpi_debug_print(a0: u32, a1: u32, a2: u64, a3: u64, a4: u32, a5: u64, a6: u64, a7: u32, a8: u64) = "bk_call_acpi_debug_print"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn const_null() -> u64 = "bk_const_null"
+    fn write_i16(a0: u16, a1: u64) = "bk_write_i16"
+    fn call_acpi_ut_create_control_state() -> u64 = "bk_call_acpi_ut_create_control_state"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn write_i16_2(a0: u16, a1: u64) = "bk_write_i16_2"
+    fn call_acpi_os_get_timer() -> u64 = "bk_call_acpi_os_get_timer"
+    fn addr_acpi_gbl_max_loop_iterations() -> u64 = "bk_addr_acpi_gbl_max_loop_iterations"
+    fn write_i64(a0: u64, a1: u64) = "bk_write_i64"
+    fn call_acpi_ut_push_generic_state(a0: u64, a1: u64) = "bk_call_acpi_ut_push_generic_state"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn addr_func_acpi_ds_exec_end_control_op() -> u64 = "bk_addr_func_acpi_ds_exec_end_control_op"
+    fn addr_str_1() -> u64 = "bk_addr_str_1"
+    fn call_acpi_debug_print_2(a0: u32, a1: u32, a2: u64, a3: u64, a4: u32, a5: u64, a6: u64) = "bk_call_acpi_debug_print_2"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+    fn call_acpi_ut_pop_generic_state(a0: u64) -> u64 = "bk_call_acpi_ut_pop_generic_state"
+    fn call_acpi_ut_delete_generic_state(a0: u64) = "bk_call_acpi_ut_delete_generic_state"
+    fn addr_str_2() -> u64 = "bk_addr_str_2"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn addr_str_3() -> u64 = "bk_addr_str_3"
+    fn addr_str_4() -> u64 = "bk_addr_str_4"
+    fn call_acpi_debug_print_3(a0: u32, a1: u32, a2: u64, a3: u64, a4: u32, a5: u64, a6: u64, a7: u64) = "bk_call_acpi_debug_print_3"
+    fn call_acpi_ds_clear_implicit_return(a0: u64) = "bk_call_acpi_ds_clear_implicit_return"
+    fn call_acpi_ds_create_operands(a0: u64, a1: u64) -> u32 = "bk_call_acpi_ds_create_operands"
+    fn call_acpi_ex_resolve_to_value(a0: u64, a1: u64) -> u32 = "bk_call_acpi_ex_resolve_to_value"
+    fn read_i8_2(a0: u64) -> u8 = "bk_read_i8_2"
+    fn read_i8_3(a0: u64) -> u8 = "bk_read_i8_3"
+    fn call_acpi_ut_remove_reference(a0: u64) = "bk_call_acpi_ut_remove_reference"
+    fn write_i8_2(a0: u8, a1: u64) = "bk_write_i8_2"
+    fn addr_str_5() -> u64 = "bk_addr_str_5"
+    fn addr_str_6() -> u64 = "bk_addr_str_6"
+    fn call_acpi_os_signal(a0: u32, a1: u64) -> u32 = "bk_call_acpi_os_signal"
+    fn addr_str_7() -> u64 = "bk_addr_str_7"
+    fn call_acpi_error(a0: u64, a1: u32, a2: u64, a3: u32, a4: u64) = "bk_call_acpi_error"
+}
+
+pub const init_func_acpi_ds_exec_begin_control_op: str = "acpi_ds_exec_begin_control_op\x00"
+pub const init_acpi_module_name: str = "dscontrol\x00"
+pub const init_str: str = "Op=%p Opcode=%2.2X State=%p\x0A\x00"
+pub const init_func_acpi_ds_exec_end_control_op: str = "acpi_ds_exec_end_control_op\x00"
+pub const init_str_1: str = "[IF_OP] Op=%p\x0A\x00"
+pub const init_str_2: str = "[WHILE_OP] Op=%p\x0A\x00"
+pub const init_str_3: str = "[WHILE_OP] termination! Op=%p\x0A\x00"
+pub const init_str_4: str = "[RETURN_OP] Op=%p Arg=%p\x0A\x00"
+pub const init_str_5: str = "Completed RETURN_OP State=%p\x2C RetVal=%p\x0A\x00"
+pub const init_str_6: str = "Executed AML Breakpoint opcode\x00"
+pub const init_str_7: str = "Unknown control opcode=0x%X Op=%p\x00"
+
+@overflow(wrap)
+pub fn k_acpi_ds_exec_begin_control_op(v0_walk_state: u64, v1_op: u64) -> u32 needs { Kernel } {
+    let v15: u64 = 0
+    let v19: u64 = 0
+    let v31_control_state: u64 = 0
+    let v54: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3: u32 = Kernel.read_i32(Kernel.addr_acpi_dbg_level())
+                let v4: u32 = v3 & 256u32
+                let v5: bool = v4 == 0u32
+                if v5 { continue(14, 2) } else { continue(6, 2) }
+            }
+            6 => {
+                let v7: u32 = Kernel.read_i32(Kernel.addr_acpi_dbg_layer())
+                let v8: u32 = v7 & 64u32
+                let v9: bool = v8 == 0u32
+                if v9 { continue(14, 6) } else { continue(10, 6) }
+            }
+            10 => {
+                let v11: u64 = Kernel.offset_i8(v1_op, 10u64)
+                let v12: u16 = Kernel.read_i16(v11)
+                let v13: u32 = v12.to_u32()
+                Kernel.call_acpi_debug_print(256u32, 43u32, Kernel.addr_func_acpi_ds_exec_begin_control_op(), Kernel.addr_acpi_module_name(), 64u32, Kernel.addr_str(), v1_op, v13, v0_walk_state)
+                continue(14, 10)
+            }
+            14 => {
+                v15 = Kernel.offset_i8(v1_op, 10u64)
+                let v16: u16 = Kernel.read_i16(v15)
+                match v16 {
+                    162 => continue(17, 14)
+                    160 => continue(30, 14)
+                    161 => continue(50, 14)
+                    _ => continue(55, 14)
+                }
+            }
+            17 => {
+                let v18: u64 = Kernel.offset_i8(v0_walk_state, 968u64)
+                v19 = Kernel.read_ptr(v18)
+                let v20: bool = v19 == Kernel.const_null()
+                if v20 { continue(30, 17) } else { continue(21, 17) }
+            }
+            21 => {
+                let v22: u64 = Kernel.offset_i8(v19, 24u64)
+                let v23: u64 = Kernel.read_ptr(v22)
+                let v24: u64 = Kernel.offset_i8(v0_walk_state, 64u64)
+                let v25: u64 = Kernel.read_ptr(v24)
+                let v26: u64 = Kernel.offset_i8(v25, 18446744073709551615u64)
+                let v27: bool = v23 == v26
+                if v27 { continue(28, 21) } else { continue(30, 21) }
+            }
+            28 => {
+                let v29: u64 = Kernel.offset_i8(v19, 12u64)
+                Kernel.write_i16(193u16, v29)
+                continue(55, 28)
+            }
+            30 => {
+                v31_control_state = Kernel.call_acpi_ut_create_control_state()
+                let v32: bool = v31_control_state == Kernel.const_null()
+                if v32 { continue(55, 30) } else { continue(33, 30) }
+            }
+            33 => {
+                let v34: u64 = Kernel.offset_i8(v0_walk_state, 64u64)
+                let v35: u64 = Kernel.read_ptr(v34)
+                let v36: u64 = Kernel.offset_i8(v35, 18446744073709551615u64)
+                let v37: u64 = Kernel.offset_i8(v31_control_state, 24u64)
+                Kernel.write_ptr(v36, v37)
+                let v38: u64 = Kernel.offset_i8(v0_walk_state, 88u64)
+                let v39: u64 = Kernel.read_ptr(v38)
+                let v40: u64 = Kernel.offset_i8(v31_control_state, 32u64)
+                Kernel.write_ptr(v39, v40)
+                let v41: u16 = Kernel.read_i16(v15)
+                let v42: u64 = Kernel.offset_i8(v31_control_state, 14u64)
+                Kernel.write_i16_2(v41, v42)
+                let v43: u64 = Kernel.call_acpi_os_get_timer()
+                let v44: u32 = Kernel.read_i32(Kernel.addr_acpi_gbl_max_loop_iterations())
+                let v45: u64 = v44.to_u64()
+                let v46: u64 = v45 * 10000000u64
+                let v47: u64 = v46 + v43
+                let v48: u64 = Kernel.offset_i8(v31_control_state, 40u64)
+                Kernel.write_i64(v47, v48)
+                let v49: u64 = Kernel.offset_i8(v0_walk_state, 968u64)
+                Kernel.call_acpi_ut_push_generic_state(v49, v31_control_state)
+                continue(55, 33)
+            }
+            50 => {
+                let v51: u64 = Kernel.offset_i8(v0_walk_state, 18u64)
+                let v52: u8 = Kernel.read_i8(v51)
+                let v53: bool = v52 == 0u8
+                v54 = if v53 { 0u32 } else { 16388u32 }
+                continue(55, 50)
+            }
+            55 => {
+                let t56: u32 = match prev { 14 => 0u32, 28 => 0u32, 33 => 0u32, 30 => 4u32, 50 => v54, _ => 0 }
+                let v56_status: u32 = t56
+                return v56_status
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_acpi_ds_exec_end_control_op(v0_walk_state: u64, v1_op: u64) -> u32 needs { Kernel } {
+    let v3: u64 = 0
+    let v4: u16 = 0
+    let v32: u64 = 0
+    let v33_control_state: u64 = 0
+    let v70: u64 = 0
+    let v75_status: u32 = 0
+    let v78: u64 = 0
+    let v79_status: u32 = 0
+    let v82: u64 = 0
+    let v88: u64 = 0
+    let v90: u64 = 0
+    let v91: u64 = 0
+    let v104_status: u32 = 0
+    let v109: u64 = 0
+    let v111: u64 = 0
+    let v120: u64 = 0
+    let v131_status: u32 = 0
+    let v133: u64 = 0
+    let v134: u64 = 0
+    let v137: u64 = 0
+    let v143: u64 = 0
+    let v151: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = Kernel.offset_i8(v1_op, 10u64)
+                v4 = Kernel.read_i16(v3)
+                match v4 {
+                    160 => continue(5, 2)
+                    161 => continue(154, 2)
+                    162 => continue(22, 2)
+                    164 => continue(58, 2)
+                    163 => continue(154, 2)
+                    204 => continue(130, 2)
+                    165 => continue(132, 2)
+                    159 => continue(132, 2)
+                    _ => continue(152, 2)
+                }
+            }
+            5 => {
+                let v6: u32 = Kernel.read_i32(Kernel.addr_acpi_dbg_level())
+                let v7: u32 = v6 & 256u32
+                let v8: bool = v7 == 0u32
+                if v8 { continue(14, 5) } else { continue(9, 5) }
+            }
+            9 => {
+                let v10: u32 = Kernel.read_i32(Kernel.addr_acpi_dbg_layer())
+                let v11: u32 = v10 & 64u32
+                let v12: bool = v11 == 0u32
+                if v12 { continue(14, 9) } else { continue(13, 9) }
+            }
+            13 => {
+                Kernel.call_acpi_debug_print_2(256u32, 145u32, Kernel.addr_func_acpi_ds_exec_end_control_op(), Kernel.addr_acpi_module_name(), 64u32, Kernel.addr_str_1(), v1_op)
+                continue(14, 13)
+            }
+            14 => {
+                let v15: u64 = Kernel.offset_i8(v0_walk_state, 968u64)
+                let v16: u64 = Kernel.read_ptr(v15)
+                let v17: u64 = Kernel.offset_i8(v16, 10u64)
+                let v18: u16 = Kernel.read_i16(v17)
+                let v19: u8 = v18.to_u8()
+                let v20: u64 = Kernel.offset_i8(v0_walk_state, 18u64)
+                Kernel.write_i8(v19, v20)
+                let v21_control_state: u64 = Kernel.call_acpi_ut_pop_generic_state(v15)
+                Kernel.call_acpi_ut_delete_generic_state(v21_control_state)
+                continue(154, 14)
+            }
+            22 => {
+                let v23: u32 = Kernel.read_i32(Kernel.addr_acpi_dbg_level())
+                let v24: u32 = v23 & 256u32
+                let v25: bool = v24 == 0u32
+                if v25 { continue(31, 22) } else { continue(26, 22) }
+            }
+            26 => {
+                let v27: u32 = Kernel.read_i32(Kernel.addr_acpi_dbg_layer())
+                let v28: u32 = v27 & 64u32
+                let v29: bool = v28 == 0u32
+                if v29 { continue(31, 26) } else { continue(30, 26) }
+            }
+            30 => {
+                Kernel.call_acpi_debug_print_2(256u32, 169u32, Kernel.addr_func_acpi_ds_exec_end_control_op(), Kernel.addr_acpi_module_name(), 64u32, Kernel.addr_str_2(), v1_op)
+                continue(31, 30)
+            }
+            31 => {
+                v32 = Kernel.offset_i8(v0_walk_state, 968u64)
+                v33_control_state = Kernel.read_ptr(v32)
+                let v34: u64 = Kernel.offset_i8(v33_control_state, 10u64)
+                let v35: u16 = Kernel.read_i16(v34)
+                let v36: bool = v35 == 0u16
+                if v36 { continue(47, 31) } else { continue(37, 31) }
+            }
+            37 => {
+                let v38: u64 = Kernel.offset_i8(v33_control_state, 40u64)
+                let v39: u64 = Kernel.read_i64(v38)
+                let v40: u64 = Kernel.call_acpi_os_get_timer()
+                let v41: u64 = v39 - v40
+                let v42: bool = v41.to_i64() < 0u64.to_i64()
+                if v42 { continue(154, 37) } else { continue(43, 37) }
+            }
+            43 => {
+                let v44: u64 = Kernel.offset_i8(v33_control_state, 24u64)
+                let v45: u64 = Kernel.read_ptr(v44)
+                let v46: u64 = Kernel.offset_i8(v0_walk_state, 952u64)
+                Kernel.write_ptr(v45, v46)
+                continue(154, 43)
+            }
+            47 => {
+                let v48: u32 = Kernel.read_i32(Kernel.addr_acpi_dbg_level())
+                let v49: u32 = v48 & 256u32
+                let v50: bool = v49 == 0u32
+                if v50 { continue(56, 47) } else { continue(51, 47) }
+            }
+            51 => {
+                let v52: u32 = Kernel.read_i32(Kernel.addr_acpi_dbg_layer())
+                let v53: u32 = v52 & 64u32
+                let v54: bool = v53 == 0u32
+                if v54 { continue(56, 51) } else { continue(55, 51) }
+            }
+            55 => {
+                Kernel.call_acpi_debug_print_2(256u32, 201u32, Kernel.addr_func_acpi_ds_exec_end_control_op(), Kernel.addr_acpi_module_name(), 64u32, Kernel.addr_str_3(), v1_op)
+                continue(56, 55)
+            }
+            56 => {
+                let v57_control_state: u64 = Kernel.call_acpi_ut_pop_generic_state(v32)
+                Kernel.call_acpi_ut_delete_generic_state(v57_control_state)
+                continue(154, 56)
+            }
+            58 => {
+                let v59: u32 = Kernel.read_i32(Kernel.addr_acpi_dbg_level())
+                let v60: u32 = v59 & 256u32
+                let v61: bool = v60 == 0u32
+                if v61 { continue(69, 58) } else { continue(62, 58) }
+            }
+            62 => {
+                let v63: u32 = Kernel.read_i32(Kernel.addr_acpi_dbg_layer())
+                let v64: u32 = v63 & 64u32
+                let v65: bool = v64 == 0u32
+                if v65 { continue(69, 62) } else { continue(66, 62) }
+            }
+            66 => {
+                let v67: u64 = Kernel.offset_i8(v1_op, 40u64)
+                let v68: u64 = Kernel.read_ptr(v67)
+                Kernel.call_acpi_debug_print_3(256u32, 213u32, Kernel.addr_func_acpi_ds_exec_end_control_op(), Kernel.addr_acpi_module_name(), 64u32, Kernel.addr_str_4(), v1_op, v68)
+                continue(69, 66)
+            }
+            69 => {
+                v70 = Kernel.offset_i8(v1_op, 40u64)
+                let v71: u64 = Kernel.read_ptr(v70)
+                let v72: bool = v71 == Kernel.const_null()
+                if v72 { continue(83, 69) } else { continue(73, 69) }
+            }
+            73 => {
+                Kernel.call_acpi_ds_clear_implicit_return(v0_walk_state)
+                let v74: u64 = Kernel.read_ptr(v70)
+                v75_status = Kernel.call_acpi_ds_create_operands(v0_walk_state, v74)
+                let v76: bool = v75_status == 0u32
+                if v76 { continue(77, 73) } else { continue(154, 73) }
+            }
+            77 => {
+                v78 = Kernel.offset_i8(v0_walk_state, 872u64)
+                v79_status = Kernel.call_acpi_ex_resolve_to_value(v78, v0_walk_state)
+                let v80: bool = v79_status == 0u32
+                if v80 { continue(81, 77) } else { continue(154, 77) }
+            }
+            81 => {
+                v82 = Kernel.read_ptr(v78)
+                continue(119, 81)
+            }
+            83 => {
+                let v84: u64 = Kernel.offset_i8(v0_walk_state, 25u64)
+                let v85: u8 = Kernel.read_i8_2(v84)
+                let v86: bool = v85 == 0u8
+                if v86 { continue(110, 83) } else { continue(87, 83) }
+            }
+            87 => {
+                Kernel.call_acpi_ds_clear_implicit_return(v0_walk_state)
+                v88 = Kernel.offset_i8(v0_walk_state, 1064u64)
+                let v89: u64 = Kernel.read_ptr(v88)
+                v90 = Kernel.offset_i8(v89, 16u64)
+                v91 = Kernel.read_ptr(v90)
+                let v92: u64 = Kernel.offset_i8(v91, 8u64)
+                let v93: u8 = Kernel.read_i8_3(v92)
+                let v94: bool = v93 == 14u8
+                if v94 { continue(95, 87) } else { continue(119, 87) }
+            }
+            95 => {
+                let v96: u64 = Kernel.offset_i8(v91, 9u64)
+                let v97: u8 = Kernel.read_i8_2(v96)
+                let v98: bool = v97 == 20u8
+                if v98 { continue(99, 95) } else { continue(119, 95) }
+            }
+            99 => {
+                let v100: u64 = Kernel.offset_i8(v91, 13u64)
+                let v101: u8 = Kernel.read_i8_2(v100)
+                let v102: bool = v101 == 3u8
+                if v102 { continue(119, 99) } else { continue(103, 99) }
+            }
+            103 => {
+                v104_status = Kernel.call_acpi_ex_resolve_to_value(v90, v0_walk_state)
+                let v105: bool = v104_status == 0u32
+                if v105 { continue(106, 103) } else { continue(154, 103) }
+            }
+            106 => {
+                let v107: u64 = Kernel.read_ptr(v88)
+                let v108: u64 = Kernel.offset_i8(v107, 16u64)
+                v109 = Kernel.read_ptr(v108)
+                continue(119, 106)
+            }
+            110 => {
+                v111 = Kernel.offset_i8(v0_walk_state, 13u64)
+                let v112: u8 = Kernel.read_i8_2(v111)
+                let v113: bool = v112 == 0u8
+                if v113 { continue(117, 110) } else { continue(114, 110) }
+            }
+            114 => {
+                let v115: u64 = Kernel.offset_i8(v0_walk_state, 872u64)
+                let v116: u64 = Kernel.read_ptr(v115)
+                Kernel.call_acpi_ut_remove_reference(v116)
+                continue(117, 114)
+            }
+            117 => {
+                let v118: u64 = Kernel.offset_i8(v0_walk_state, 872u64)
+                Kernel.write_ptr(Kernel.const_null(), v118)
+                Kernel.write_i8_2(0u8, v111)
+                continue(119, 117)
+            }
+            119 => {
+                let t120: u64 = match prev { 81 => v82, 117 => Kernel.const_null(), 106 => v109, 99 => v91, 95 => v91, 87 => v91, _ => 0 }
+                v120 = t120
+                let v121: u64 = Kernel.offset_i8(v0_walk_state, 1072u64)
+                Kernel.write_ptr(v120, v121)
+                let v122: u32 = Kernel.read_i32(Kernel.addr_acpi_dbg_level())
+                let v123: u32 = v122 & 256u32
+                let v124: bool = v123 == 0u32
+                if v124 { continue(154, 119) } else { continue(125, 119) }
+            }
+            125 => {
+                let v126: u32 = Kernel.read_i32(Kernel.addr_acpi_dbg_layer())
+                let v127: u32 = v126 & 64u32
+                let v128: bool = v127 == 0u32
+                if v128 { continue(154, 125) } else { continue(129, 125) }
+            }
+            129 => {
+                Kernel.call_acpi_debug_print_3(256u32, 303u32, Kernel.addr_func_acpi_ds_exec_end_control_op(), Kernel.addr_acpi_module_name(), 64u32, Kernel.addr_str_5(), v0_walk_state, v120)
+                continue(154, 129)
+            }
+            130 => {
+                v131_status = Kernel.call_acpi_os_signal(1u32, Kernel.addr_str_6())
+                continue(154, 130)
+            }
+            132 => {
+                v133 = Kernel.offset_i8(v0_walk_state, 968u64)
+                v134 = Kernel.read_ptr(v133)
+                let v135: bool = v134 == Kernel.const_null()
+                if v135 { continue(154, 132) } else { continue(136, 132) }
+            }
+            136 => {
+                let t137: u64 = match prev { 141 => v143, 132 => v134, _ => 0 }
+                v137 = t137
+                let v138: u64 = Kernel.offset_i8(v137, 14u64)
+                let v139: u16 = Kernel.read_i16(v138)
+                let v140: bool = v139 == 162u16
+                if v140 { continue(145, 136) } else { continue(141, 136) }
+            }
+            141 => {
+                let v142_control_state: u64 = Kernel.call_acpi_ut_pop_generic_state(v133)
+                Kernel.call_acpi_ut_delete_generic_state(v142_control_state)
+                v143 = Kernel.read_ptr(v133)
+                let v144: bool = v143 == Kernel.const_null()
+                if v144 { continue(154, 141) } else { continue(136, 141) }
+            }
+            145 => {
+                let v146: u64 = Kernel.offset_i8(v137, 32u64)
+                let v147: u64 = Kernel.read_ptr(v146)
+                let v148: u64 = Kernel.offset_i8(v0_walk_state, 952u64)
+                Kernel.write_ptr(v147, v148)
+                let v149: u16 = Kernel.read_i16(v3)
+                let v150: bool = v149 == 165u16
+                v151 = if v150 { 16393u32 } else { 16394u32 }
+                continue(154, 145)
+            }
+            152 => {
+                let v153: u32 = v4.to_u32()
+                Kernel.call_acpi_error(Kernel.addr_acpi_module_name(), 364u32, Kernel.addr_str_7(), v153, v1_op)
+                continue(154, 152)
+            }
+            154 => {
+                let t155: u32 = match prev { 73 => v75_status, 77 => v79_status, 103 => v104_status, 152 => 12289u32, 14 => 0u32, 43 => 16386u32, 56 => 0u32, 2 => 0u32, 130 => v131_status, 37 => 12321u32, 129 => 16387u32, 125 => 16387u32, 119 => 16387u32, 145 => v151, 132 => 12314u32, 141 => 12314u32, _ => 0 }
+                let v155: u32 = t155
+                return v155
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

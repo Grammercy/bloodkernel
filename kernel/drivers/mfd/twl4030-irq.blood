@@ -1,0 +1,1112 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// twl4030-irq.c - TWL4030/TPS659x0 irq support
+//
+// Copyright (C) 2005-2006 Texas Instruments, Inc.
+//
+// Modifications to defer interrupt handling to a kernel thread:
+// Copyright (C) 2006 MontaVista Software, Inc.
+//
+// Based on tlv320aic23.c:
+// Copyright (c) by Kai Svahn <kai.svahn@nokia.com>
+//
+// Code cleanup and modifications to IRQ handler.
+// by syed khasim <x0khasim@ti.com>
+// drivers/mfd/twl4030-irq.c
+
+namespace unit_229ef8f24d163d9e
+
+pub const text_asm_bsrl_1_0: str = "bsrl $$1,$$0"
+pub const text_asm_tzcnt_1_0: str = "tzcnt $$1,$$0"
+
+extern service Kernel {
+    fn addr_nr_sih_modules() -> u64 = "bk_addr_nr_sih_modules"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn addr_sih_modules() -> u64 = "bk_addr_sih_modules"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn op_trunc_i1(a0: u8) -> bool = "bk_op_trunc_i1"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn call_dev_err(a0: u64, a1: u64) = "bk_call_dev_err"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_kmallo() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_kmallo"
+    fn read_ptr_2(a0: u64) -> u64 = "bk_read_ptr_2"
+    fn call_kmalloc_cache_noprof(a0: u64, a1: u32, a2: u64) -> u64 = "bk_call_kmalloc_cache_noprof"
+    fn const_null() -> u64 = "bk_const_null"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn call_mutex_init_generic(a0: u64) = "bk_call_mutex_init_generic"
+    fn call_irq_set_chip_data(a0: u32, a1: u64) -> u32 = "bk_call_irq_set_chip_data"
+    fn addr_twl4030_sih_irq_chip() -> u64 = "bk_addr_twl4030_sih_irq_chip"
+    fn addr_handle_edge_irq() -> u64 = "bk_addr_handle_edge_irq"
+    fn call_irq_set_chip_and_handler_name(a0: u32, a1: u64, a2: u64, a3: u64) = "bk_call_irq_set_chip_and_handler_name"
+    fn call_irq_modify_status(a0: u32, a1: u64, a2: u64) = "bk_call_irq_modify_status"
+    fn addr_twl4030_irq_base() -> u64 = "bk_addr_twl4030_irq_base"
+    fn call_irq_set_handler_data(a0: u32, a1: u64) -> u32 = "bk_call_irq_set_handler_data"
+    fn addr_str_6() -> u64 = "bk_addr_str_6"
+    fn call_kasprintf(a0: u32, a1: u64, a2: u64) -> u64 = "bk_call_kasprintf"
+    fn addr_handle_twl4030_sih() -> u64 = "bk_addr_handle_twl4030_sih"
+    fn call_request_threaded_irq(a0: u32, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64) -> u32 = "bk_call_request_threaded_irq"
+    fn addr_str_8() -> u64 = "bk_addr_str_8"
+    fn call_dev_info(a0: u64, a1: u64, a2: u64, a3: u32, a4: u32, a5: u32) = "bk_call_dev_info"
+    fn stack_union_anon_27(a0: u32) -> u64 = "bk_stack_union_anon_27"
+    fn call_irq_get_irq_data(a0: u32) -> u64 = "bk_call_irq_get_irq_data"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn write_i32_2(a0: u32, a1: u64) = "bk_write_i32_2"
+    fn call_twl_i2c_read(a0: u8, a1: u64, a2: u8, a3: u32) -> u32 = "bk_call_twl_i2c_read"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+    fn addr_str_37() -> u64 = "bk_addr_str_37"
+    fn call_printk(a0: u64, a1: u64, a2: u32) -> u32 = "bk_call_printk"
+    fn asm_bsrl_1_0(a0: u32, a1: u32) -> u32 = "bk_asm_bsrl_1_0"
+    fn read_i32_2(a0: u64) -> u32 = "bk_read_i32_2"
+    fn call_handle_nested_irq(a0: u32) = "bk_call_handle_nested_irq"
+    fn addr_str_40() -> u64 = "bk_addr_str_40"
+    fn stack_i8(a0: u32) -> u64 = "bk_stack_i8"
+    fn stack_4_x_i8(a0: u32) -> u64 = "bk_stack_4_x_i8"
+    fn call_irq_alloc_descs(a0: u32, a1: u32, a2: u32, a3: u32, a4: u64, a5: u64) -> u32 = "bk_call_irq_alloc_descs"
+    fn addr_str_11() -> u64 = "bk_addr_str_11"
+    fn call_dev_fwnode(a0: u64) -> u64 = "bk_call_dev_fwnode"
+    fn addr_irq_domain_simple_ops() -> u64 = "bk_addr_irq_domain_simple_ops"
+    fn call_irq_domain_create_legacy(a0: u64, a1: u32, a2: u32, a3: u64, a4: u64, a5: u64) -> u64 = "bk_call_irq_domain_create_legacy"
+    fn call_twl_i2c_write(a0: u8, a1: u64, a2: u8, a3: u32) -> u32 = "bk_call_twl_i2c_write"
+    fn addr_str_42() -> u64 = "bk_addr_str_42"
+    fn addr_str_44() -> u64 = "bk_addr_str_44"
+    fn call_printk_2(a0: u64, a1: u32, a2: u64, a3: u64) -> u32 = "bk_call_printk_2"
+    fn call_llvm_lifetime_start_p0_2(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0_2"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+    fn call_llvm_lifetime_end_p0_2(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0_2"
+    fn addr_str_47() -> u64 = "bk_addr_str_47"
+    fn addr_str_49() -> u64 = "bk_addr_str_49"
+    fn addr_str_51() -> u64 = "bk_addr_str_51"
+    fn addr_str_53() -> u64 = "bk_addr_str_53"
+    fn call_printk_3(a0: u64, a1: u32) -> u32 = "bk_call_printk_3"
+    fn addr_twl4030_init_irq_twl4030_irq_chip() -> u64 = "bk_addr_twl4030_init_irq_twl4030_irq_chip"
+    fn addr_dummy_irq_chip() -> u64 = "bk_addr_dummy_irq_chip"
+    fn call_llvm_memcpy_p0_p0_i64(a0: u64, a1: u64, a2: u64, a3: bool) = "bk_call_llvm_memcpy_p0_p0_i64"
+    fn addr_str_13() -> u64 = "bk_addr_str_13"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_dummy_() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_dummy_"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_twl403() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_twl403"
+    fn addr_handle_simple_irq() -> u64 = "bk_addr_handle_simple_irq"
+    fn call_irq_set_chip_and_handler_name_2(a0: u32, a1: u64, a2: u64, a3: u64) = "bk_call_irq_set_chip_and_handler_name_2"
+    fn call_irq_modify_status_2(a0: u32, a1: u64, a2: u64) = "bk_call_irq_modify_status_2"
+    fn addr_str_16() -> u64 = "bk_addr_str_16"
+    fn call_dev_info_2(a0: u64, a1: u64, a2: u64, a3: u32, a4: u32, a5: u32) = "bk_call_dev_info_2"
+    fn call_twl4030_sih_setup(a0: u64, a1: u32, a2: u32) -> u32 = "bk_call_twl4030_sih_setup"
+    fn addr_str_18() -> u64 = "bk_addr_str_18"
+    fn call_dev_err_2(a0: u64, a1: u64, a2: u32) = "bk_call_dev_err_2"
+    fn addr_handle_twl4030_pih() -> u64 = "bk_addr_handle_twl4030_pih"
+    fn addr_str_20() -> u64 = "bk_addr_str_20"
+    fn call_request_threaded_irq_2(a0: u32, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64) -> u32 = "bk_call_request_threaded_irq_2"
+    fn addr_str_22() -> u64 = "bk_addr_str_22"
+    fn call_dev_err_3(a0: u64, a1: u64, a2: u32, a3: u32) = "bk_call_dev_err_3"
+    fn call_irq_set_irq_wake(a0: u32, a1: u32) -> u32 = "bk_call_irq_set_irq_wake"
+    fn call_irq_set_chip_and_handler_name_3(a0: u32, a1: u64, a2: u64, a3: u64) = "bk_call_irq_set_chip_and_handler_name_3"
+    fn addr_str_55() -> u64 = "bk_addr_str_55"
+    fn asm_tzcnt_1_0(a0: u64) -> u64 = "bk_asm_tzcnt_1_0"
+    fn addr_str_24() -> u64 = "bk_addr_str_24"
+    fn call_printk_4(a0: u64) -> u32 = "bk_call_printk_4"
+    fn addr_str_26() -> u64 = "bk_addr_str_26"
+    fn call_strcmp(a0: u64, a1: u64) -> u32 = "bk_call_strcmp"
+    fn addr_sih_modules_twl5031() -> u64 = "bk_addr_sih_modules_twl5031"
+    fn addr_sih_modules_twl4030() -> u64 = "bk_addr_sih_modules_twl4030"
+    fn write_i8_2(a0: u8, a1: u64) = "bk_write_i8_2"
+    fn call_mutex_lock(a0: u64) = "bk_call_mutex_lock"
+    fn stack_union_anon_26(a0: u32) -> u64 = "bk_stack_union_anon_26"
+    fn stack_6_x_i8(a0: u32) -> u64 = "bk_stack_6_x_i8"
+    fn read_i8_2(a0: u64) -> u8 = "bk_read_i8_2"
+    fn addr_str_29() -> u64 = "bk_addr_str_29"
+    fn addr_str_30() -> u64 = "bk_addr_str_30"
+    fn addr_str_31() -> u64 = "bk_addr_str_31"
+    fn call_printk_5(a0: u64, a1: u64, a2: u64, a3: u32) -> u32 = "bk_call_printk_5"
+    fn call_llvm_memset_p0_i64(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64"
+    fn addr_str_34() -> u64 = "bk_addr_str_34"
+    fn op_ashr_i32(a0: u32, a1: u32) -> u32 = "bk_op_ashr_i32"
+    fn op_sext_i64(a0: u32) -> u64 = "bk_op_sext_i64"
+    fn offset_6_x_i8(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_6_x_i8"
+    fn call_irq_get_irq_data_2(a0: u32) -> u64 = "bk_call_irq_get_irq_data_2"
+    fn call_mutex_unlock(a0: u64) = "bk_call_mutex_unlock"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_sih_modules: u64 = 0
+pub const init_nr_sih_modules: u32 = 0
+pub const init_twl4030_sih_setup_entry: (str, str, str, u32, str, str) = (".str", ".str.1", ".str.2", 630, ".str.3", ".str.4")
+pub const init_str: str = "module to setup SIH for not found\x0A\x00"
+pub const init_str_1: str = "twl4030_sih_setup\x00"
+pub const init_str_2: str = "drivers/mfd/twl4030-irq.c\x00"
+pub const init_str_3: str = "\x013\x00"
+pub const init_str_4: str = "%s %s: \x00"
+pub const init_twl4030_sih_setup_entry_ptr: str = "twl4030_sih_setup._entry"
+pub fn init_twl4030_sih_irq_chip() -> (str, u64, u64, u64, u64, u64, str, u64, str, u64, u64, u64, u64, str, u64, str, str, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64) { (".str.13", 0, 0, 0, 0, 0, "twl4030_sih_mask", 0, "twl4030_sih_unmask", 0, 0, 0, 0, "twl4030_sih_set_type", 0, "twl4030_sih_bus_lock", "twl4030_sih_bus_sync_unlock", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) }
+pub fn init_twl4030_sih_irq_chip_at_32() -> Vec<u64> { [0, 0, 16] }
+pub const init_twl4030_irq_base: u32 = 0
+pub const init_str_6: str = "twl4030_%s\x00"
+pub const init_twl4030_sih_setup_entry_7: (str, str, str, u32, str, str) = (".str.8", ".str.1", ".str.2", 662, ".str.9", ".str.4")
+pub const init_str_8: str = "%s (irq %d) chaining IRQs %d..%d\x0A\x00"
+pub const init_str_9: str = "\x016\x00"
+pub const init_twl4030_sih_setup_entry_ptr_10: str = "twl4030_sih_setup._entry.7"
+pub const init_twl4030_init_irq_twl4030_irq_chip: Fill = Fill.zero
+pub const init_twl4030_init_irq_entry: (str, str, str, u32, str, str) = (".str.11", ".str.12", ".str.2", 689, ".str.3", ".str.4")
+pub const init_str_11: str = "Fail to allocate IRQ descs\x0A\x00"
+pub const init_str_12: str = "twl4030_init_irq\x00"
+pub const init_twl4030_init_irq_entry_ptr: str = "twl4030_init_irq._entry"
+pub const init_str_13: str = "twl4030\x00"
+pub const init_twl4030_init_irq_entry_14: (str, str, str, u32, str, str) = (".str.8", ".str.12", ".str.2", 725, ".str.9", ".str.4")
+pub const init_twl4030_init_irq_entry_ptr_15: str = "twl4030_init_irq._entry.14"
+pub const init_str_16: str = "PIH\x00"
+pub const init_twl4030_init_irq_entry_17: (str, str, str, u32, str, str) = (".str.18", ".str.12", ".str.2", 730, ".str.3", ".str.4")
+pub const init_str_18: str = "sih_setup PWR INT --> %d\x0A\x00"
+pub const init_twl4030_init_irq_entry_ptr_19: str = "twl4030_init_irq._entry.17"
+pub const init_str_20: str = "TWL4030-PIH\x00"
+pub const init_twl4030_init_irq_entry_21: (str, str, str, u32, str, str) = (".str.22", ".str.12", ".str.2", 739, ".str.3", ".str.4")
+pub const init_str_22: str = "could not claim irq%d: %d\x0A\x00"
+pub const init_twl4030_init_irq_entry_ptr_23: str = "twl4030_init_irq._entry.21"
+pub const init_twl4030_exit_irq_entry: (str, str, str, u32, u64, u64) = (".str.24", ".str.25", ".str.2", 760, 0, 0)
+pub const init_str_24: str = "\x013twl4030: can't yet clean up IRQs?\x0A\x00"
+pub const init_str_25: str = "twl4030_exit_irq\x00"
+pub const init_twl4030_exit_irq_entry_ptr: str = "twl4030_exit_irq._entry"
+pub const init_str_26: str = "twl5031\x00"
+pub fn init_sih_modules_twl5031() -> (str, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, str, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, str, u8, u8, u8, u8, u8) { ("gpio\x00\x00\x00\x00", 10, 45, 1, 18, 3, 40, 5, 2, 25, 28, 31, 34, "keypad\x00\x00", 13, 23, 1, 4, 1, 22, 1, 2, 17, 18, 19, 20, "bci\x00\x00\x00\x00\x00", 20, 7, 0, 7, 1) }
+pub fn init_sih_modules_twl5031_at_32() -> (u8, u8, u8, u8, u8, u8, u8, str, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, str, u8, u8, u8, u8, u8, u8, u8, u8, Fill, str, u8, u8, u8, u8, u8, u8, u8) { (5, 2, 2, 0, 1, 2, 3, "madc\x00\x00\x00\x00", 14, 103, 0, 4, 1, 102, 1, 2, 97, 98, 99, 100, "usb\x00\x00\x00\x00\x00", 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero, "power\x00\x00\x00", 18, 7, 1, 8, 1, 5, 2) }
+pub fn init_sih_modules_twl5031_at_70() -> (u8, u8, u8, u8, u8, str, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, Fill, str, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8) { (2, 0, 1, 2, 3, "eci_dbi\x00", 19, 0, 0, 9, 2, 0, 0, 1, 7, 5, Fill.zero, "audio\x00\x00\x00", 19, 21, 0, 2, 1, 20, 1, 2, 15, 16, 17, 18) }
+pub fn init_sih_modules_twl4030() -> (str, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, str, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, str, u8, u8, u8, u8, u8) { ("gpio\x00\x00\x00\x00", 10, 45, 1, 18, 3, 40, 5, 2, 25, 28, 31, 34, "keypad\x00\x00", 13, 23, 1, 4, 1, 22, 1, 2, 17, 18, 19, 20, "bci\x00\x00\x00\x00\x00", 15, 13, 1, 12, 2) }
+pub fn init_sih_modules_twl4030_at_32() -> (u8, u8, u8, u8, u8, u8, u8, str, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, str, u8, u8, u8, u8, u8, u8, u8, u8, Fill, str, u8, u8, u8, u8, u8, u8, u8) { (10, 3, 2, 0, 2, 4, 6, "madc\x00\x00\x00\x00", 14, 103, 0, 4, 1, 102, 1, 2, 97, 98, 99, 100, "usb\x00\x00\x00\x00\x00", 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero, "power\x00\x00\x00", 18, 7, 1, 8, 1, 5, 2) }
+pub fn init_sih_modules_twl4030_at_70() -> Vec<u8> { [2, 0, 1, 2, 3] }
+pub const init_twl4030_sih_bus_sync_unlock_entry: (str, str, str, u32, u64, u64) = (".str.29", ".str.30", ".str.2", 495, 0, 0)
+pub const init_str_29: str = "\x013twl4030: %s\x2C %s --> %d\x0A\x00"
+pub const init_str_30: str = "twl4030_sih_bus_sync_unlock\x00"
+pub const init_twl4030_sih_bus_sync_unlock_entry_ptr: str = "twl4030_sih_bus_sync_unlock._entry"
+pub const init_str_31: str = "write\x00"
+pub const init_twl4030_sih_bus_sync_unlock_entry_32: (str, str, str, u32, u64, u64) = (".str.29", ".str.30", ".str.2", 515, 0, 0)
+pub const init_twl4030_sih_bus_sync_unlock_entry_ptr_33: str = "twl4030_sih_bus_sync_unlock._entry.32"
+pub const init_str_34: str = "read\x00"
+pub const init_twl4030_sih_bus_sync_unlock_entry_35: (str, str, str, u32, u64, u64) = (".str.29", ".str.30", ".str.2", 542, 0, 0)
+pub const init_twl4030_sih_bus_sync_unlock_entry_ptr_36: str = "twl4030_sih_bus_sync_unlock._entry.35"
+pub const init_handle_twl4030_sih_entry: (str, str, str, u32, u64, u64) = (".str.37", ".str.38", ".str.2", 592, 0, 0)
+pub const init_str_37: str = "\x013twl4030: %s SIH\x2C read ISR error %d\x0A\x00"
+pub const init_str_38: str = "handle_twl4030_sih\x00"
+pub const init_handle_twl4030_sih_entry_ptr: str = "handle_twl4030_sih._entry"
+pub const init_handle_twl4030_sih_entry_39: (str, str, str, u32, u64, u64) = (".str.40", ".str.38", ".str.2", 606, 0, 0)
+pub const init_str_40: str = "\x013twl4030: %s SIH\x2C invalid ISR bit %d\x0A\x00"
+pub const init_handle_twl4030_sih_entry_ptr_41: str = "handle_twl4030_sih._entry.39"
+pub const init_twl4030_init_sih_modules_entry: (str, str, str, u32, u64, u64) = (".str.42", ".str.43", ".str.2", 344, 0, 0)
+pub const init_str_42: str = "\x013twl4030: err %d initializing %s %s\x0A\x00"
+pub const init_str_43: str = "twl4030_init_sih_modules\x00"
+pub const init_twl4030_init_sih_modules_entry_ptr: str = "twl4030_init_sih_modules._entry"
+pub const init_str_44: str = "IMR\x00"
+pub const init_twl4030_init_sih_modules_entry_45: (str, str, str, u32, u64, u64) = (".str.42", ".str.43", ".str.2", 360, 0, 0)
+pub const init_twl4030_init_sih_modules_entry_ptr_46: str = "twl4030_init_sih_modules._entry.45"
+pub const init_str_47: str = "SIH_CTRL\x00"
+pub const init_twl4030_init_sih_modules_entry_48: (str, str, str, u32, u64, u64) = (".str.49", ".str.43", ".str.2", 388, 0, 0)
+pub const init_str_49: str = "\x014twl4030: err %d initializing %s %s\x0A\x00"
+pub const init_twl4030_init_sih_modules_entry_ptr_50: str = "twl4030_init_sih_modules._entry.48"
+pub const init_str_51: str = "ISR\x00"
+pub const init_twl4030_init_sih_modules_entry_52: (str, str, str, u32, u64, u64) = (".str.53", ".str.43", ".str.2", 396, 0, 0)
+pub const init_str_53: str = "\x014twl4030: write failed: %d\x0A\x00"
+pub const init_twl4030_init_sih_modules_entry_ptr_54: str = "twl4030_init_sih_modules._entry.52"
+pub const init_handle_twl4030_pih_entry: (str, str, str, u32, u64, u64) = (".str.55", ".str.56", ".str.2", 288, 0, 0)
+pub const init_str_55: str = "\x014twl4030: I2C error %d reading PIH ISR\x0A\x00"
+pub const init_str_56: str = "handle_twl4030_pih\x00"
+pub const init_handle_twl4030_pih_entry_ptr: str = "handle_twl4030_pih._entry"
+
+@overflow(wrap)
+pub fn k_twl4030_sih_setup(v0_dev: u64, v1_module: u32, v2_irq_base: u32) -> u32 needs { Kernel } {
+    let v4: u32 = 0
+    let v7_sih: u64 = 0
+    let v9_sih_mod: u32 = 0
+    let v10_sih: u64 = 0
+    let v20_sih_mod: u32 = 0
+    let v21_sih: u64 = 0
+    let v26: u64 = 0
+    let v32: u64 = 0
+    let v39_i: u32 = 0
+    let v56: u32 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                v4 = Kernel.read_i32(Kernel.addr_nr_sih_modules())
+                let v5: bool = v4.to_i32() > 0u32.to_i32()
+                if v5 { continue(6, 3) } else { continue(23, 3) }
+            }
+            6 => {
+                v7_sih = Kernel.read_ptr(Kernel.addr_sih_modules())
+                continue(8, 6)
+            }
+            8 => {
+                let t9: u32 = match prev { 19 => v20_sih_mod, 6 => 0u32, _ => 0 }
+                let t10: u64 = match prev { 19 => v21_sih, 6 => v7_sih, _ => 0 }
+                v9_sih_mod = t9
+                v10_sih = t10
+                let v11: u64 = Kernel.offset_i8(v10_sih, 8u64)
+                let v12: u8 = Kernel.read_i8(v11)
+                let v13: u32 = v12.to_u32()
+                let v14: bool = v1_module == v13
+                if v14 { continue(15, 8) } else { continue(19, 8) }
+            }
+            15 => {
+                let v16: u64 = Kernel.offset_i8(v10_sih, 10u64)
+                let v17: u8 = Kernel.read_i8(v16)
+                let v18: bool = Kernel.op_trunc_i1(v17)
+                if v18 { continue(24, 15) } else { continue(19, 15) }
+            }
+            19 => {
+                v20_sih_mod = v9_sih_mod + 1u32
+                v21_sih = Kernel.offset_i8(v10_sih, 20u64)
+                let v22: bool = v20_sih_mod == v4
+                if v22 { continue(23, 19) } else { continue(8, 19) }
+            }
+            23 => {
+                Kernel.call_dev_err(v0_dev, Kernel.addr_str())
+                continue(57, 23)
+            }
+            24 => {
+                let v25: u64 = Kernel.read_ptr_2(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_kmallo())
+                v26 = Kernel.call_kmalloc_cache_noprof(v25, 3520u32, 64u64)
+                let v27: bool = v26 == Kernel.const_null()
+                if v27 { continue(57, 24) } else { continue(28, 24) }
+            }
+            28 => {
+                Kernel.write_i32(v2_irq_base, v26)
+                let v29: u64 = Kernel.offset_i8(v26, 8u64)
+                Kernel.write_ptr(v10_sih, v29)
+                let v30: u64 = Kernel.offset_i8(v26, 16u64)
+                Kernel.write_i32(4294967295u32, v30)
+                let v31: u64 = Kernel.offset_i8(v26, 32u64)
+                Kernel.call_mutex_init_generic(v31)
+                v32 = Kernel.offset_i8(v10_sih, 11u64)
+                let v33: u8 = Kernel.read_i8(v32)
+                let v34: bool = v33 == 0u8
+                if v34 { continue(43, 28) } else { continue(35, 28) }
+            }
+            35 => {
+                let t36: u32 = match prev { 35 => v39_i, 28 => 0u32, _ => 0 }
+                let v36_i: u32 = t36
+                let v37_irq: u32 = v36_i + v2_irq_base
+                let v38: u32 = Kernel.call_irq_set_chip_data(v37_irq, v26)
+                Kernel.call_irq_set_chip_and_handler_name(v37_irq, Kernel.addr_twl4030_sih_irq_chip(), Kernel.addr_handle_edge_irq(), Kernel.const_null())
+                Kernel.call_irq_modify_status(v37_irq, 0u64, 32768u64)
+                Kernel.call_irq_modify_status(v37_irq, 3072u64, 0u64)
+                v39_i = v36_i + 1u32
+                let v40: u8 = Kernel.read_i8(v32)
+                let v41: u32 = v40.to_u32()
+                let v42: bool = v39_i < v41
+                if v42 { continue(35, 35) } else { continue(43, 35) }
+            }
+            43 => {
+                let t44: u32 = match prev { 28 => 0u32, 35 => v39_i, _ => 0 }
+                let v44: u32 = t44
+                let v45: u32 = Kernel.read_i32(Kernel.addr_twl4030_irq_base())
+                let v46_irq: u32 = v45 + v9_sih_mod
+                let v47: u32 = Kernel.call_irq_set_handler_data(v46_irq, v26)
+                let v48: u64 = Kernel.call_kasprintf(3264u32, Kernel.addr_str_6(), v10_sih)
+                let v49: u64 = Kernel.offset_i8(v26, 56u64)
+                Kernel.write_ptr(v48, v49)
+                let v50: bool = v48 == Kernel.const_null()
+                let v51: u64 = if v50 { v10_sih } else { v48 }
+                let v52_status: u32 = Kernel.call_request_threaded_irq(v46_irq, Kernel.const_null(), Kernel.addr_handle_twl4030_sih(), 139264u64, v51, Kernel.const_null())
+                let v53: u32 = v2_irq_base + 4294967295u32
+                let v54: u32 = v53 + v44
+                Kernel.call_dev_info(v0_dev, Kernel.addr_str_8(), v10_sih, v46_irq, v2_irq_base, v54)
+                let v55: bool = v52_status.to_i32() < 0u32.to_i32()
+                v56 = if v55 { v52_status } else { v2_irq_base }
+                continue(57, 43)
+            }
+            57 => {
+                let t58: u32 = match prev { 23 => 4294967274u32, 43 => v56, 24 => 4294967284u32, _ => 0 }
+                let v58: u32 = t58
+                return v58
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_handle_twl4030_sih(v0_irq: u32, v1: u64) -> u32 needs { Kernel } {
+    let v3: u64 = 0
+    let v4: u64 = 0
+    let v10: u64 = 0
+    let v12_agent: u64 = 0
+    let v14_sih: u64 = 0
+    let v25_isr: u32 = 0
+    let v30: u64 = 0
+    let v35_irq: u32 = 0
+    let v40_isr: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = Kernel.stack_union_anon_27(1u32)
+                v4 = Kernel.call_irq_get_irq_data(v0_irq)
+                let v5: bool = v4 == Kernel.const_null()
+                if v5 { continue(11, 2) } else { continue(6, 2) }
+            }
+            6 => {
+                let v7: u64 = Kernel.offset_i8(v4, 16u64)
+                let v8: u64 = Kernel.read_ptr(v7)
+                let v9: u64 = Kernel.offset_i8(v8, 8u64)
+                v10 = Kernel.read_ptr(v9)
+                continue(11, 6)
+            }
+            11 => {
+                let t12: u64 = match prev { 6 => v10, 2 => Kernel.const_null(), _ => 0 }
+                v12_agent = t12
+                let v13: u64 = Kernel.offset_i8(v12_agent, 8u64)
+                v14_sih = Kernel.read_ptr(v13)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v3)
+                Kernel.write_i32_2(0u32, v3)
+                let v15: u64 = Kernel.offset_i8(v14_sih, 8u64)
+                let v16: u8 = Kernel.read_i8(v15)
+                let v17: u64 = Kernel.offset_i8(v14_sih, 16u64)
+                let v18: u8 = Kernel.read_i8(v17)
+                let v19: u64 = Kernel.offset_i8(v14_sih, 12u64)
+                let v20: u8 = Kernel.read_i8(v19)
+                let v21: u32 = v20.to_u32()
+                let v22: u32 = Kernel.call_twl_i2c_read(v16, v3, v18, v21)
+                let v23: bool = v22.to_i32() < 0u32.to_i32()
+                let v24: u32 = Kernel.read_i32(v3)
+                v25_isr = if v23 { v22 } else { v24 }
+                Kernel.call_llvm_lifetime_end_p0(4u64, v3)
+                let v26: bool = v25_isr.to_i32() < 0u32.to_i32()
+                if v26 { continue(31, 11) } else { continue(27, 11) }
+            }
+            27 => {
+                let v28: bool = v25_isr == 0u32
+                if v28 { continue(51, 27) } else { continue(29, 27) }
+            }
+            29 => {
+                v30 = Kernel.offset_i8(v14_sih, 11u64)
+                continue(33, 29)
+            }
+            31 => {
+                let v32: u32 = Kernel.call_printk(Kernel.addr_str_37(), v14_sih, v25_isr)
+                continue(51, 31)
+            }
+            33 => {
+                let t34: u32 = match prev { 29 => v25_isr, 49 => v40_isr, _ => 0 }
+                let v34_isr: u32 = t34
+                v35_irq = Kernel.asm_bsrl_1_0(v34_isr, 4294967295u32)
+                let v36: u64 = v35_irq.to_u64()
+                let v37: u64 = 1u64 << v36
+                let v38: u32 = v37.to_u32()
+                let v39: u32 = v38 ^ 4294967295u32
+                v40_isr = v34_isr & v39
+                let v41: u8 = Kernel.read_i8(v30)
+                let v42: u32 = v41.to_u32()
+                let v43: bool = v35_irq.to_i32() < v42.to_i32()
+                if v43 { continue(44, 33) } else { continue(47, 33) }
+            }
+            44 => {
+                let v45: u32 = Kernel.read_i32_2(v12_agent)
+                let v46: u32 = v45 + v35_irq
+                Kernel.call_handle_nested_irq(v46)
+                continue(49, 44)
+            }
+            47 => {
+                let v48: u32 = Kernel.call_printk(Kernel.addr_str_40(), v14_sih, v35_irq)
+                continue(49, 47)
+            }
+            49 => {
+                let v50: bool = v40_isr == 0u32
+                if v50 { continue(51, 49) } else { continue(33, 49) }
+            }
+            51 => {
+                return 1u32
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_twl4030_init_irq(v0_dev: u64, v1_irq_num: u32) -> u32 needs { Kernel } {
+    let v3: u64 = 0
+    let v4: u64 = 0
+    let v5: u64 = 0
+    let v6: u32 = 0
+    let v12_irq_end: u32 = 0
+    let v16: u64 = 0
+    let v18: u64 = 0
+    let v19: u32 = 0
+    let v21: u8 = 0
+    let v28: u64 = 0
+    let v33: u32 = 0
+    let v45: u32 = 0
+    let v50: u32 = 0
+    let v51: u64 = 0
+    let v52: u32 = 0
+    let v57: u64 = 0
+    let v59: u32 = 0
+    let v60: u64 = 0
+    let v61: u32 = 0
+    let v62: u64 = 0
+    let v63: u8 = 0
+    let v70: u64 = 0
+    let v71: u64 = 0
+    let v72: u64 = 0
+    let v76: u32 = 0
+    let v88: u32 = 0
+    let v97: u32 = 0
+    let v109: u32 = 0
+    let v114: u32 = 0
+    let v116: u32 = 0
+    let v117: u32 = 0
+    let v118: u64 = 0
+    let v122: bool = false
+    let v132_status: u32 = 0
+    let v136_status: u32 = 0
+    let v142_status: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = Kernel.stack_i8(1u32)
+                v4 = Kernel.stack_4_x_i8(1u32)
+                v5 = Kernel.stack_4_x_i8(1u32)
+                v6 = Kernel.call_irq_alloc_descs(4294967295u32, 0u32, 16u32, 0u32, Kernel.const_null(), Kernel.const_null())
+                let v7: bool = v6.to_i32() < 0u32.to_i32()
+                if v7 { continue(8, 2) } else { continue(9, 2) }
+            }
+            8 => {
+                Kernel.call_dev_err(v0_dev, Kernel.addr_str_11())
+                continue(151, 8)
+            }
+            9 => {
+                let v10: u64 = Kernel.call_dev_fwnode(v0_dev)
+                let v11: u64 = Kernel.call_irq_domain_create_legacy(v10, 16u32, v6, 0u64, Kernel.addr_irq_domain_simple_ops(), Kernel.const_null())
+                v12_irq_end = v6 + 8u32
+                Kernel.call_llvm_lifetime_start_p0(4u64, v4)
+                Kernel.write_i32_2(4294967295u32, v4)
+                let v13: u32 = Kernel.read_i32(Kernel.addr_nr_sih_modules())
+                let v14: bool = v13.to_i32() > 0u32.to_i32()
+                if v14 { continue(15, 9) } else { continue(120, 9) }
+            }
+            15 => {
+                v16 = Kernel.read_ptr(Kernel.addr_sih_modules())
+                continue(17, 15)
+            }
+            17 => {
+                let t18: u64 = match prev { 49 => v51, 15 => v16, _ => 0 }
+                let t19: u32 = match prev { 49 => v50, 15 => 0u32, _ => 0 }
+                v18 = t18
+                v19 = t19
+                let v20: u64 = Kernel.offset_i8(v18, 12u64)
+                v21 = Kernel.read_i8(v20)
+                let v22: bool = v21 == 0u8
+                if v22 { continue(49, 17) } else { continue(23, 17) }
+            }
+            23 => {
+                let v24: u64 = Kernel.offset_i8(v18, 15u64)
+                let v25: u8 = Kernel.read_i8(v24)
+                let v26: bool = v25 == 0u8
+                if v26 { continue(49, 23) } else { continue(27, 23) }
+            }
+            27 => {
+                v28 = Kernel.offset_i8(v18, 8u64)
+                let v29: u8 = Kernel.read_i8(v28)
+                let v30: u64 = Kernel.offset_i8(v18, 17u64)
+                let v31: u8 = Kernel.read_i8(v30)
+                let v32: u32 = v21.to_u32()
+                v33 = Kernel.call_twl_i2c_write(v29, v4, v31, v32)
+                let v34: bool = v33.to_i32() < 0u32.to_i32()
+                if v34 { continue(35, 27) } else { continue(37, 27) }
+            }
+            35 => {
+                let v36: u32 = Kernel.call_printk_2(Kernel.addr_str_42(), v33, v18, Kernel.addr_str_44())
+                continue(37, 35)
+            }
+            37 => {
+                let v38: u64 = Kernel.offset_i8(v18, 10u64)
+                let v39: u8 = Kernel.read_i8(v38)
+                let v40: bool = Kernel.op_trunc_i1(v39)
+                if v40 { continue(41, 37) } else { continue(49, 37) }
+            }
+            41 => {
+                let v42: u8 = Kernel.read_i8(v28)
+                let v43: u64 = Kernel.offset_i8(v18, 9u64)
+                let v44: u8 = Kernel.read_i8(v43)
+                Kernel.call_llvm_lifetime_start_p0_2(1u64, v3)
+                Kernel.write_i8(4u8, v3)
+                v45 = Kernel.call_twl_i2c_write(v42, v3, v44, 1u32)
+                Kernel.call_llvm_lifetime_end_p0_2(1u64, v3)
+                let v46: bool = v45.to_i32() < 0u32.to_i32()
+                if v46 { continue(47, 41) } else { continue(49, 41) }
+            }
+            47 => {
+                let v48: u32 = Kernel.call_printk_2(Kernel.addr_str_42(), v45, v18, Kernel.addr_str_47())
+                continue(49, 47)
+            }
+            49 => {
+                v50 = v19 + 1u32
+                v51 = Kernel.offset_i8(v18, 20u64)
+                v52 = Kernel.read_i32(Kernel.addr_nr_sih_modules())
+                let v53: bool = v50.to_i32() < v52.to_i32()
+                if v53 { continue(17, 49) } else { continue(54, 49) }
+            }
+            54 => {
+                let v55: bool = v52.to_i32() > 0u32.to_i32()
+                if v55 { continue(56, 54) } else { continue(120, 54) }
+            }
+            56 => {
+                v57 = Kernel.read_ptr(Kernel.addr_sih_modules())
+                continue(58, 56)
+            }
+            58 => {
+                let t59: u32 = match prev { 115 => v116, 56 => v52, _ => 0 }
+                let t60: u64 = match prev { 115 => v118, 56 => v57, _ => 0 }
+                let t61: u32 = match prev { 115 => v117, 56 => 0u32, _ => 0 }
+                v59 = t59
+                v60 = t60
+                v61 = t61
+                Kernel.call_llvm_lifetime_start_p0(4u64, v5)
+                Kernel.write_i32_2(0u32, v5)
+                v62 = Kernel.offset_i8(v60, 12u64)
+                v63 = Kernel.read_i8(v62)
+                let v64: bool = v63 == 0u8
+                if v64 { continue(115, 58) } else { continue(65, 58) }
+            }
+            65 => {
+                let v66: u64 = Kernel.offset_i8(v60, 15u64)
+                let v67: u8 = Kernel.read_i8(v66)
+                let v68: bool = v67 == 0u8
+                if v68 { continue(115, 65) } else { continue(69, 65) }
+            }
+            69 => {
+                v70 = Kernel.offset_i8(v60, 8u64)
+                v71 = Kernel.offset_i8(v60, 16u64)
+                v72 = Kernel.offset_i8(v60, 10u64)
+                let v73: u8 = Kernel.read_i8(v70)
+                let v74: u8 = Kernel.read_i8(v71)
+                let v75: u32 = v63.to_u32()
+                v76 = Kernel.call_twl_i2c_read(v73, v5, v74, v75)
+                let v77: bool = v76.to_i32() < 0u32.to_i32()
+                if v77 { continue(78, 69) } else { continue(80, 69) }
+            }
+            78 => {
+                let v79: u32 = Kernel.call_printk_2(Kernel.addr_str_49(), v76, v60, Kernel.addr_str_51())
+                continue(80, 78)
+            }
+            80 => {
+                let v81: u8 = Kernel.read_i8(v72)
+                let v82: bool = Kernel.op_trunc_i1(v81)
+                if v82 { continue(92, 80) } else { continue(83, 80) }
+            }
+            83 => {
+                let v84: u8 = Kernel.read_i8(v70)
+                let v85: u8 = Kernel.read_i8(v71)
+                let v86: u8 = Kernel.read_i8(v62)
+                let v87: u32 = v86.to_u32()
+                v88 = Kernel.call_twl_i2c_write(v84, v4, v85, v87)
+                let v89: bool = v88.to_i32() < 0u32.to_i32()
+                if v89 { continue(90, 83) } else { continue(92, 83) }
+            }
+            90 => {
+                let v91: u32 = Kernel.call_printk_3(Kernel.addr_str_53(), v88)
+                continue(92, 90)
+            }
+            92 => {
+                let v93: u8 = Kernel.read_i8(v70)
+                let v94: u8 = Kernel.read_i8(v71)
+                let v95: u8 = Kernel.read_i8(v62)
+                let v96: u32 = v95.to_u32()
+                v97 = Kernel.call_twl_i2c_read(v93, v5, v94, v96)
+                let v98: bool = v97.to_i32() < 0u32.to_i32()
+                if v98 { continue(99, 92) } else { continue(101, 92) }
+            }
+            99 => {
+                let v100: u32 = Kernel.call_printk_2(Kernel.addr_str_49(), v97, v60, Kernel.addr_str_51())
+                continue(101, 99)
+            }
+            101 => {
+                let v102: u8 = Kernel.read_i8(v72)
+                let v103: bool = Kernel.op_trunc_i1(v102)
+                if v103 { continue(113, 101) } else { continue(104, 101) }
+            }
+            104 => {
+                let v105: u8 = Kernel.read_i8(v70)
+                let v106: u8 = Kernel.read_i8(v71)
+                let v107: u8 = Kernel.read_i8(v62)
+                let v108: u32 = v107.to_u32()
+                v109 = Kernel.call_twl_i2c_write(v105, v4, v106, v108)
+                let v110: bool = v109.to_i32() < 0u32.to_i32()
+                if v110 { continue(111, 104) } else { continue(113, 104) }
+            }
+            111 => {
+                let v112: u32 = Kernel.call_printk_3(Kernel.addr_str_53(), v109)
+                continue(113, 111)
+            }
+            113 => {
+                v114 = Kernel.read_i32(Kernel.addr_nr_sih_modules())
+                continue(115, 113)
+            }
+            115 => {
+                let t116: u32 = match prev { 113 => v114, 65 => v59, 58 => v59, _ => 0 }
+                v116 = t116
+                Kernel.call_llvm_lifetime_end_p0(4u64, v5)
+                v117 = v61 + 1u32
+                v118 = Kernel.offset_i8(v60, 20u64)
+                let v119: bool = v117.to_i32() < v116.to_i32()
+                if v119 { continue(58, 115) } else { continue(120, 115) }
+            }
+            120 => {
+                Kernel.call_llvm_lifetime_end_p0(4u64, v4)
+                Kernel.write_i32_2(v6, Kernel.addr_twl4030_irq_base())
+                Kernel.call_llvm_memcpy_p0_p0_i64(Kernel.addr_twl4030_init_irq_twl4030_irq_chip(), Kernel.addr_dummy_irq_chip(), 280u64, false)
+                Kernel.write_ptr(Kernel.addr_str_13(), Kernel.addr_twl4030_init_irq_twl4030_irq_chip())
+                let v121: u64 = Kernel.read_ptr(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_dummy_())
+                Kernel.write_ptr(v121, Kernel.const_getelementptr_inbounds_nuw_i8_ptr_twl403())
+                v122 = v6.to_i32() < 2147483640u32.to_i32()
+                if v122 { continue(123, 120) } else { continue(131, 120) }
+            }
+            123 => {
+                Kernel.call_irq_set_chip_and_handler_name_2(v6, Kernel.addr_twl4030_init_irq_twl4030_irq_chip(), Kernel.addr_handle_simple_irq(), Kernel.const_null())
+                Kernel.call_irq_modify_status_2(v6, 0u64, 32768u64)
+                Kernel.call_irq_modify_status_2(v6, 3072u64, 0u64)
+                let v124_i: u32 = v6 + 1u32
+                Kernel.call_irq_set_chip_and_handler_name_2(v124_i, Kernel.addr_twl4030_init_irq_twl4030_irq_chip(), Kernel.addr_handle_simple_irq(), Kernel.const_null())
+                Kernel.call_irq_modify_status_2(v124_i, 0u64, 32768u64)
+                Kernel.call_irq_modify_status_2(v124_i, 3072u64, 0u64)
+                let v125_i: u32 = v6 + 2u32
+                Kernel.call_irq_set_chip_and_handler_name_2(v125_i, Kernel.addr_twl4030_init_irq_twl4030_irq_chip(), Kernel.addr_handle_simple_irq(), Kernel.const_null())
+                Kernel.call_irq_modify_status_2(v125_i, 0u64, 32768u64)
+                Kernel.call_irq_modify_status_2(v125_i, 3072u64, 0u64)
+                let v126_i: u32 = v6 + 3u32
+                Kernel.call_irq_set_chip_and_handler_name_2(v126_i, Kernel.addr_twl4030_init_irq_twl4030_irq_chip(), Kernel.addr_handle_simple_irq(), Kernel.const_null())
+                Kernel.call_irq_modify_status_2(v126_i, 0u64, 32768u64)
+                Kernel.call_irq_modify_status_2(v126_i, 3072u64, 0u64)
+                let v127_i: u32 = v6 + 4u32
+                Kernel.call_irq_set_chip_and_handler_name_2(v127_i, Kernel.addr_twl4030_init_irq_twl4030_irq_chip(), Kernel.addr_handle_simple_irq(), Kernel.const_null())
+                Kernel.call_irq_modify_status_2(v127_i, 0u64, 32768u64)
+                Kernel.call_irq_modify_status_2(v127_i, 3072u64, 0u64)
+                let v128_i: u32 = v6 + 5u32
+                Kernel.call_irq_set_chip_and_handler_name_2(v128_i, Kernel.addr_twl4030_init_irq_twl4030_irq_chip(), Kernel.addr_handle_simple_irq(), Kernel.const_null())
+                Kernel.call_irq_modify_status_2(v128_i, 0u64, 32768u64)
+                Kernel.call_irq_modify_status_2(v128_i, 3072u64, 0u64)
+                let v129_i: u32 = v6 + 6u32
+                Kernel.call_irq_set_chip_and_handler_name_2(v129_i, Kernel.addr_twl4030_init_irq_twl4030_irq_chip(), Kernel.addr_handle_simple_irq(), Kernel.const_null())
+                Kernel.call_irq_modify_status_2(v129_i, 0u64, 32768u64)
+                Kernel.call_irq_modify_status_2(v129_i, 3072u64, 0u64)
+                let v130_i: u32 = v6 + 7u32
+                Kernel.call_irq_set_chip_and_handler_name_2(v130_i, Kernel.addr_twl4030_init_irq_twl4030_irq_chip(), Kernel.addr_handle_simple_irq(), Kernel.const_null())
+                Kernel.call_irq_modify_status_2(v130_i, 0u64, 32768u64)
+                Kernel.call_irq_modify_status_2(v130_i, 3072u64, 0u64)
+                continue(131, 123)
+            }
+            131 => {
+                Kernel.call_dev_info_2(v0_dev, Kernel.addr_str_8(), Kernel.addr_str_16(), v1_irq_num, v6, v12_irq_end)
+                v132_status = Kernel.call_twl4030_sih_setup(v0_dev, 18u32, v12_irq_end)
+                let v133: bool = v132_status.to_i32() < 0u32.to_i32()
+                if v133 { continue(134, 131) } else { continue(135, 131) }
+            }
+            134 => {
+                Kernel.call_dev_err_2(v0_dev, Kernel.addr_str_18(), v132_status)
+                continue(141, 134)
+            }
+            135 => {
+                v136_status = Kernel.call_request_threaded_irq_2(v1_irq_num, Kernel.const_null(), Kernel.addr_handle_twl4030_pih(), 8192u64, Kernel.addr_str_20(), Kernel.const_null())
+                let v137: bool = v136_status.to_i32() < 0u32.to_i32()
+                if v137 { continue(138, 135) } else { continue(139, 135) }
+            }
+            138 => {
+                Kernel.call_dev_err_3(v0_dev, Kernel.addr_str_22(), v1_irq_num, v136_status)
+                continue(141, 138)
+            }
+            139 => {
+                let v140: u32 = Kernel.call_irq_set_irq_wake(v1_irq_num, 1u32)
+                continue(151, 139)
+            }
+            141 => {
+                let t142: u32 = match prev { 134 => v132_status, 138 => v136_status, _ => 0 }
+                v142_status = t142
+                if v122 { continue(143, 141) } else { continue(151, 141) }
+            }
+            143 => {
+                Kernel.call_irq_modify_status_2(v6, 32768u64, 0u64)
+                Kernel.call_irq_set_chip_and_handler_name_3(v6, Kernel.const_null(), Kernel.const_null(), Kernel.const_null())
+                let v144_i: u32 = v6 + 1u32
+                Kernel.call_irq_modify_status_2(v144_i, 32768u64, 0u64)
+                Kernel.call_irq_set_chip_and_handler_name_3(v144_i, Kernel.const_null(), Kernel.const_null(), Kernel.const_null())
+                let v145_i: u32 = v6 + 2u32
+                Kernel.call_irq_modify_status_2(v145_i, 32768u64, 0u64)
+                Kernel.call_irq_set_chip_and_handler_name_3(v145_i, Kernel.const_null(), Kernel.const_null(), Kernel.const_null())
+                let v146_i: u32 = v6 + 3u32
+                Kernel.call_irq_modify_status_2(v146_i, 32768u64, 0u64)
+                Kernel.call_irq_set_chip_and_handler_name_3(v146_i, Kernel.const_null(), Kernel.const_null(), Kernel.const_null())
+                let v147_i: u32 = v6 + 4u32
+                Kernel.call_irq_modify_status_2(v147_i, 32768u64, 0u64)
+                Kernel.call_irq_set_chip_and_handler_name_3(v147_i, Kernel.const_null(), Kernel.const_null(), Kernel.const_null())
+                let v148_i: u32 = v6 + 5u32
+                Kernel.call_irq_modify_status_2(v148_i, 32768u64, 0u64)
+                Kernel.call_irq_set_chip_and_handler_name_3(v148_i, Kernel.const_null(), Kernel.const_null(), Kernel.const_null())
+                let v149_i: u32 = v6 + 6u32
+                Kernel.call_irq_modify_status_2(v149_i, 32768u64, 0u64)
+                Kernel.call_irq_set_chip_and_handler_name_3(v149_i, Kernel.const_null(), Kernel.const_null(), Kernel.const_null())
+                let v150_i: u32 = v6 + 7u32
+                Kernel.call_irq_modify_status_2(v150_i, 32768u64, 0u64)
+                Kernel.call_irq_set_chip_and_handler_name_3(v150_i, Kernel.const_null(), Kernel.const_null(), Kernel.const_null())
+                continue(151, 143)
+            }
+            151 => {
+                let t152: u32 = match prev { 8 => v6, 139 => v6, 141 => v142_status, 143 => v142_status, _ => 0 }
+                let v152: u32 = t152
+                return v152
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_handle_twl4030_pih(v0: u32, v1: u64) -> u32 needs { Kernel } {
+    let v3: u64 = 0
+    let v4_ret: u32 = 0
+    let v7: u8 = 0
+    let v22: u8 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = Kernel.stack_i8(1u32)
+                Kernel.call_llvm_lifetime_start_p0(1u64, v3)
+                Kernel.write_i8(0u8, v3)
+                v4_ret = Kernel.call_twl_i2c_read(1u8, v3, 1u8, 1u32)
+                let v5: bool = v4_ret == 0u32
+                if v5 { continue(6, 2) } else { continue(9, 2) }
+            }
+            6 => {
+                v7 = Kernel.read_i8(v3)
+                let v8: bool = v7 == 0u8
+                if v8 { continue(24, 6) } else { continue(11, 6) }
+            }
+            9 => {
+                let v10: u32 = Kernel.call_printk_3(Kernel.addr_str_55(), v4_ret)
+                continue(24, 9)
+            }
+            11 => {
+                let t12: u8 = match prev { 11 => v22, 6 => v7, _ => 0 }
+                let v12: u8 = t12
+                let v13: u64 = v12.to_u64()
+                let v14_pending: u64 = Kernel.asm_tzcnt_1_0(v13)
+                let v15: u64 = 1u64 << v14_pending
+                let v16: u8 = v15.to_u8()
+                let v17: u8 = v16 ^ 255u8
+                let v18: u8 = v12 & v17
+                Kernel.write_i8(v18, v3)
+                let v19: u32 = Kernel.read_i32(Kernel.addr_twl4030_irq_base())
+                let v20: u32 = v14_pending.to_u32()
+                let v21_irq: u32 = v19 + v20
+                Kernel.call_handle_nested_irq(v21_irq)
+                v22 = Kernel.read_i8(v3)
+                let v23: bool = v22 == 0u8
+                if v23 { continue(24, 11) } else { continue(11, 11) }
+            }
+            24 => {
+                let t25: u32 = match prev { 9 => 0u32, 6 => 1u32, 11 => 1u32, _ => 0 }
+                let v25: u32 = t25
+                Kernel.call_llvm_lifetime_end_p0(1u64, v3)
+                return v25
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_twl4030_exit_irq() needs { Kernel } {
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                let v1: u32 = Kernel.read_i32(Kernel.addr_twl4030_irq_base())
+                let v2: bool = v1 == 0u32
+                if v2 { continue(5, 0) } else { continue(3, 0) }
+            }
+            3 => {
+                let v4: u32 = Kernel.call_printk_4(Kernel.addr_str_24())
+                continue(5, 3)
+            }
+            5 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_twl4030_init_chip_irq(v0_chip: u64) -> u32 needs { Kernel } {
+    let v2: u32 = Kernel.call_strcmp(v0_chip, Kernel.addr_str_26())
+    let v3: bool = v2 == 0u32
+    let v4: u64 = if v3 { Kernel.addr_sih_modules_twl5031() } else { Kernel.addr_sih_modules_twl4030() }
+    let v5: u32 = if v3 { 8u32 } else { 6u32 }
+    Kernel.write_ptr(v4, Kernel.addr_sih_modules())
+    Kernel.write_i32_2(v5, Kernel.addr_nr_sih_modules())
+    return 0u32
+}
+
+@overflow(wrap)
+pub fn k_twl4030_sih_mask(v0_data: u64) needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_data, 48u64)
+    let v3_agent: u64 = Kernel.read_ptr(v2)
+    let v4: u64 = Kernel.offset_i8(v0_data, 4u64)
+    let v5: u32 = Kernel.read_i32(v4)
+    let v6: u32 = Kernel.read_i32_2(v3_agent)
+    let v7: u32 = v5 - v6
+    let v8: u64 = v7.to_u64()
+    let v9: u64 = 1u64 << v8
+    let v10: u64 = Kernel.offset_i8(v3_agent, 16u64)
+    let v11: u32 = Kernel.read_i32_2(v10)
+    let v12: u32 = v9.to_u32()
+    let v13: u32 = v11 | v12
+    Kernel.write_i32(v13, v10)
+    let v14: u64 = Kernel.offset_i8(v3_agent, 20u64)
+    Kernel.write_i8_2(1u8, v14)
+    return
+}
+
+@overflow(wrap)
+pub fn k_twl4030_sih_unmask(v0_data: u64) needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_data, 48u64)
+    let v3_agent: u64 = Kernel.read_ptr(v2)
+    let v4: u64 = Kernel.offset_i8(v0_data, 4u64)
+    let v5: u32 = Kernel.read_i32(v4)
+    let v6: u32 = Kernel.read_i32_2(v3_agent)
+    let v7: u32 = v5 - v6
+    let v8: u64 = v7.to_u64()
+    let v9: u64 = 1u64 << v8
+    let v10: u64 = Kernel.offset_i8(v3_agent, 16u64)
+    let v11: u32 = Kernel.read_i32_2(v10)
+    let v12: u32 = v9.to_u32()
+    let v13: u32 = v12 ^ 4294967295u32
+    let v14: u32 = v11 & v13
+    Kernel.write_i32(v14, v10)
+    let v15: u64 = Kernel.offset_i8(v3_agent, 20u64)
+    Kernel.write_i8_2(1u8, v15)
+    return
+}
+
+@overflow(wrap)
+pub fn k_twl4030_sih_set_type(v0_data: u64, v1_trigger: u32) -> u32 needs { Kernel } {
+    let v4_agent: u64 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3: u64 = Kernel.offset_i8(v0_data, 48u64)
+                v4_agent = Kernel.read_ptr(v3)
+                let v5: bool = v1_trigger < 4u32
+                if v5 { continue(6, 2) } else { continue(23, 2) }
+            }
+            6 => {
+                let v7: u64 = Kernel.offset_i8(v0_data, 16u64)
+                let v8: u64 = Kernel.read_ptr(v7)
+                let v9: u32 = Kernel.read_i32_2(v8)
+                let v10: u32 = v9 & 15u32
+                let v11: bool = v10 == v1_trigger
+                if v11 { continue(23, 6) } else { continue(12, 6) }
+            }
+            12 => {
+                let v13: u64 = Kernel.offset_i8(v0_data, 4u64)
+                let v14: u32 = Kernel.read_i32(v13)
+                let v15: u32 = Kernel.read_i32_2(v4_agent)
+                let v16: u32 = v14 - v15
+                let v17: u64 = v16.to_u64()
+                let v18: u64 = 1u64 << v17
+                let v19: u64 = Kernel.offset_i8(v4_agent, 24u64)
+                let v20: u32 = Kernel.read_i32_2(v19)
+                let v21: u32 = v18.to_u32()
+                let v22: u32 = v20 | v21
+                Kernel.write_i32(v22, v19)
+                continue(23, 12)
+            }
+            23 => {
+                let t24: u32 = match prev { 2 => 4294967274u32, 12 => 0u32, 6 => 0u32, _ => 0 }
+                let v24: u32 = t24
+                return v24
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_twl4030_sih_bus_lock(v0_data: u64) needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_data, 48u64)
+    let v3_agent: u64 = Kernel.read_ptr(v2)
+    let v4: u64 = Kernel.offset_i8(v3_agent, 32u64)
+    Kernel.call_mutex_lock(v4)
+    return
+}
+
+@overflow(wrap)
+pub fn k_twl4030_sih_bus_sync_unlock(v0_data: u64) needs { Kernel } {
+    let v2: u64 = 0
+    let v3: u64 = 0
+    let v5_agent: u64 = 0
+    let v7_sih: u64 = 0
+    let v8: u64 = 0
+    let v21_status: u32 = 0
+    let v27: u64 = 0
+    let v28_edge_change: u32 = 0
+    let v31: u64 = 0
+    let v33: u64 = 0
+    let v35: u64 = 0
+    let v38_status: u32 = 0
+    let v43_edge_change: u32 = 0
+    let v44_i: u32 = 0
+    let v47_off: u32 = 0
+    let v50: u64 = 0
+    let v57: u64 = 0
+    let v62: u32 = 0
+    let v83_edge_change: u32 = 0
+    let v90_status: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2 = Kernel.stack_union_anon_26(1u32)
+                v3 = Kernel.stack_6_x_i8(1u32)
+                let v4: u64 = Kernel.offset_i8(v0_data, 48u64)
+                v5_agent = Kernel.read_ptr(v4)
+                let v6: u64 = Kernel.offset_i8(v5_agent, 8u64)
+                v7_sih = Kernel.read_ptr(v6)
+                v8 = Kernel.offset_i8(v5_agent, 20u64)
+                let v9: u8 = Kernel.read_i8_2(v8)
+                let v10: bool = Kernel.op_trunc_i1(v9)
+                if v10 { continue(11, 1) } else { continue(26, 1) }
+            }
+            11 => {
+                Kernel.call_llvm_lifetime_start_p0(4u64, v2)
+                let v12: u64 = Kernel.offset_i8(v5_agent, 16u64)
+                let v13: u32 = Kernel.read_i32_2(v12)
+                Kernel.write_i32_2(v13, v2)
+                Kernel.write_i8_2(0u8, v8)
+                let v14: u64 = Kernel.offset_i8(v7_sih, 8u64)
+                let v15: u8 = Kernel.read_i8(v14)
+                let v16: u64 = Kernel.offset_i8(v7_sih, 17u64)
+                let v17: u8 = Kernel.read_i8(v16)
+                let v18: u64 = Kernel.offset_i8(v7_sih, 12u64)
+                let v19: u8 = Kernel.read_i8(v18)
+                let v20: u32 = v19.to_u32()
+                v21_status = Kernel.call_twl_i2c_write(v15, v2, v17, v20)
+                let v22: bool = v21_status == 0u32
+                if v22 { continue(25, 11) } else { continue(23, 11) }
+            }
+            23 => {
+                let v24: u32 = Kernel.call_printk_5(Kernel.addr_str_29(), Kernel.addr_str_30(), Kernel.addr_str_31(), v21_status)
+                continue(25, 23)
+            }
+            25 => {
+                Kernel.call_llvm_lifetime_end_p0(4u64, v2)
+                continue(26, 25)
+            }
+            26 => {
+                v27 = Kernel.offset_i8(v5_agent, 24u64)
+                v28_edge_change = Kernel.read_i32_2(v27)
+                let v29: bool = v28_edge_change == 0u32
+                if v29 { continue(95, 26) } else { continue(30, 26) }
+            }
+            30 => {
+                Kernel.call_llvm_lifetime_start_p0(6u64, v3)
+                Kernel.call_llvm_memset_p0_i64(v3, 0u8, 6u64, false)
+                Kernel.write_i32(0u32, v27)
+                v31 = Kernel.offset_i8(v7_sih, 8u64)
+                let v32: u8 = Kernel.read_i8(v31)
+                v33 = Kernel.offset_i8(v7_sih, 13u64)
+                let v34: u8 = Kernel.read_i8(v33)
+                v35 = Kernel.offset_i8(v7_sih, 14u64)
+                let v36: u8 = Kernel.read_i8(v35)
+                let v37: u32 = v36.to_u32()
+                v38_status = Kernel.call_twl_i2c_read(v32, v3, v34, v37)
+                let v39: bool = v38_status == 0u32
+                if v39 { continue(42, 30) } else { continue(40, 30) }
+            }
+            40 => {
+                let v41: u32 = Kernel.call_printk_5(Kernel.addr_str_29(), Kernel.addr_str_30(), Kernel.addr_str_34(), v38_status)
+                Kernel.call_llvm_lifetime_end_p0(6u64, v3)
+                continue(97, 40)
+            }
+            42 => {
+                let t43: u32 = match prev { 78 => v83_edge_change, 30 => v28_edge_change, _ => 0 }
+                v43_edge_change = t43
+                v44_i = Kernel.asm_bsrl_1_0(v43_edge_change, 4294967295u32)
+                let v45_byte: u32 = Kernel.op_ashr_i32(v44_i, 2u32)
+                let v46: u32 = v44_i << 1u32
+                v47_off = v46 & 6u32
+                let v48: u32 = 3u32 << v47_off
+                let v49: u64 = Kernel.op_sext_i64(v45_byte)
+                v50 = Kernel.offset_6_x_i8(v3, 0u64, v49)
+                let v51: u8 = Kernel.read_i8(v50)
+                let v52: u8 = v48.to_u8()
+                let v53: u8 = v52 ^ 255u8
+                let v54: u8 = v51 & v53
+                Kernel.write_i8(v54, v50)
+                let v55: u32 = Kernel.read_i32_2(v5_agent)
+                let v56: u32 = v55 + v44_i
+                v57 = Kernel.call_irq_get_irq_data_2(v56)
+                let v58: bool = v57 == Kernel.const_null()
+                if v58 { continue(78, 42) } else { continue(59, 42) }
+            }
+            59 => {
+                let v60: u64 = Kernel.offset_i8(v57, 16u64)
+                let v61: u64 = Kernel.read_ptr(v60)
+                v62 = Kernel.read_i32_2(v61)
+                let v63: u32 = v62 & 1u32
+                let v64: bool = v63 == 0u32
+                if v64 { continue(70, 59) } else { continue(65, 59) }
+            }
+            65 => {
+                let v66: u8 = v47_off.to_u8()
+                let v67: u8 = 2u8 << v66
+                let v68: u8 = Kernel.read_i8(v50)
+                let v69: u8 = v68 | v67
+                Kernel.write_i8(v69, v50)
+                continue(70, 65)
+            }
+            70 => {
+                let v71: u32 = v62 & 2u32
+                let v72: bool = v71 == 0u32
+                if v72 { continue(78, 70) } else { continue(73, 70) }
+            }
+            73 => {
+                let v74: u8 = v47_off.to_u8()
+                let v75: u8 = 1u8 << v74
+                let v76: u8 = Kernel.read_i8(v50)
+                let v77: u8 = v76 | v75
+                Kernel.write_i8(v77, v50)
+                continue(78, 73)
+            }
+            78 => {
+                let v79: u64 = v44_i.to_u64()
+                let v80: u64 = 1u64 << v79
+                let v81: u32 = v80.to_u32()
+                let v82: u32 = v81 ^ 4294967295u32
+                v83_edge_change = v43_edge_change & v82
+                let v84: bool = v83_edge_change == 0u32
+                if v84 { continue(85, 78) } else { continue(42, 78) }
+            }
+            85 => {
+                let v86: u8 = Kernel.read_i8(v31)
+                let v87: u8 = Kernel.read_i8(v33)
+                let v88: u8 = Kernel.read_i8(v35)
+                let v89: u32 = v88.to_u32()
+                v90_status = Kernel.call_twl_i2c_write(v86, v3, v87, v89)
+                let v91: bool = v90_status == 0u32
+                if v91 { continue(94, 85) } else { continue(92, 85) }
+            }
+            92 => {
+                let v93: u32 = Kernel.call_printk_5(Kernel.addr_str_29(), Kernel.addr_str_30(), Kernel.addr_str_31(), v90_status)
+                continue(94, 92)
+            }
+            94 => {
+                Kernel.call_llvm_lifetime_end_p0(6u64, v3)
+                continue(95, 94)
+            }
+            95 => {
+                let v96: u64 = Kernel.offset_i8(v5_agent, 32u64)
+                Kernel.call_mutex_unlock(v96)
+                continue(97, 95)
+            }
+            97 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+

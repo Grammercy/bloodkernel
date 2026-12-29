@@ -1,0 +1,91 @@
+// JFFS2 -- Journalling Flash File System, Version 2.
+//
+// Copyright © 2006  NEC Corporation
+//
+// Created by KaiGai Kohei <kaigai@ak.jp.nec.com>
+//
+// For licensing information, see the file 'LICENCE' in this directory.
+//
+// fs/jffs2/security.c
+
+namespace unit_e3c1908410a2537d
+
+extern service Kernel {
+    fn addr_jffs2_initxattrs() -> u64 = "bk_addr_jffs2_initxattrs"
+    fn const_null() -> u64 = "bk_const_null"
+    fn call_security_inode_init_security(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u32 = "bk_call_security_inode_init_security"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn call_do_jffs2_setxattr(a0: u64, a1: u32, a2: u64, a3: u64, a4: u64, a5: u32) -> u32 = "bk_call_do_jffs2_setxattr"
+    fn call_do_jffs2_getxattr(a0: u64, a1: u32, a2: u64, a3: u64, a4: u64) -> u32 = "bk_call_do_jffs2_getxattr"
+    fn call_do_jffs2_setxattr_2(a0: u64, a1: u32, a2: u64, a3: u64, a4: u64, a5: u32) -> u32 = "bk_call_do_jffs2_setxattr_2"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_str: str = "security.\x00"
+pub const init_jffs2_security_xattr_handler: (u64, str, u32, Fill, u64, str, str) = (0, ".str", 0, Fill.zero, 0, "jffs2_security_getxattr", "jffs2_security_setxattr")
+
+@overflow(wrap)
+pub fn k_jffs2_init_security(v0_inode: u64, v1_dir: u64, v2_qstr: u64) -> u32 needs { Kernel } {
+    let v4: u32 = Kernel.call_security_inode_init_security(v0_inode, v1_dir, v2_qstr, Kernel.addr_jffs2_initxattrs(), Kernel.const_null())
+    return v4
+}
+
+@overflow(wrap)
+pub fn k_jffs2_initxattrs(v0_inode: u64, v1: u64, v2: u64) -> u32 needs { Kernel } {
+    let v4: u64 = 0
+    let v7_xattr: u64 = 0
+    let v8: u64 = 0
+    let v12_xattr: u64 = 0
+    let v17_err: u32 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                v4 = Kernel.read_ptr(v1)
+                let v5: bool = v4 == Kernel.const_null()
+                if v5 { continue(19, 3) } else { continue(10, 3) }
+            }
+            6 => {
+                v7_xattr = Kernel.offset_i8(v12_xattr, 24u64)
+                v8 = Kernel.read_ptr(v7_xattr)
+                let v9: bool = v8 == Kernel.const_null()
+                if v9 { continue(19, 6) } else { continue(10, 6) }
+            }
+            10 => {
+                let t11: u64 = match prev { 6 => v8, 3 => v4, _ => 0 }
+                let t12: u64 = match prev { 6 => v7_xattr, 3 => v1, _ => 0 }
+                let v11: u64 = t11
+                v12_xattr = t12
+                let v13: u64 = Kernel.offset_i8(v12_xattr, 8u64)
+                let v14: u64 = Kernel.read_ptr(v13)
+                let v15: u64 = Kernel.offset_i8(v12_xattr, 16u64)
+                let v16: u64 = Kernel.read_i64(v15)
+                v17_err = Kernel.call_do_jffs2_setxattr(v0_inode, 2u32, v11, v14, v16, 0u32)
+                let v18: bool = v17_err.to_i32() < 0u32.to_i32()
+                if v18 { continue(19, 10) } else { continue(6, 10) }
+            }
+            19 => {
+                let t20: u32 = match prev { 3 => 0u32, 10 => v17_err, 6 => v17_err, _ => 0 }
+                let v20_err: u32 = t20
+                return v20_err
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_jffs2_security_getxattr(v0: u64, v1: u64, v2_inode: u64, v3_name: u64, v4_buffer: u64, v5_size: u64) -> u32 needs { Kernel } {
+    let v7: u32 = Kernel.call_do_jffs2_getxattr(v2_inode, 2u32, v3_name, v4_buffer, v5_size)
+    return v7
+}
+
+@overflow(wrap)
+pub fn k_jffs2_security_setxattr(v0: u64, v1: u64, v2: u64, v3_inode: u64, v4_name: u64, v5_buffer: u64, v6_size: u64, v7_flags: u32) -> u32 needs { Kernel } {
+    let v9: u32 = Kernel.call_do_jffs2_setxattr_2(v3_inode, 2u32, v4_name, v5_buffer, v6_size, v7_flags)
+    return v9
+}
+

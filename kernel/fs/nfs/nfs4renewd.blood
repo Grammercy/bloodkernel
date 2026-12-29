@@ -1,0 +1,293 @@
+//  fs/nfs/nfs4renewd.c
+//
+//  Copyright (c) 2002 The Regents of the University of Michigan.
+//  All rights reserved.
+//
+//  Kendrick Smith <kmsmith@umich.edu>
+//
+//  Redistribution and use in source and binary forms, with or without
+//  modification, are permitted provided that the following conditions
+//  are met:
+//
+//  1. Redistributions of source code must retain the above copyright
+//     notice, this list of conditions and the following disclaimer.
+//  2. Redistributions in binary form must reproduce the above copyright
+//     notice, this list of conditions and the following disclaimer in the
+//     documentation and/or other materials provided with the distribution.
+//  3. Neither the name of the University nor the names of its
+//     contributors may be used to endorse or promote products derived
+//     from this software without specific prior written permission.
+//
+//  THIS SOFTWARE IS PROVIDED ``AS IS'' AND ANY EXPRESS OR IMPLIED
+//  WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+//  MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+//  DISCLAIMED. IN NO EVENT SHALL THE REGENTS OR CONTRIBUTORS BE LIABLE
+//  FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+//  CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+//  SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+//  BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+//  LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+//  NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+//  SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Implementation of the NFSv4 "renew daemon", which wakes up periodically to
+// send a RENEW, to keep state alive on the server.  The daemon is implemented
+// as an rpc_task, not a real kernel thread, so it always runs in rpciod's
+// context.  There is one renewd per nfs_server.
+//
+// fs/nfs/nfs4renewd.c
+
+namespace unit_df0bc76b8f68c90a
+
+pub const text_asm_lock_orb_1_b_0: str = "lock orb $${1:b},$$0"
+pub const text_asm_lock_subq_2_0: str = "lock subq $$2, $$0"
+
+extern service Kernel {
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn addr_nfs_debug() -> u64 = "bk_addr_nfs_debug"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn addr_str_1() -> u64 = "bk_addr_str_1"
+    fn call_printk(a0: u64, a1: u64) -> u32 = "bk_call_printk"
+    fn read_volatile_i64(a0: u64) -> u64 = "bk_read_volatile_i64"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn read_i64_2(a0: u64) -> u64 = "bk_read_i64_2"
+    fn addr_jiffies() -> u64 = "bk_addr_jiffies"
+    fn read_volatile_i64_2(a0: u64) -> u64 = "bk_read_volatile_i64_2"
+    fn op_sdiv_i64(a0: u64, a1: u64) -> u64 = "bk_op_sdiv_i64"
+    fn call_nfs_delegations_present(a0: u64) -> u32 = "bk_call_nfs_delegations_present"
+    fn call_indirect(a0: u64, a1: u64) -> u64 = "bk_call_indirect"
+    fn const_null() -> u64 = "bk_const_null"
+    fn asm_lock_orb_1_b_0(a0: u64, a1: u32, a2: u64) = "bk_asm_lock_orb_1_b_0"
+    fn call_nfs_expire_all_delegations(a0: u64) = "bk_call_nfs_expire_all_delegations"
+    fn call_indirect_2(a0: u64, a1: u64, a2: u64, a3: u32) -> u32 = "bk_call_indirect_2"
+    fn asm_lock_subq_2_0(a0: u64, a1: u64, a2: u64) -> u8 = "bk_asm_lock_subq_2_0"
+    fn call_llvm_assume(a0: bool) = "bk_call_llvm_assume"
+    fn op_trunc_i1(a0: u8) -> bool = "bk_op_trunc_i1"
+    fn call_put_cred(a0: u64) = "bk_call_put_cred"
+    fn addr_str_4() -> u64 = "bk_addr_str_4"
+    fn call_nfs4_schedule_state_renewal(a0: u64) = "bk_call_nfs4_schedule_state_renewal"
+    fn call_nfs_expire_unreferenced_delegations(a0: u64) = "bk_call_nfs_expire_unreferenced_delegations"
+    fn addr_str_7() -> u64 = "bk_addr_str_7"
+    fn call_raw_spin_lock(a0: u64) = "bk_call_raw_spin_lock"
+    fn call_llvm_smax_i64(a0: u64, a1: u64) -> u64 = "bk_call_llvm_smax_i64"
+    fn addr_str_9() -> u64 = "bk_addr_str_9"
+    fn addr_str_10() -> u64 = "bk_addr_str_10"
+    fn call_printk_2(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_printk_2"
+    fn addr_system_percpu_wq() -> u64 = "bk_addr_system_percpu_wq"
+    fn call_mod_delayed_work_on(a0: u32, a1: u64, a2: u64, a3: u64) -> bool = "bk_call_mod_delayed_work_on"
+    fn call_raw_spin_unlock(a0: u64) = "bk_call_raw_spin_unlock"
+    fn call_cancel_delayed_work_sync(a0: u64) -> bool = "bk_call_cancel_delayed_work_sync"
+    fn call_llvm_umin_i32(a0: u32, a1: u32) -> u32 = "bk_call_llvm_umin_i32"
+    fn write_i64(a0: u64, a1: u64) = "bk_write_i64"
+    fn call_rpc_set_connect_timeout(a0: u64, a1: u64, a2: u64) = "bk_call_rpc_set_connect_timeout"
+}
+
+pub const init_nfs4_renew_state_entry: (str, str, str, u32, u64, u64) = (".str", ".str.1", ".str.2", 66, 0, 0)
+pub const init_str: str = "%s: start\x0A\x00"
+pub const init_str_1: str = "nfs4_renew_state\x00"
+pub const init_str_2: str = "fs/nfs/nfs4renewd.c\x00"
+pub const init_nfs4_renew_state_entry_ptr: str = "nfs4_renew_state._entry"
+pub const init_nfs4_renew_state_entry_3: (str, str, str, u32, u64, u64) = (".str.4", ".str.1", ".str.2", 104, 0, 0)
+pub const init_str_4: str = "%s: failed to call renewd. Reason: lease not expired \x0A\x00"
+pub const init_nfs4_renew_state_entry_ptr_5: str = "nfs4_renew_state._entry.3"
+pub const init_nfs4_renew_state_entry_6: (str, str, str, u32, u64, u64) = (".str.7", ".str.1", ".str.2", 110, 0, 0)
+pub const init_str_7: str = "%s: done\x0A\x00"
+pub const init_nfs4_renew_state_entry_ptr_8: str = "nfs4_renew_state._entry.6"
+pub const init_nfs4_schedule_state_renewal_entry: (str, str, str, u32, u64, u64) = (".str.9", ".str.10", ".str.2", 124, 0, 0)
+pub const init_str_9: str = "%s: requeueing work. Lease period = %ld\x0A\x00"
+pub const init_str_10: str = "nfs4_schedule_state_renewal\x00"
+pub const init_nfs4_schedule_state_renewal_entry_ptr: str = "nfs4_schedule_state_renewal._entry"
+
+@overflow(wrap)
+pub fn k_nfs4_renew_state(v0_work: u64) needs { Kernel } {
+    let v2_clp: u64 = 0
+    let v6_ops: u64 = 0
+    let v31_renew_flags: u32 = 0
+    let v36_cred: u64 = 0
+    let v45_ret: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2_clp = Kernel.offset_i8(v0_work, 18446744073709551264u64)
+                let v3: u64 = Kernel.offset_i8(v0_work, 312u64)
+                let v4: u64 = Kernel.read_ptr(v3)
+                let v5: u64 = Kernel.offset_i8(v4, 104u64)
+                v6_ops = Kernel.read_ptr(v5)
+                let v7: u32 = Kernel.read_i32(Kernel.addr_nfs_debug())
+                let v8: u32 = v7 & 16384u32
+                let v9: bool = v8 == 0u32
+                if v9 { continue(12, 1) } else { continue(10, 1) }
+            }
+            10 => {
+                let v11: u32 = Kernel.call_printk(Kernel.addr_str(), Kernel.addr_str_1())
+                continue(12, 10)
+            }
+            12 => {
+                let v13: u64 = Kernel.offset_i8(v0_work, 18446744073709551280u64)
+                let v14: u64 = Kernel.read_volatile_i64(v13)
+                let v15: u64 = v14 & 16u64
+                let v16: bool = v15 == 0u64
+                if v16 { continue(17, 12) } else { continue(61, 12) }
+            }
+            17 => {
+                let v18: u64 = Kernel.offset_i8(v0_work, 18446744073709551600u64)
+                let v19_lease: u64 = Kernel.read_i64(v18)
+                let v20: u64 = Kernel.offset_i8(v0_work, 18446744073709551608u64)
+                let v21_last: u64 = Kernel.read_i64_2(v20)
+                let v22_now: u64 = Kernel.read_volatile_i64_2(Kernel.addr_jiffies())
+                let v23: u64 = Kernel.op_sdiv_i64(v19_lease, 3u64)
+                let v24: u64 = v21_last + v23
+                let v25: u64 = v24 - v22_now
+                let v26: u64 = v25 >> 63u64
+                let v27_renew_flags: u32 = v26.to_u32()
+                let v28: u32 = Kernel.call_nfs_delegations_present(v2_clp)
+                let v29: bool = v28 == 0u32
+                let v30: u32 = v27_renew_flags | 2u32
+                v31_renew_flags = if v29 { v27_renew_flags } else { v30 }
+                let v32: bool = v31_renew_flags == 0u32
+                if v32 { continue(53, 17) } else { continue(33, 17) }
+            }
+            33 => {
+                let v34: u64 = Kernel.offset_i8(v6_ops, 8u64)
+                let v35: u64 = Kernel.read_ptr(v34)
+                v36_cred = Kernel.call_indirect(v35, v2_clp)
+                let v37: bool = v36_cred == Kernel.const_null()
+                if v37 { continue(38, 33) } else { continue(43, 33) }
+            }
+            38 => {
+                let v39: bool = v31_renew_flags == 1u32
+                if v39 { continue(40, 38) } else { continue(42, 38) }
+            }
+            40 => {
+                let v41: u64 = Kernel.offset_i8(v0_work, 18446744073709551584u64)
+                Kernel.asm_lock_orb_1_b_0(v41, 4u32, v41)
+                continue(61, 40)
+            }
+            42 => {
+                Kernel.call_nfs_expire_all_delegations(v2_clp)
+                continue(59, 42)
+            }
+            43 => {
+                let v44: u64 = Kernel.read_ptr(v6_ops)
+                v45_ret = Kernel.call_indirect_2(v44, v2_clp, v36_cred, v31_renew_flags)
+                let v46: u8 = Kernel.asm_lock_subq_2_0(v36_cred, 1u64, v36_cred)
+                let v47: bool = v46 < 2u8
+                Kernel.call_llvm_assume(v47)
+                let v48: bool = Kernel.op_trunc_i1(v46)
+                if v48 { continue(49, 43) } else { continue(50, 43) }
+            }
+            49 => {
+                Kernel.call_put_cred(v36_cred)
+                continue(50, 49)
+            }
+            50 => {
+                let v51: u32 = v45_ret & 4294967294u32
+                let v52: bool = v51 == 4294967284u32
+                if v52 { continue(59, 50) } else { continue(60, 50) }
+            }
+            53 => {
+                let v54: u32 = Kernel.read_i32(Kernel.addr_nfs_debug())
+                let v55: u32 = v54 & 16384u32
+                let v56: bool = v55 == 0u32
+                if v56 { continue(59, 53) } else { continue(57, 53) }
+            }
+            57 => {
+                let v58: u32 = Kernel.call_printk(Kernel.addr_str_4(), Kernel.addr_str_1())
+                continue(59, 57)
+            }
+            59 => {
+                Kernel.call_nfs4_schedule_state_renewal(v2_clp)
+                continue(60, 59)
+            }
+            60 => {
+                Kernel.call_nfs_expire_unreferenced_delegations(v2_clp)
+                continue(61, 60)
+            }
+            61 => {
+                let v62: u32 = Kernel.read_i32(Kernel.addr_nfs_debug())
+                let v63: u32 = v62 & 16384u32
+                let v64: bool = v63 == 0u32
+                if v64 { continue(67, 61) } else { continue(65, 61) }
+            }
+            65 => {
+                let v66: u32 = Kernel.call_printk(Kernel.addr_str_7(), Kernel.addr_str_1())
+                continue(67, 65)
+            }
+            67 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_nfs4_schedule_state_renewal(v0_clp: u64) needs { Kernel } {
+    let v2: u64 = 0
+    let v12_timeout: u64 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2 = Kernel.offset_i8(v0_clp, 328u64)
+                Kernel.call_raw_spin_lock(v2)
+                let v3: u64 = Kernel.offset_i8(v0_clp, 336u64)
+                let v4: u64 = Kernel.read_i64(v3)
+                let v5: u64 = v4 << 1u64
+                let v6: u64 = v5 / 3u64
+                let v7: u64 = Kernel.offset_i8(v0_clp, 344u64)
+                let v8: u64 = Kernel.read_i64_2(v7)
+                let v9: u64 = v6 + v8
+                let v10: u64 = Kernel.read_volatile_i64_2(Kernel.addr_jiffies())
+                let v11_timeout: u64 = v9 - v10
+                v12_timeout = Kernel.call_llvm_smax_i64(v11_timeout, 5000u64)
+                let v13: u32 = Kernel.read_i32(Kernel.addr_nfs_debug())
+                let v14: u32 = v13 & 16384u32
+                let v15: bool = v14 == 0u32
+                if v15 { continue(20, 1) } else { continue(16, 1) }
+            }
+            16 => {
+                let v17: u64 = v12_timeout + 999u64
+                let v18: u64 = Kernel.op_sdiv_i64(v17, 1000u64)
+                let v19: u32 = Kernel.call_printk_2(Kernel.addr_str_9(), Kernel.addr_str_10(), v18)
+                continue(20, 16)
+            }
+            20 => {
+                let v21: u64 = Kernel.read_ptr(Kernel.addr_system_percpu_wq())
+                let v22: u64 = Kernel.offset_i8(v0_clp, 352u64)
+                let v23: bool = Kernel.call_mod_delayed_work_on(8192u32, v21, v22, v12_timeout)
+                let v24: u64 = Kernel.offset_i8(v0_clp, 16u64)
+                Kernel.asm_lock_orb_1_b_0(v24, 8u32, v24)
+                Kernel.call_raw_spin_unlock(v2)
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_nfs4_kill_renewd(v0_clp: u64) needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_clp, 352u64)
+    let v3: bool = Kernel.call_cancel_delayed_work_sync(v2)
+    return
+}
+
+@overflow(wrap)
+pub fn k_nfs4_set_lease_period(v0_clp: u64, v1_period: u32) needs { Kernel } {
+    let v3: u32 = Kernel.call_llvm_umin_i32(v1_period, 3600u32)
+    let v4: u32 = v3 * 1000u32
+    let v5_lease: u64 = v4.to_u64()
+    let v6: u64 = Kernel.offset_i8(v0_clp, 328u64)
+    Kernel.call_raw_spin_lock(v6)
+    let v7: u64 = Kernel.offset_i8(v0_clp, 336u64)
+    Kernel.write_i64(v5_lease, v7)
+    Kernel.call_raw_spin_unlock(v6)
+    let v8: u64 = Kernel.offset_i8(v0_clp, 216u64)
+    let v9: u64 = Kernel.read_ptr(v8)
+    let v10: u64 = v5_lease >> 1u64
+    Kernel.call_rpc_set_connect_timeout(v9, v5_lease, v10)
+    return
+}
+

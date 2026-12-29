@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+cache=${KERNEL_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/bloodkernel}
+pkg=linux-7.3.11.arch1-2-x86_64.pkg.tar.zst
+headers=linux-headers-7.3.11.arch1-2-x86_64.pkg.tar.zst
+mkdir -p build/reference build/headers "$cache"
+cache=$(realpath "$cache")
+gpg --batch --yes --dearmor -o build/reference/arch.gpg /usr/share/keyrings/archlinux.gpg
+for name in linux linux-headers; do
+    archive="$name-7.3.11.arch1-2-x86_64.pkg.tar.zst"
+    for file in "$archive" "$archive.sig"; do
+        if [[ ! -s $cache/$file ]]; then
+            curl -fsSL --retry 3 "https://archive.archlinux.org/packages/l/$name/$file" -o "$cache/$file.part"
+            mv "$cache/$file.part" "$cache/$file"
+        fi
+    done
+    gpgv --keyring "$PWD/build/reference/arch.gpg" --status-fd=1 "$cache/$archive.sig" "$cache/$archive" \
+        | grep -F 'VALIDSIG 05C7775A9E8B977407FE08E69D4C5AA15426DA0A '
+done
+echo "a26197d0d41e819ac89554e80f9383137c5e7e8441145ac5bd81e28d14beec82  $cache/$pkg" | sha256sum -c -
+echo "2cdd6fd236e8a7a7083e226ef45231132e24120c369b6c418c13a4ec989f92f1  $cache/$headers" | sha256sum -c -
+tar -xf "$cache/$pkg" -C build/reference .BUILDINFO .PKGINFO usr/lib/modules
+tar -xf "$cache/$headers" -C build/headers .BUILDINFO .PKGINFO \
+    usr/lib/modules/7.3.11-arch1-2/build/{Module.symvers,System.map,vmlinux,.config}
+grep -Fx "pkgbuild_sha256sum = $(sha256sum "$cache/PKGBUILD" | cut -d' ' -f1)" build/headers/.BUILDINFO
+grep -Fx "pkgbuild_sha256sum = $(sha256sum "$cache/PKGBUILD" | cut -d' ' -f1)" build/reference/.BUILDINFO
+grep -Fx 'pkgver = 7.3.11.arch1-2' build/reference/.PKGINFO
+cd build/reference/usr/lib/modules/7.3.11-arch1-2
+find kernel -name '*.ko.zst' -printf '%P\n' | sed 's/\.zst$//' | LC_ALL=C sort > ../../../../../../evidence/arch.modules
+wc -l ../../../../../../evidence/arch.modules

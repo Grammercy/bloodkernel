@@ -1,0 +1,1309 @@
+// SPDX-License-Identifier: GPL-2.0
+// Driver for Microtek Scanmaker X6 USB scanner, and possibly others.
+//
+// (C) Copyright 2000 John Fremlin <vii@penguinpowered.com>
+// (C) Copyright 2000 Oliver Neukum <Oliver.Neukum@lrz.uni-muenchen.de>
+//
+// Parts shamelessly stolen from usb-storage and copyright by their
+// authors. Thanks to Matt Dharm for giving us permission!
+//
+// This driver implements a SCSI host controller driver and a USB
+// device driver. To avoid confusion, all the USB related stuff is
+// prefixed by mts_usb_ and all the SCSI stuff by mts_scsi_.
+//
+// Microtek (www.microtek.com) did not release the specifications for
+// their USB protocol to us, so we had to reverse engineer them. We
+// don't know for which models they are valid.
+//
+// The X6 USB has three bulk endpoints, one output (0x1) down which
+// commands and outgoing data are sent, and two input: 0x82 from which
+// normal data is read from the scanner (in packets of maximum 32
+// bytes) and from which the status byte is read, and 0x83 from which
+// the results of a scan (or preview) are read in up to 64 * 1024 byte
+// chunks by the Windows driver. We don't know how much it is possible
+// to read at a time from 0x83.
+//
+// It seems possible to read (with URB transfers) everything from 0x82
+// in one go, without bothering to read in 32 byte chunks.
+//
+// There seems to be an optimisation of a further READ implicit if
+// you simply read from 0x83.
+//
+// Guessed protocol:
+//
+// 	Send raw SCSI command to EP 0x1
+//
+// 	If there is data to receive:
+// 		If the command was READ datatype=image:
+// 			Read a lot of data from EP 0x83
+// 		Else:
+// 			Read data from EP 0x82
+// 	Else:
+// 		If there is data to transmit:
+// 			Write it to EP 0x1
+//
+// 	Read status byte from EP 0x82
+//
+// References:
+//
+// The SCSI command set for the scanner is available from
+// 	ftp://ftp.microtek.com/microtek/devpack/
+//
+// Microtek NV sent us a more up to date version of the document. If
+// you want it, just send mail.
+//
+// Status:
+//
+// 	Untested with multiple scanners.
+// 	Untested on a bigendian machine.
+//
+// History:
+//
+// 	20000417 starting history
+// 	20000417 fixed load oops
+// 	20000417 fixed unload oops
+// 	20000419 fixed READ IMAGE detection
+// 	20000424 started conversion to use URBs
+// 	20000502 handled short transfers as errors
+// 	20000513 rename and organisation of functions (john)
+// 	20000513 added IDs for all products supported by Windows driver (john)
+// 	20000514 Rewrote mts_scsi_queuecommand to use URBs (john)
+// 	20000514 Version 0.0.8j
+//      20000514 Fix reporting of non-existent devices to SCSI layer (john)
+// 	20000514 Added MTS_DEBUG_INT (john)
+// 	20000514 Changed "usb-microtek" to "microtek" for consistency (john)
+// 	20000514 Stupid bug fixes (john)
+// 	20000514 Version 0.0.9j
+// 	20000515 Put transfer context and URB in mts_desc (john)
+// 	20000515 Added prelim turn off debugging support (john)
+// 	20000515 Version 0.0.10j
+//      20000515 Fixed up URB allocation (clear URB on alloc) (john)
+//      20000515 Version 0.0.11j
+// 	20000516 Removed unnecessary spinlock in mts_transfer_context (john)
+// 	20000516 Removed unnecessary up on instance lock in mts_remove_nolock (john)
+// 	20000516 Implemented (badly) scsi_abort (john)
+// 	20000516 Version 0.0.12j
+//      20000517 Hopefully removed mts_remove_nolock quasideadlock (john)
+//      20000517 Added mts_debug_dump to print ll USB info (john)
+// 	20000518 Tweaks and documentation updates (john)
+// 	20000518 Version 0.0.13j
+// 	20000518 Cleaned up abort handling (john)
+// 	20000523 Removed scsi_command and various scsi_..._resets (john)
+// 	20000523 Added unlink URB on scsi_abort, now OHCI supports it (john)
+// 	20000523 Fixed last tiresome compile warning (john)
+// 	20000523 Version 0.0.14j (though version 0.1 has come out?)
+// 	20000602 Added primitive reset
+// 	20000602 Version 0.2.0
+// 	20000603 various cosmetic changes
+// 	20000603 Version 0.2.1
+// 	20000620 minor cosmetic changes
+// 	20000620 Version 0.2.2
+// 	20000822 Hopefully fixed deadlock in mts_remove_nolock()
+// 	20000822 Fixed minor race in mts_transfer_cleanup()
+// 	20000822 Fixed deadlock on submission error in queuecommand
+// 	20000822 Version 0.2.3
+// 	20000913 Reduced module size if debugging is off
+// 	20000913 Version 0.2.4
+//      20010210 New abort logic
+//      20010210 Version 0.3.0
+// 	20010217 Merged scatter/gather
+// 	20010218 Version 0.4.0
+// 	20010218 Cosmetic fixes
+// 	20010218 Version 0.4.1
+//      20010306 Abort while using scatter/gather
+//      20010306 Version 0.4.2
+//      20010311 Remove all timeouts and tidy up generally (john)
+// 	20010320 check return value of scsi_register()
+// 	20010320 Version 0.4.3
+// 	20010408 Identify version on module load.
+// 	20011003 Fix multiple requests
+// drivers/usb/image/microtek.c
+
+namespace unit_54dfa91d38e44651
+
+extern service Kernel {
+    fn addr_mts_usb_driver() -> u64 = "bk_addr_mts_usb_driver"
+    fn addr_this_module() -> u64 = "bk_addr_this_module"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn call_usb_register_driver(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_usb_register_driver"
+    fn call_usb_deregister(a0: u64) = "bk_call_usb_deregister"
+    fn stack_3_x_i32(a0: u32) -> u64 = "bk_stack_3_x_i32"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn call_llvm_memset_p0_i64(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64"
+    fn addr_str_4() -> u64 = "bk_addr_str_4"
+    fn call_dev_warn(a0: u64, a1: u64, a2: u32, a3: u32) = "bk_call_dev_warn"
+    fn offset_struct_usb_host_endpoint(a0: u64, a1: u64) -> u64 = "bk_offset_struct_usb_host_endpoint"
+    fn read_i8_2(a0: u64) -> u8 = "bk_read_i8_2"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn addr_str_10() -> u64 = "bk_addr_str_10"
+    fn call_dev_warn_2(a0: u64, a1: u64, a2: u32) = "bk_call_dev_warn_2"
+    fn offset_i8_2(a0: u64, a1: u64) -> u64 = "bk_offset_i8_2"
+    fn addr_str_15() -> u64 = "bk_addr_str_15"
+    fn call_dev_warn_3(a0: u64, a1: u64) = "bk_call_dev_warn_3"
+    fn addr_str_18() -> u64 = "bk_addr_str_18"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_kmallo() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_kmallo"
+    fn call_kmalloc_cache_noprof(a0: u64, a1: u32, a2: u64) -> u64 = "bk_call_kmalloc_cache_noprof"
+    fn const_null() -> u64 = "bk_const_null"
+    fn call_usb_alloc_urb(a0: u32, a1: u32) -> u64 = "bk_call_usb_alloc_urb"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_kmallo_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_kmallo_2"
+    fn call_kmalloc_cache_noprof_2(a0: u64, a1: u32, a2: u64) -> u64 = "bk_call_kmalloc_cache_noprof_2"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn write_i8_2(a0: u8, a1: u64) = "bk_write_i8_2"
+    fn write_i8_3(a0: u8, a1: u64) = "bk_write_i8_3"
+    fn addr_str_21() -> u64 = "bk_addr_str_21"
+    fn call_dev_warn_4(a0: u64, a1: u64, a2: u32) = "bk_call_dev_warn_4"
+    fn addr_str_24() -> u64 = "bk_addr_str_24"
+    fn read_i8_3(a0: u64) -> u8 = "bk_read_i8_3"
+    fn addr_str_27() -> u64 = "bk_addr_str_27"
+    fn addr_mts_scsi_host_template() -> u64 = "bk_addr_mts_scsi_host_template"
+    fn call_scsi_host_alloc(a0: u64, a1: u32) -> u64 = "bk_call_scsi_host_alloc"
+    fn op_ptrtoint_i64(a0: u64) -> u64 = "bk_op_ptrtoint_i64"
+    fn write_i64(a0: u64, a1: u64) = "bk_write_i64"
+    fn call_scsi_add_host_with_dma(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_scsi_add_host_with_dma"
+    fn call_scsi_host_put(a0: u64) = "bk_call_scsi_host_put"
+    fn call_scsi_scan_host(a0: u64) = "bk_call_scsi_scan_host"
+    fn call_kfree(a0: u64) = "bk_call_kfree"
+    fn call_usb_free_urb(a0: u64) = "bk_call_usb_free_urb"
+    fn call_kfree_2(a0: u64) = "bk_call_kfree_2"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+    fn call_usb_kill_urb(a0: u64) = "bk_call_usb_kill_urb"
+    fn call_scsi_remove_host(a0: u64) = "bk_call_scsi_remove_host"
+    fn call_scsi_host_put_2(a0: u64) = "bk_call_scsi_host_put_2"
+    fn call_usb_free_urb_2(a0: u64) = "bk_call_usb_free_urb_2"
+    fn call_kfree_3(a0: u64) = "bk_call_kfree_3"
+    fn call_raw_spin_lock_irqsave(a0: u64) -> u64 = "bk_call_raw_spin_lock_irqsave"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn op_inttoptr_ptr(a0: u64) -> u64 = "bk_op_inttoptr_ptr"
+    fn read_i32_2(a0: u64) -> u32 = "bk_read_i32_2"
+    fn read_i8_4(a0: u64) -> u8 = "bk_read_i8_4"
+    fn read_i16(a0: u64) -> u16 = "bk_read_i16"
+    fn write_i32_2(a0: u32, a1: u64) = "bk_write_i32_2"
+    fn addr_mts_command_done() -> u64 = "bk_addr_mts_command_done"
+    fn addr_vmemmap_base() -> u64 = "bk_addr_vmemmap_base"
+    fn addr_page_offset_base() -> u64 = "bk_addr_page_offset_base"
+    fn addr_mts_read_image_sig() -> u64 = "bk_addr_mts_read_image_sig"
+    fn call_bcmp(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_bcmp"
+    fn addr_mts_direction() -> u64 = "bk_addr_mts_direction"
+    fn offset_32_x_i8(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_32_x_i8"
+    fn addr_scsi_done() -> u64 = "bk_addr_scsi_done"
+    fn call_usb_submit_urb(a0: u64, a1: u32) -> u32 = "bk_call_usb_submit_urb"
+    fn addr_str_32() -> u64 = "bk_addr_str_32"
+    fn call_dev_err(a0: u64, a1: u64, a2: u32) = "bk_call_dev_err"
+    fn call_scsi_done(a0: u64) = "bk_call_scsi_done"
+    fn call_raw_spin_unlock_irqrestore(a0: u64, a1: u64) = "bk_call_raw_spin_unlock_irqrestore"
+    fn call_usb_lock_device_for_reset(a0: u64, a1: u64) -> u32 = "bk_call_usb_lock_device_for_reset"
+    fn call_usb_reset_device(a0: u64) -> u32 = "bk_call_usb_reset_device"
+    fn call_mutex_unlock(a0: u64) = "bk_call_mutex_unlock"
+    fn addr_mts_data_done() -> u64 = "bk_addr_mts_data_done"
+    fn addr_str_35() -> u64 = "bk_addr_str_35"
+    fn addr_mts_do_sg() -> u64 = "bk_addr_mts_do_sg"
+    fn addr_mts_transfer_done() -> u64 = "bk_addr_mts_transfer_done"
+    fn call_indirect(a0: u64, a1: u64) = "bk_call_indirect"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_unique_id_addressable_init_module_463: str = "init_module"
+pub const init_unique_id_addressable_cleanup_module_464: str = "cleanup_module"
+pub const init_unique_id_modinfo_465: str = "author=John Fremlin <vii@penguinpowered.com>\x2C Oliver Neukum <Oliver.Neukum@lrz.uni-muenchen.de>\x00"
+pub const init_unique_id_modinfo_466: str = "description=Microtek Scanmaker X6 USB scanner driver\x00"
+pub const init_unique_id_modinfo_467: str = "license=GPL\x00"
+pub fn init_mod_device_table_kmod_microtek_usb_mts_usb_ids() -> (u16, u16, u16, u16, u16, u8, u8, u8, u8, u8, u8, u8, Fill, u64, u16, u16, u16, u16, u16, u8, u8, u8, u8, u8, u8, u8, Fill, u64, u16, u16, u16, u16) { (3, 1230, 768, 0, 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero, 0, 3, 1498, 148, 0, 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero, 0, 3, 1498, 153, 0) }
+pub fn init_mod_device_table_kmod_microtek_usb_mts_usb_ids_at_32() -> (u16, u8, u8, u8, u8, u8, u8, u8, Fill, u64, u16, u16, u16, u16, u16, u8, u8, u8, u8, u8, u8, u8, Fill, u64, u16, u16, u16, u16, u16, u8, u8, u8) { (0, 0, 0, 0, 0, 0, 0, 0, Fill.zero, 0, 3, 1498, 154, 0, 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero, 0, 3, 1498, 160, 0, 0, 0, 0, 0) }
+pub fn init_mod_device_table_kmod_microtek_usb_mts_usb_ids_at_64() -> (u8, u8, u8, u8, Fill, u64, u16, u16, u16, u16, u16, u8, u8, u8, u8, u8, u8, u8, Fill, u64, u16, u16, u16, u16, u16, u8, u8, u8, u8, u8, u8, u8) { (0, 0, 0, 0, Fill.zero, 0, 3, 1498, 163, 0, 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero, 0, 3, 1498, 32931, 0, 0, 0, 0, 0, 0, 0, 0, 0) }
+pub fn init_mod_device_table_kmod_microtek_usb_mts_usb_ids_at_96() -> (Fill, u64, u16, u16, u16, u16, u16, u8, u8, u8, u8, u8, u8, u8, Fill, u64, u16, u16, u16, u16, u16, u8, u8, u8, u8, u8, u8, u8, Fill, u64, Fill) { (Fill.zero, 0, 3, 1498, 32940, 0, 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero, 0, 3, 1498, 182, 0, 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero, 0, Fill.zero) }
+pub const init_str: str = "microtek\x00"
+pub const init_str_2: str = "microtekX6\x00"
+pub const init_mts_usb_driver: (str, str, str, u64, u64, u64, u64, u64, u64, u64, str, u64, Fill, Fill, u8, Fill) = (".str.2", "mts_usb_probe", "mts_usb_disconnect", 0, 0, 0, 0, 0, 0, 0, "__mod_device_table__kmod_microtek__usb__mts_usb_ids", 0, Fill.zero, Fill.zero, 0, Fill.zero)
+pub const init_mts_usb_probe_entry: (str, str, str, u32, str, str) = (".str.4", ".str.5", ".str.6", 660, ".str.7", ".str.8")
+pub const init_str_4: str = "expecting %d got %d endpoints! Bailing out.\x0A\x00"
+pub const init_str_5: str = "mts_usb_probe\x00"
+pub const init_str_6: str = "drivers/usb/image/microtek.c\x00"
+pub const init_str_7: str = "\x014\x00"
+pub const init_str_8: str = "%s %s: \x00"
+pub const init_mts_usb_probe_entry_ptr: str = "mts_usb_probe._entry"
+pub const init_mts_usb_probe_entry_9: (str, str, str, u32, str, str) = (".str.10", ".str.5", ".str.6", 672, ".str.7", ".str.8")
+pub const init_str_10: str = "can only deal with bulk endpoints; endpoint %d is not bulk.\x0A\x00"
+pub const init_mts_usb_probe_entry_ptr_11: str = "mts_usb_probe._entry.9"
+pub const init_mts_usb_probe_entry_12: (str, str, str, u32, str, str) = (".str.10", ".str.5", ".str.6", 677, ".str.7", ".str.8")
+pub const init_mts_usb_probe_entry_ptr_13: str = "mts_usb_probe._entry.12"
+pub const init_mts_usb_probe_entry_14: (str, str, str, u32, str, str) = (".str.15", ".str.5", ".str.6", 682, ".str.7", ".str.8")
+pub const init_str_15: str = "couldn't find two input bulk endpoints. Bailing out.\x0A\x00"
+pub const init_mts_usb_probe_entry_ptr_16: str = "mts_usb_probe._entry.14"
+pub const init_mts_usb_probe_entry_17: (str, str, str, u32, str, str) = (".str.18", ".str.5", ".str.6", 687, ".str.7", ".str.8")
+pub const init_str_18: str = "couldn't find an output bulk endpoint. Bailing out.\x0A\x00"
+pub const init_mts_usb_probe_entry_ptr_19: str = "mts_usb_probe._entry.17"
+pub const init_mts_usb_probe_entry_20: (str, str, str, u32, str, str) = (".str.21", ".str.5", ".str.6", 714, ".str.7", ".str.8")
+pub const init_str_21: str = "will this work? Command EP is not usually %d\x0A\x00"
+pub const init_mts_usb_probe_entry_ptr_22: str = "mts_usb_probe._entry.20"
+pub const init_mts_usb_probe_entry_23: (str, str, str, u32, str, str) = (".str.24", ".str.5", ".str.6", 718, ".str.7", ".str.8")
+pub const init_str_24: str = "will this work? Response EP is not usually %d\x0A\x00"
+pub const init_mts_usb_probe_entry_ptr_25: str = "mts_usb_probe._entry.23"
+pub const init_mts_usb_probe_entry_26: (str, str, str, u32, str, str) = (".str.27", ".str.5", ".str.6", 722, ".str.7", ".str.8")
+pub const init_str_27: str = "will this work? Image data EP is not usually %d\x0A\x00"
+pub const init_mts_usb_probe_entry_ptr_28: str = "mts_usb_probe._entry.26"
+pub fn init_mts_scsi_host_template() -> (u32, Fill, str, u64, u64, str, str, u64, u64, u64, u64, u64, str, u64, u64, u64, str, str, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64) { (0, Fill.zero, "mts_scsi_queuecommand", 0, 0, "__this_module", ".str.2", 0, 0, 0, 0, 0, "mts_scsi_abort", 0, 0, 0, "mts_scsi_host_reset", "mts_sdev_init", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) }
+pub fn init_mts_scsi_host_template_at_32() -> (u64, u64, u64, str, u32, u32, u32, u16, u16, u32, u32, u32, Fill, u64, u64, u16, u8, u8, u32, u64, u64, u64) { (0, 0, 0, ".str.2", 1, 0, 4294967295, 128, 0, 256, 0, 511, Fill.zero, 0, 0, 0, 16, 0, 0, 0, 0, 0) }
+pub const init_mts_scsi_queuecommand_lck_entry: (str, str, str, u32, str, str) = (".str.32", ".str.33", ".str.6", 582, ".str.34", ".str.8")
+pub const init_str_32: str = "error %d submitting URB\x0A\x00"
+pub const init_str_33: str = "mts_scsi_queuecommand_lck\x00"
+pub const init_str_34: str = "\x013\x00"
+pub const init_mts_scsi_queuecommand_lck_entry_ptr: str = "mts_scsi_queuecommand_lck._entry"
+pub const init_mts_int_submit_urb_entry: (str, str, str, u32, str, str) = (".str.35", ".str.36", ".str.6", 372, ".str.34", ".str.8")
+pub const init_str_35: str = "could not submit URB! Error was %d\x0A\x00"
+pub const init_str_36: str = "mts_int_submit_urb\x00"
+pub const init_mts_int_submit_urb_entry_ptr: str = "mts_int_submit_urb._entry"
+pub const init_mts_read_image_sig: str = "(\x00\x00\x00"
+pub const init_mts_direction: (str, Fill) = ("28811414200190770C200004000000000000000000010001", Fill.zero)
+
+@overflow(wrap)
+pub fn k_init_module() -> u32 needs { Kernel } {
+    let v1: u32 = Kernel.call_usb_register_driver(Kernel.addr_mts_usb_driver(), Kernel.addr_this_module(), Kernel.addr_str())
+    return v1
+}
+
+@overflow(wrap)
+pub fn k_cleanup_module() needs { Kernel } {
+    Kernel.call_usb_deregister(Kernel.addr_mts_usb_driver())
+    return
+}
+
+@overflow(wrap)
+pub fn k_mts_usb_probe(v0_intf: u64, v1: u64) -> u32 needs { Kernel } {
+    let v3_ep_in_current: u64 = 0
+    let v5: u64 = 0
+    let v6_dev: u64 = 0
+    let v8_altsetting: u64 = 0
+    let v9: u64 = 0
+    let v10: u8 = 0
+    let v13: u64 = 0
+    let v17_i: u64 = 0
+    let v18_ep_out: u32 = 0
+    let v19_ep_in_current: u64 = 0
+    let v27: u8 = 0
+    let v33_ep_in_current: u64 = 0
+    let v37: u32 = 0
+    let v43_ep_in_current: u64 = 0
+    let v44_ep_out: u32 = 0
+    let v45_i: u64 = 0
+    let v58: u64 = 0
+    let v62: u64 = 0
+    let v67: u64 = 0
+    let v75: u8 = 0
+    let v76: u64 = 0
+    let v80: u64 = 0
+    let v84: u8 = 0
+    let v86: u8 = 0
+    let v91: u8 = 0
+    let v96: u64 = 0
+    let v97: u64 = 0
+    let v105: u64 = 0
+    let v110_err_retval: u32 = 0
+    let v113_err_retval: u32 = 0
+    let v116_err_retval: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3_ep_in_current = Kernel.stack_3_x_i32(1u32)
+                Kernel.call_llvm_lifetime_start_p0(12u64, v3_ep_in_current)
+                let v4: u64 = Kernel.offset_i8(v0_intf, 144u64)
+                v5 = Kernel.read_ptr(v4)
+                v6_dev = Kernel.offset_i8(v5, 18446744073709551440u64)
+                let v7: u64 = Kernel.offset_i8(v0_intf, 8u64)
+                v8_altsetting = Kernel.read_ptr(v7)
+                v9 = Kernel.offset_i8(v8_altsetting, 4u64)
+                v10 = Kernel.read_i8(v9)
+                let v11: bool = v10 == 3u8
+                if v11 { continue(12, 2) } else { continue(14, 2) }
+            }
+            12 => {
+                Kernel.call_llvm_memset_p0_i64(v3_ep_in_current, 0u8, 12u64, false)
+                v13 = Kernel.offset_i8(v8_altsetting, 24u64)
+                continue(16, 12)
+            }
+            14 => {
+                let v15: u32 = v10.to_u32()
+                Kernel.call_dev_warn(v5, Kernel.addr_str_4(), 3u32, v15)
+                continue(117, 14)
+            }
+            16 => {
+                let t17: u64 = match prev { 12 => 0u64, 42 => v45_i, _ => 0 }
+                let t18: u32 = match prev { 12 => 4294967295u32, 42 => v44_ep_out, _ => 0 }
+                let t19: u64 = match prev { 12 => v3_ep_in_current, 42 => v43_ep_in_current, _ => 0 }
+                v17_i = t17
+                v18_ep_out = t18
+                v19_ep_in_current = t19
+                let v20: u64 = Kernel.read_ptr(v13)
+                let v21: u64 = Kernel.offset_struct_usb_host_endpoint(v20, v17_i)
+                let v22: u64 = Kernel.offset_i8(v21, 3u64)
+                let v23: u8 = Kernel.read_i8_2(v22)
+                let v24: u8 = v23 & 3u8
+                let v25: bool = v24 == 2u8
+                let v26: u64 = Kernel.offset_i8(v21, 2u64)
+                v27 = Kernel.read_i8_2(v26)
+                if v25 { continue(28, 16) } else { continue(39, 16) }
+            }
+            28 => {
+                let v29: bool = v27.to_i8() > 255u8.to_i8()
+                if v29 { continue(34, 28) } else { continue(30, 28) }
+            }
+            30 => {
+                let v31: u8 = v27 & 15u8
+                let v32: u32 = v31.to_u32()
+                v33_ep_in_current = Kernel.offset_i8(v19_ep_in_current, 4u64)
+                Kernel.write_i32(v32, v19_ep_in_current)
+                continue(42, 30)
+            }
+            34 => {
+                let v35: bool = v18_ep_out == 4294967295u32
+                let v36: u8 = v27 & 15u8
+                v37 = v36.to_u32()
+                if v35 { continue(42, 34) } else { continue(38, 34) }
+            }
+            38 => {
+                Kernel.call_dev_warn_2(v5, Kernel.addr_str_10(), v37)
+                continue(117, 38)
+            }
+            39 => {
+                let v40: u8 = v27 & 15u8
+                let v41: u32 = v40.to_u32()
+                Kernel.call_dev_warn_2(v5, Kernel.addr_str_10(), v41)
+                continue(42, 39)
+            }
+            42 => {
+                let t43: u64 = match prev { 30 => v33_ep_in_current, 39 => v19_ep_in_current, 34 => v19_ep_in_current, _ => 0 }
+                let t44: u32 = match prev { 30 => v18_ep_out, 39 => v18_ep_out, 34 => v37, _ => 0 }
+                v43_ep_in_current = t43
+                v44_ep_out = t44
+                v45_i = v17_i + 1u64
+                let v46: u8 = Kernel.read_i8(v9)
+                let v47: u64 = v46.to_u64()
+                let v48: bool = v45_i < v47
+                if v48 { continue(16, 42) } else { continue(49, 42) }
+            }
+            49 => {
+                let v50: u64 = Kernel.offset_i8_2(v3_ep_in_current, 8u64)
+                let v51: bool = v43_ep_in_current == v50
+                if v51 { continue(53, 49) } else { continue(52, 49) }
+            }
+            52 => {
+                Kernel.call_dev_warn_3(v5, Kernel.addr_str_15())
+                continue(117, 52)
+            }
+            53 => {
+                let v54: bool = v44_ep_out == 4294967295u32
+                if v54 { continue(55, 53) } else { continue(56, 53) }
+            }
+            55 => {
+                Kernel.call_dev_warn_3(v5, Kernel.addr_str_18())
+                continue(117, 55)
+            }
+            56 => {
+                let v57: u64 = Kernel.read_ptr(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_kmallo())
+                v58 = Kernel.call_kmalloc_cache_noprof(v57, 3520u32, 112u64)
+                let v59: bool = v58 == Kernel.const_null()
+                if v59 { continue(117, 56) } else { continue(60, 56) }
+            }
+            60 => {
+                let v61: u64 = Kernel.call_usb_alloc_urb(0u32, 3264u32)
+                v62 = Kernel.offset_i8(v58, 48u64)
+                Kernel.write_ptr(v61, v62)
+                let v63: bool = v61 == Kernel.const_null()
+                if v63 { continue(115, 60) } else { continue(64, 60) }
+            }
+            64 => {
+                let v65: u64 = Kernel.read_ptr(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_kmallo_2())
+                let v66_res: u64 = Kernel.call_kmalloc_cache_noprof_2(v65, 3264u32, 1u64)
+                v67 = Kernel.offset_i8(v58, 104u64)
+                Kernel.write_ptr(v66_res, v67)
+                let v68: bool = v66_res == Kernel.const_null()
+                if v68 { continue(112, 64) } else { continue(69, 64) }
+            }
+            69 => {
+                let v70: u64 = Kernel.offset_i8(v58, 16u64)
+                Kernel.write_ptr(v6_dev, v70)
+                let v71: u64 = Kernel.offset_i8(v58, 24u64)
+                Kernel.write_ptr(v0_intf, v71)
+                let v72: u8 = v44_ep_out.to_u8()
+                let v73: u64 = Kernel.offset_i8(v58, 32u64)
+                Kernel.write_i8(v72, v73)
+                let v74: u32 = Kernel.read_i32(v3_ep_in_current)
+                v75 = v74.to_u8()
+                v76 = Kernel.offset_i8(v58, 33u64)
+                Kernel.write_i8_2(v75, v76)
+                let v77: u64 = Kernel.offset_i8_2(v3_ep_in_current, 4u64)
+                let v78: u32 = Kernel.read_i32(v77)
+                let v79: u8 = v78.to_u8()
+                v80 = Kernel.offset_i8(v58, 34u64)
+                Kernel.write_i8_3(v79, v80)
+                let v81: bool = v44_ep_out == 1u32
+                if v81 { continue(85, 69) } else { continue(82, 69) }
+            }
+            82 => {
+                let v83: u32 = v44_ep_out & 255u32
+                Kernel.call_dev_warn_4(v5, Kernel.addr_str_21(), v83)
+                v84 = Kernel.read_i8_2(v76)
+                continue(85, 82)
+            }
+            85 => {
+                let t86: u8 = match prev { 82 => v84, 69 => v75, _ => 0 }
+                v86 = t86
+                let v87: bool = v86 == 2u8
+                if v87 { continue(90, 85) } else { continue(88, 85) }
+            }
+            88 => {
+                let v89: u32 = v86.to_u32()
+                Kernel.call_dev_warn_4(v5, Kernel.addr_str_24(), v89)
+                continue(90, 88)
+            }
+            90 => {
+                v91 = Kernel.read_i8_3(v80)
+                let v92: bool = v91 == 3u8
+                if v92 { continue(95, 90) } else { continue(93, 90) }
+            }
+            93 => {
+                let v94: u32 = v91.to_u32()
+                Kernel.call_dev_warn_4(v5, Kernel.addr_str_27(), v94)
+                continue(95, 93)
+            }
+            95 => {
+                v96 = Kernel.call_scsi_host_alloc(Kernel.addr_mts_scsi_host_template(), 8u32)
+                v97 = Kernel.offset_i8(v58, 40u64)
+                Kernel.write_ptr(v96, v97)
+                let v98: bool = v96 == Kernel.const_null()
+                if v98 { continue(109, 95) } else { continue(99, 95) }
+            }
+            99 => {
+                let v100: u64 = Kernel.op_ptrtoint_i64(v58)
+                let v101: u64 = Kernel.offset_i8(v96, 2304u64)
+                Kernel.write_i64(v100, v101)
+                let v102: u64 = Kernel.read_ptr(v97)
+                let v103: u32 = Kernel.call_scsi_add_host_with_dma(v102, v5, v5)
+                let v104: bool = v103 == 0u32
+                v105 = Kernel.read_ptr(v97)
+                if v104 { continue(107, 99) } else { continue(106, 99) }
+            }
+            106 => {
+                Kernel.call_scsi_host_put(v105)
+                continue(109, 106)
+            }
+            107 => {
+                Kernel.call_scsi_scan_host(v105)
+                let v108: u64 = Kernel.offset_i8(v0_intf, 200u64)
+                Kernel.write_ptr(v58, v108)
+                continue(117, 107)
+            }
+            109 => {
+                let t110: u32 = match prev { 106 => 4294967291u32, 95 => 4294967284u32, _ => 0 }
+                v110_err_retval = t110
+                let v111: u64 = Kernel.read_ptr(v67)
+                Kernel.call_kfree(v111)
+                continue(112, 109)
+            }
+            112 => {
+                let t113: u32 = match prev { 109 => v110_err_retval, 64 => 4294967284u32, _ => 0 }
+                v113_err_retval = t113
+                let v114: u64 = Kernel.read_ptr(v62)
+                Kernel.call_usb_free_urb(v114)
+                continue(115, 112)
+            }
+            115 => {
+                let t116: u32 = match prev { 112 => v113_err_retval, 60 => 4294967284u32, _ => 0 }
+                v116_err_retval = t116
+                Kernel.call_kfree_2(v58)
+                continue(117, 115)
+            }
+            117 => {
+                let t118: u32 = match prev { 14 => 4294967277u32, 38 => 4294967277u32, 52 => 4294967277u32, 55 => 4294967277u32, 107 => 0u32, 115 => v116_err_retval, 56 => 4294967284u32, _ => 0 }
+                let v118: u32 = t118
+                Kernel.call_llvm_lifetime_end_p0(12u64, v3_ep_in_current)
+                return v118
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_mts_usb_disconnect(v0_intf: u64) needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_intf, 200u64)
+    let v3_desc: u64 = Kernel.read_ptr(v2)
+    Kernel.write_ptr(Kernel.const_null(), v2)
+    let v4: u64 = Kernel.offset_i8(v3_desc, 48u64)
+    let v5: u64 = Kernel.read_ptr(v4)
+    Kernel.call_usb_kill_urb(v5)
+    let v6: u64 = Kernel.offset_i8(v3_desc, 40u64)
+    let v7: u64 = Kernel.read_ptr(v6)
+    Kernel.call_scsi_remove_host(v7)
+    let v8: u64 = Kernel.read_ptr(v6)
+    Kernel.call_scsi_host_put_2(v8)
+    let v9: u64 = Kernel.read_ptr(v4)
+    Kernel.call_usb_free_urb_2(v9)
+    let v10: u64 = Kernel.offset_i8(v3_desc, 104u64)
+    let v11: u64 = Kernel.read_ptr(v10)
+    Kernel.call_kfree_3(v11)
+    Kernel.call_kfree_3(v3_desc)
+    return
+}
+
+@overflow(wrap)
+pub fn k_mts_scsi_queuecommand(v0_shost: u64, v1_cmd: u64) -> u32 needs { Kernel } {
+    let v3: u64 = 0
+    let v5_irq_flags: u64 = 0
+    let v6: u64 = 0
+    let v10: u64 = 0
+    let v23: u64 = 0
+    let v25: u64 = 0
+    let v27: u64 = 0
+    let v35: u64 = 0
+    let v76: u64 = 0
+    let v90: u64 = 0
+    let v91: u32 = 0
+    let v107: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = Kernel.offset_i8(v0_shost, 56u64)
+                let v4: u64 = Kernel.read_ptr(v3)
+                v5_irq_flags = Kernel.call_raw_spin_lock_irqsave(v4)
+                v6 = Kernel.read_ptr(v1_cmd)
+                let v7: u64 = Kernel.read_ptr(v6)
+                let v8: u64 = Kernel.offset_i8(v7, 2304u64)
+                let v9: u64 = Kernel.read_i64(v8)
+                v10 = Kernel.op_inttoptr_ptr(v9)
+                let v11: u64 = Kernel.offset_i8(v6, 152u64)
+                let v12: u64 = Kernel.read_i64(v11)
+                let v13: bool = v12 == 0u64
+                if v13 { continue(14, 2) } else { continue(112, 2) }
+            }
+            14 => {
+                let v15: u64 = Kernel.offset_i8(v6, 144u64)
+                let v16: u32 = Kernel.read_i32_2(v15)
+                let v17: bool = v16 == 0u32
+                if v17 { continue(18, 14) } else { continue(112, 14) }
+            }
+            18 => {
+                let v19: u64 = Kernel.offset_i8(v6, 148u64)
+                let v20: u32 = Kernel.read_i32(v19)
+                let v21: bool = v20 == 0u32
+                if v21 { continue(22, 18) } else { continue(112, 18) }
+            }
+            22 => {
+                v23 = Kernel.offset_i8(v10, 48u64)
+                let v24: u64 = Kernel.read_ptr(v23)
+                v25 = Kernel.offset_i8(v10, 16u64)
+                let v26: u64 = Kernel.read_ptr(v25)
+                v27 = Kernel.offset_i8(v10, 32u64)
+                let v28: u8 = Kernel.read_i8_4(v27)
+                let v29: u32 = v28.to_u32()
+                let v30: u32 = Kernel.read_i32_2(v26)
+                let v31: u32 = v30 << 8u32
+                let v32: u32 = v29 << 15u32
+                let v33: u32 = v31 | v32
+                let v34: u32 = v33 | 3221225472u32
+                v35 = Kernel.offset_i8(v1_cmd, 164u64)
+                let v36: u64 = Kernel.offset_i8(v1_cmd, 156u64)
+                let v37: u16 = Kernel.read_i16(v36)
+                let v38: u32 = v37.to_u32()
+                let v39: u64 = Kernel.offset_i8(v10, 56u64)
+                let v40: u64 = Kernel.offset_i8(v24, 64u64)
+                Kernel.write_ptr(v26, v40)
+                let v41: u64 = Kernel.offset_i8(v24, 80u64)
+                Kernel.write_i32_2(v34, v41)
+                let v42: u64 = Kernel.offset_i8(v24, 96u64)
+                Kernel.write_ptr(v35, v42)
+                let v43: u64 = Kernel.offset_i8(v24, 136u64)
+                Kernel.write_i32_2(v38, v43)
+                let v44: u64 = Kernel.offset_i8(v24, 184u64)
+                Kernel.write_ptr(Kernel.addr_mts_command_done(), v44)
+                let v45: u64 = Kernel.offset_i8(v24, 176u64)
+                Kernel.write_ptr(v39, v45)
+                Kernel.write_ptr(v10, v39)
+                let v46: u64 = Kernel.offset_i8(v10, 72u64)
+                Kernel.write_ptr(v1_cmd, v46)
+                let v47: u64 = Kernel.offset_i8(v1_cmd, 216u64)
+                let v48: u32 = Kernel.read_i32_2(v47)
+                let v49: bool = v48 == 0u32
+                if v49 { continue(50, 22) } else { continue(53, 22) }
+            }
+            50 => {
+                let v51: u64 = Kernel.offset_i8(v10, 80u64)
+                Kernel.write_ptr(Kernel.const_null(), v51)
+                let v52: u64 = Kernel.offset_i8(v10, 88u64)
+                Kernel.write_i32_2(0u32, v52)
+                continue(104, 50)
+            }
+            53 => {
+                let v54: u64 = Kernel.offset_i8(v1_cmd, 200u64)
+                let v55: u64 = Kernel.read_ptr(v54)
+                let v56: u64 = Kernel.offset_i8(v10, 96u64)
+                Kernel.write_ptr(v55, v56)
+                let v57: u64 = Kernel.read_i64(v55)
+                let v58: u64 = v57 & 288230376151711740u64
+                let v59: u64 = Kernel.read_i64(Kernel.addr_vmemmap_base())
+                let v60: u64 = v58 - v59
+                let v61: u64 = v60 << 6u64
+                let v62: u64 = Kernel.read_i64(Kernel.addr_page_offset_base())
+                let v63: u64 = v61 + v62
+                let v64: u64 = Kernel.op_inttoptr_ptr(v63)
+                let v65: u64 = Kernel.offset_i8(v55, 8u64)
+                let v66: u32 = Kernel.read_i32_2(v65)
+                let v67: u64 = v66.to_u64()
+                let v68: u64 = Kernel.offset_i8(v64, v67)
+                let v69: u64 = Kernel.offset_i8(v10, 80u64)
+                Kernel.write_ptr(v68, v69)
+                let v70: u64 = Kernel.offset_i8(v55, 12u64)
+                let v71: u32 = Kernel.read_i32(v70)
+                let v72: u64 = Kernel.offset_i8(v10, 88u64)
+                Kernel.write_i32_2(v71, v72)
+                let v73: u32 = Kernel.call_bcmp(v35, Kernel.addr_mts_read_image_sig(), 4u64)
+                let v74: bool = v73 == 0u32
+                if v74 { continue(75, 53) } else { continue(77, 53) }
+            }
+            75 => {
+                v76 = Kernel.offset_i8(v10, 34u64)
+                continue(92, 75)
+            }
+            77 => {
+                let v78: u8 = Kernel.read_i8(v35)
+                let v79: u32 = v78.to_u32()
+                let v80: u32 = v79 >> 3u32
+                let v81: u64 = v80.to_u64()
+                let v82: u64 = Kernel.offset_32_x_i8(Kernel.addr_mts_direction(), 0u64, v81)
+                let v83: u8 = Kernel.read_i8_2(v82)
+                let v84: u32 = v83.to_u32()
+                let v85: u32 = v79 & 7u32
+                let v86: u32 = 1u32 << v85
+                let v87: u32 = v86 & v84
+                let v88: bool = v87 == 0u32
+                let v89: u64 = Kernel.offset_i8(v10, 33u64)
+                v90 = if v88 { v27 } else { v89 }
+                v91 = if v88 { 3221225472u32 } else { 3221225600u32 }
+                continue(92, 77)
+            }
+            92 => {
+                let t93: u64 = match prev { 75 => v76, 77 => v90, _ => 0 }
+                let t94: u32 = match prev { 75 => 3221225600u32, 77 => v91, _ => 0 }
+                let v93: u64 = t93
+                let v94: u32 = t94
+                let v95: u64 = Kernel.read_ptr(v25)
+                let v96: u32 = Kernel.read_i32_2(v95)
+                let v97: u32 = v96 << 8u32
+                let v98: u8 = Kernel.read_i8_2(v93)
+                let v99: u32 = v98.to_u32()
+                let v100: u32 = v99 << 15u32
+                let v101: u32 = v97 | v94
+                let v102: u32 = v101 | v100
+                let v103: u64 = Kernel.offset_i8(v10, 92u64)
+                Kernel.write_i32(v102, v103)
+                continue(104, 92)
+            }
+            104 => {
+                let v105: u64 = Kernel.offset_i8(v10, 64u64)
+                Kernel.write_ptr(Kernel.addr_scsi_done(), v105)
+                let v106: u64 = Kernel.read_ptr(v23)
+                v107 = Kernel.call_usb_submit_urb(v106, 2080u32)
+                let v108: bool = v107 == 0u32
+                if v108 { continue(118, 104) } else { continue(109, 104) }
+            }
+            109 => {
+                let v110: u64 = Kernel.read_ptr(v25)
+                let v111: u64 = Kernel.offset_i8(v110, 176u64)
+                Kernel.call_dev_err(v111, Kernel.addr_str_32(), v107)
+                continue(112, 109)
+            }
+            112 => {
+                let t113: u32 = match prev { 109 => 458752u32, 18 => 262144u32, 14 => 262144u32, 2 => 262144u32, _ => 0 }
+                let v113: u32 = t113
+                let v114: u64 = Kernel.offset_i8(v1_cmd, 288u64)
+                let v115: u32 = Kernel.read_i32_2(v114)
+                let v116: u32 = v115 & 4278255615u32
+                let v117: u32 = v116 | v113
+                Kernel.write_i32_2(v117, v114)
+                Kernel.call_scsi_done(v1_cmd)
+                continue(118, 112)
+            }
+            118 => {
+                let v119: u64 = Kernel.read_ptr(v3)
+                Kernel.call_raw_spin_unlock_irqrestore(v119, v5_irq_flags)
+                return 0u32
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_mts_scsi_abort(v0_srb: u64) -> u32 needs { Kernel } {
+    let v2: u64 = Kernel.read_ptr(v0_srb)
+    let v3: u64 = Kernel.read_ptr(v2)
+    let v4: u64 = Kernel.offset_i8(v3, 2304u64)
+    let v5: u64 = Kernel.read_i64(v4)
+    let v6_desc: u64 = Kernel.op_inttoptr_ptr(v5)
+    let v7: u64 = Kernel.offset_i8(v6_desc, 48u64)
+    let v8: u64 = Kernel.read_ptr(v7)
+    Kernel.call_usb_kill_urb(v8)
+    return 8195u32
+}
+
+@overflow(wrap)
+pub fn k_mts_scsi_host_reset(v0_srb: u64) -> u32 needs { Kernel } {
+    let v7: u64 = 0
+    let v19: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.read_ptr(v0_srb)
+                let v3: u64 = Kernel.read_ptr(v2)
+                let v4: u64 = Kernel.offset_i8(v3, 2304u64)
+                let v5: u64 = Kernel.read_i64(v4)
+                let v6_desc: u64 = Kernel.op_inttoptr_ptr(v5)
+                v7 = Kernel.offset_i8(v6_desc, 16u64)
+                let v8: u64 = Kernel.read_ptr(v7)
+                let v9: u64 = Kernel.offset_i8(v6_desc, 24u64)
+                let v10: u64 = Kernel.read_ptr(v9)
+                let v11_result: u32 = Kernel.call_usb_lock_device_for_reset(v8, v10)
+                let v12: bool = v11_result == 0u32
+                if v12 { continue(13, 1) } else { continue(20, 1) }
+            }
+            13 => {
+                let v14: u64 = Kernel.read_ptr(v7)
+                let v15_result: u32 = Kernel.call_usb_reset_device(v14)
+                let v16: u64 = Kernel.read_ptr(v7)
+                let v17: u64 = Kernel.offset_i8(v16, 320u64)
+                Kernel.call_mutex_unlock(v17)
+                let v18: bool = v15_result == 0u32
+                v19 = if v18 { 8194u32 } else { 8195u32 }
+                continue(20, 13)
+            }
+            20 => {
+                let t21: u32 = match prev { 13 => v19, 1 => 8195u32, _ => 0 }
+                let v21: u32 = t21
+                return v21
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_mts_sdev_init(v0_s: u64) -> u32 needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_s, 208u64)
+    Kernel.write_i8(36u8, v2)
+    return 0u32
+}
+
+@overflow(wrap)
+pub fn k_mts_command_done(v0_transfer: u64) needs { Kernel } {
+    let v4: u64 = 0
+    let v5_context: u64 = 0
+    let v6: u64 = 0
+    let v7: u64 = 0
+    let v15: u64 = 0
+    let v17: u64 = 0
+    let v38: u32 = 0
+    let v50: u64 = 0
+    let v52: u64 = 0
+    let v56: u64 = 0
+    let v75: u32 = 0
+    let v87: u64 = 0
+    let v89: u64 = 0
+    let v110: u32 = 0
+    let v122: u64 = 0
+    let v124: u64 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.offset_i8(v0_transfer, 88u64)
+                let v3_status: u32 = Kernel.read_i32_2(v2)
+                v4 = Kernel.offset_i8(v0_transfer, 176u64)
+                v5_context = Kernel.read_ptr(v4)
+                v6 = Kernel.offset_i8(v5_context, 16u64)
+                v7 = Kernel.read_ptr(v6)
+                match v3_status {
+                    0 => continue(19, 1)
+                    4294967294 => continue(9, 1)
+                    _ => continue(8, 1)
+                }
+            }
+            8 => {
+                continue(9, 8)
+            }
+            9 => {
+                let t10: u32 = match prev { 8 => 458752u32, 1 => 327680u32, _ => 0 }
+                let v10: u32 = t10
+                let v11: u64 = Kernel.offset_i8(v7, 288u64)
+                let v12: u32 = Kernel.read_i32_2(v11)
+                let v13: u32 = v12 & 4278255615u32
+                let v14: u32 = v13 | v10
+                Kernel.write_i32_2(v14, v11)
+                v15 = Kernel.read_ptr(v4)
+                let v16: u64 = Kernel.offset_i8(v15, 8u64)
+                v17 = Kernel.read_ptr(v16)
+                let v18: bool = v17 == Kernel.const_null()
+                if v18 { continue(131, 9) } else { continue(126, 9) }
+            }
+            19 => {
+                let v20: u64 = Kernel.offset_i8(v7, 164u64)
+                let v21: u8 = Kernel.read_i8(v20)
+                let v22: bool = v21 == 3u8
+                if v22 { continue(23, 19) } else { continue(54, 19) }
+            }
+            23 => {
+                let v24: u64 = Kernel.offset_i8(v5_context, 36u64)
+                let v25: u32 = Kernel.read_i32(v24)
+                let v26: u64 = Kernel.offset_i8(v7, 248u64)
+                let v27: u64 = Kernel.read_ptr(v26)
+                let v28: u64 = Kernel.offset_i8(v5_context, 32u64)
+                let v29: u32 = Kernel.read_i32_2(v28)
+                let v30: u64 = Kernel.read_ptr(v5_context)
+                let v31: u64 = Kernel.offset_i8(v30, 16u64)
+                let v32: u64 = Kernel.read_ptr(v31)
+                let v33: u64 = Kernel.offset_i8(v0_transfer, 64u64)
+                Kernel.write_ptr(v32, v33)
+                let v34: u64 = Kernel.offset_i8(v0_transfer, 80u64)
+                Kernel.write_i32_2(v25, v34)
+                let v35: u64 = Kernel.offset_i8(v0_transfer, 96u64)
+                Kernel.write_ptr(v27, v35)
+                let v36: u64 = Kernel.offset_i8(v0_transfer, 136u64)
+                Kernel.write_i32_2(v29, v36)
+                let v37: u64 = Kernel.offset_i8(v0_transfer, 184u64)
+                Kernel.write_ptr(Kernel.addr_mts_data_done(), v37)
+                v38 = Kernel.call_usb_submit_urb(v0_transfer, 2080u32)
+                let v39: bool = v38 == 0u32
+                if v39 { continue(131, 23) } else { continue(40, 23) }
+            }
+            40 => {
+                let v41: u64 = Kernel.read_ptr(v5_context)
+                let v42: u64 = Kernel.offset_i8(v41, 16u64)
+                let v43: u64 = Kernel.read_ptr(v42)
+                let v44: u64 = Kernel.offset_i8(v43, 176u64)
+                Kernel.call_dev_err(v44, Kernel.addr_str_35(), v38)
+                let v45: u64 = Kernel.read_ptr(v6)
+                let v46: u64 = Kernel.offset_i8(v45, 288u64)
+                let v47: u32 = Kernel.read_i32_2(v46)
+                let v48: u32 = v47 & 4278255615u32
+                let v49: u32 = v48 | 458752u32
+                Kernel.write_i32_2(v49, v46)
+                v50 = Kernel.read_ptr(v4)
+                let v51: u64 = Kernel.offset_i8(v50, 8u64)
+                v52 = Kernel.read_ptr(v51)
+                let v53: bool = v52 == Kernel.const_null()
+                if v53 { continue(131, 40) } else { continue(126, 40) }
+            }
+            54 => {
+                let v55: u64 = Kernel.offset_i8(v5_context, 24u64)
+                v56 = Kernel.read_ptr(v55)
+                let v57: bool = v56 == Kernel.const_null()
+                if v57 { continue(91, 54) } else { continue(58, 54) }
+            }
+            58 => {
+                let v59: u64 = Kernel.offset_i8(v5_context, 36u64)
+                let v60: u32 = Kernel.read_i32(v59)
+                let v61: u64 = Kernel.offset_i8(v5_context, 32u64)
+                let v62: u32 = Kernel.read_i32_2(v61)
+                let v63: u64 = Kernel.offset_i8(v7, 208u64)
+                let v64: u32 = Kernel.read_i32_2(v63)
+                let v65: bool = v64 > 1u32
+                let v66: u64 = if v65 { Kernel.addr_mts_do_sg() } else { Kernel.addr_mts_data_done() }
+                let v67: u64 = Kernel.read_ptr(v5_context)
+                let v68: u64 = Kernel.offset_i8(v67, 16u64)
+                let v69: u64 = Kernel.read_ptr(v68)
+                let v70: u64 = Kernel.offset_i8(v0_transfer, 64u64)
+                Kernel.write_ptr(v69, v70)
+                let v71: u64 = Kernel.offset_i8(v0_transfer, 80u64)
+                Kernel.write_i32_2(v60, v71)
+                let v72: u64 = Kernel.offset_i8(v0_transfer, 96u64)
+                Kernel.write_ptr(v56, v72)
+                let v73: u64 = Kernel.offset_i8(v0_transfer, 136u64)
+                Kernel.write_i32_2(v62, v73)
+                let v74: u64 = Kernel.offset_i8(v0_transfer, 184u64)
+                Kernel.write_ptr(v66, v74)
+                v75 = Kernel.call_usb_submit_urb(v0_transfer, 2080u32)
+                let v76: bool = v75 == 0u32
+                if v76 { continue(131, 58) } else { continue(77, 58) }
+            }
+            77 => {
+                let v78: u64 = Kernel.read_ptr(v5_context)
+                let v79: u64 = Kernel.offset_i8(v78, 16u64)
+                let v80: u64 = Kernel.read_ptr(v79)
+                let v81: u64 = Kernel.offset_i8(v80, 176u64)
+                Kernel.call_dev_err(v81, Kernel.addr_str_35(), v75)
+                let v82: u64 = Kernel.read_ptr(v6)
+                let v83: u64 = Kernel.offset_i8(v82, 288u64)
+                let v84: u32 = Kernel.read_i32_2(v83)
+                let v85: u32 = v84 & 4278255615u32
+                let v86: u32 = v85 | 458752u32
+                Kernel.write_i32_2(v86, v83)
+                v87 = Kernel.read_ptr(v4)
+                let v88: u64 = Kernel.offset_i8(v87, 8u64)
+                v89 = Kernel.read_ptr(v88)
+                let v90: bool = v89 == Kernel.const_null()
+                if v90 { continue(131, 77) } else { continue(126, 77) }
+            }
+            91 => {
+                let v92: u64 = Kernel.read_ptr(v5_context)
+                let v93: u64 = Kernel.offset_i8(v92, 16u64)
+                let v94: u64 = Kernel.read_ptr(v93)
+                let v95: u64 = Kernel.offset_i8(v92, 33u64)
+                let v96: u8 = Kernel.read_i8_2(v95)
+                let v97: u32 = v96.to_u32()
+                let v98: u32 = Kernel.read_i32_2(v94)
+                let v99: u32 = v98 << 8u32
+                let v100: u32 = v97 << 15u32
+                let v101: u32 = v99 | v100
+                let v102: u32 = v101 | 3221225600u32
+                let v103: u64 = Kernel.offset_i8(v5_context, 48u64)
+                let v104: u64 = Kernel.read_ptr(v103)
+                let v105: u64 = Kernel.offset_i8(v0_transfer, 64u64)
+                Kernel.write_ptr(v94, v105)
+                let v106: u64 = Kernel.offset_i8(v0_transfer, 80u64)
+                Kernel.write_i32_2(v102, v106)
+                let v107: u64 = Kernel.offset_i8(v0_transfer, 96u64)
+                Kernel.write_ptr(v104, v107)
+                let v108: u64 = Kernel.offset_i8(v0_transfer, 136u64)
+                Kernel.write_i32_2(1u32, v108)
+                let v109: u64 = Kernel.offset_i8(v0_transfer, 184u64)
+                Kernel.write_ptr(Kernel.addr_mts_transfer_done(), v109)
+                v110 = Kernel.call_usb_submit_urb(v0_transfer, 2080u32)
+                let v111: bool = v110 == 0u32
+                if v111 { continue(131, 91) } else { continue(112, 91) }
+            }
+            112 => {
+                let v113: u64 = Kernel.read_ptr(v5_context)
+                let v114: u64 = Kernel.offset_i8(v113, 16u64)
+                let v115: u64 = Kernel.read_ptr(v114)
+                let v116: u64 = Kernel.offset_i8(v115, 176u64)
+                Kernel.call_dev_err(v116, Kernel.addr_str_35(), v110)
+                let v117: u64 = Kernel.read_ptr(v6)
+                let v118: u64 = Kernel.offset_i8(v117, 288u64)
+                let v119: u32 = Kernel.read_i32_2(v118)
+                let v120: u32 = v119 & 4278255615u32
+                let v121: u32 = v120 | 458752u32
+                Kernel.write_i32_2(v121, v118)
+                v122 = Kernel.read_ptr(v4)
+                let v123: u64 = Kernel.offset_i8(v122, 8u64)
+                v124 = Kernel.read_ptr(v123)
+                let v125: bool = v124 == Kernel.const_null()
+                if v125 { continue(131, 112) } else { continue(126, 112) }
+            }
+            126 => {
+                let t127: u64 = match prev { 9 => v15, 40 => v50, 77 => v87, 112 => v122, _ => 0 }
+                let t128: u64 = match prev { 9 => v17, 40 => v52, 77 => v89, 112 => v124, _ => 0 }
+                let v127: u64 = t127
+                let v128: u64 = t128
+                let v129: u64 = Kernel.offset_i8(v127, 16u64)
+                let v130: u64 = Kernel.read_ptr(v129)
+                Kernel.call_indirect(v128, v130)
+                continue(131, 126)
+            }
+            131 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_mts_data_done(v0_transfer: u64) needs { Kernel } {
+    let v3_status: u32 = 0
+    let v4: u64 = 0
+    let v5_context: u64 = 0
+    let v7: u32 = 0
+    let v9: u32 = 0
+    let v28: u64 = 0
+    let v47: u32 = 0
+    let v60: u64 = 0
+    let v62: u64 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.offset_i8(v0_transfer, 88u64)
+                v3_status = Kernel.read_i32_2(v2)
+                v4 = Kernel.offset_i8(v0_transfer, 176u64)
+                v5_context = Kernel.read_ptr(v4)
+                let v6: u64 = Kernel.offset_i8(v5_context, 32u64)
+                v7 = Kernel.read_i32_2(v6)
+                let v8: u64 = Kernel.offset_i8(v0_transfer, 140u64)
+                v9 = Kernel.read_i32(v8)
+                let v10: bool = v7 == v9
+                if v10 { continue(16, 1) } else { continue(11, 1) }
+            }
+            11 => {
+                let v12: u64 = Kernel.offset_i8(v5_context, 16u64)
+                let v13: u64 = Kernel.read_ptr(v12)
+                let v14: u32 = v7 - v9
+                let v15: u64 = Kernel.offset_i8(v13, 240u64)
+                Kernel.write_i32_2(v14, v15)
+                continue(27, 11)
+            }
+            16 => {
+                let v17: bool = v3_status == 0u32
+                if v17 { continue(27, 16) } else { continue(18, 16) }
+            }
+            18 => {
+                let v19: u64 = Kernel.offset_i8(v5_context, 16u64)
+                let v20: u64 = Kernel.read_ptr(v19)
+                let v21: bool = v3_status == 4294967294u32
+                let v22: u64 = Kernel.offset_i8(v20, 288u64)
+                let v23: u32 = Kernel.read_i32_2(v22)
+                let v24: u32 = v23 & 4278255615u32
+                let v25: u32 = if v21 { 327680u32 } else { 458752u32 }
+                let v26: u32 = v24 | v25
+                Kernel.write_i32_2(v26, v22)
+                continue(27, 18)
+            }
+            27 => {
+                v28 = Kernel.read_ptr(v4)
+                let v29: u64 = Kernel.read_ptr(v28)
+                let v30: u64 = Kernel.offset_i8(v29, 16u64)
+                let v31: u64 = Kernel.read_ptr(v30)
+                let v32: u64 = Kernel.offset_i8(v29, 33u64)
+                let v33: u8 = Kernel.read_i8_2(v32)
+                let v34: u32 = v33.to_u32()
+                let v35: u32 = Kernel.read_i32_2(v31)
+                let v36: u32 = v35 << 8u32
+                let v37: u32 = v34 << 15u32
+                let v38: u32 = v36 | v37
+                let v39: u32 = v38 | 3221225600u32
+                let v40: u64 = Kernel.offset_i8(v28, 48u64)
+                let v41: u64 = Kernel.read_ptr(v40)
+                let v42: u64 = Kernel.offset_i8(v0_transfer, 64u64)
+                Kernel.write_ptr(v31, v42)
+                let v43: u64 = Kernel.offset_i8(v0_transfer, 80u64)
+                Kernel.write_i32_2(v39, v43)
+                let v44: u64 = Kernel.offset_i8(v0_transfer, 96u64)
+                Kernel.write_ptr(v41, v44)
+                let v45: u64 = Kernel.offset_i8(v0_transfer, 136u64)
+                Kernel.write_i32_2(1u32, v45)
+                let v46: u64 = Kernel.offset_i8(v0_transfer, 184u64)
+                Kernel.write_ptr(Kernel.addr_mts_transfer_done(), v46)
+                v47 = Kernel.call_usb_submit_urb(v0_transfer, 2080u32)
+                let v48: bool = v47 == 0u32
+                if v48 { continue(67, 27) } else { continue(49, 27) }
+            }
+            49 => {
+                let v50: u64 = Kernel.read_ptr(v28)
+                let v51: u64 = Kernel.offset_i8(v50, 16u64)
+                let v52: u64 = Kernel.read_ptr(v51)
+                let v53: u64 = Kernel.offset_i8(v52, 176u64)
+                Kernel.call_dev_err(v53, Kernel.addr_str_35(), v47)
+                let v54: u64 = Kernel.offset_i8(v28, 16u64)
+                let v55: u64 = Kernel.read_ptr(v54)
+                let v56: u64 = Kernel.offset_i8(v55, 288u64)
+                let v57: u32 = Kernel.read_i32_2(v56)
+                let v58: u32 = v57 & 4278255615u32
+                let v59: u32 = v58 | 458752u32
+                Kernel.write_i32_2(v59, v56)
+                v60 = Kernel.read_ptr(v4)
+                let v61: u64 = Kernel.offset_i8(v60, 8u64)
+                v62 = Kernel.read_ptr(v61)
+                let v63: bool = v62 == Kernel.const_null()
+                if v63 { continue(67, 49) } else { continue(64, 49) }
+            }
+            64 => {
+                let v65: u64 = Kernel.offset_i8(v60, 16u64)
+                let v66: u64 = Kernel.read_ptr(v65)
+                Kernel.call_indirect(v62, v66)
+                continue(67, 64)
+            }
+            67 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_mts_do_sg(v0_transfer: u64) needs { Kernel } {
+    let v3_status: u32 = 0
+    let v4: u64 = 0
+    let v5_context: u64 = 0
+    let v16: u64 = 0
+    let v18: u64 = 0
+    let v21: u64 = 0
+    let v22: u64 = 0
+    let v27: u64 = 0
+    let v28: u64 = 0
+    let v33: u64 = 0
+    let v55: u64 = 0
+    let v64: u32 = 0
+    let v77: u64 = 0
+    let v79: u64 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.offset_i8(v0_transfer, 88u64)
+                v3_status = Kernel.read_i32_2(v2)
+                v4 = Kernel.offset_i8(v0_transfer, 176u64)
+                v5_context = Kernel.read_ptr(v4)
+                let v6: bool = v3_status == 0u32
+                if v6 { continue(20, 1) } else { continue(7, 1) }
+            }
+            7 => {
+                let v8: u64 = Kernel.offset_i8(v5_context, 16u64)
+                let v9: u64 = Kernel.read_ptr(v8)
+                let v10: bool = v3_status == 4294967294u32
+                let v11: u64 = Kernel.offset_i8(v9, 288u64)
+                let v12: u32 = Kernel.read_i32_2(v11)
+                let v13: u32 = v12 & 4278255615u32
+                let v14: u32 = if v10 { 327680u32 } else { 458752u32 }
+                let v15: u32 = v13 | v14
+                Kernel.write_i32_2(v15, v11)
+                v16 = Kernel.read_ptr(v4)
+                let v17: u64 = Kernel.offset_i8(v16, 8u64)
+                v18 = Kernel.read_ptr(v17)
+                let v19: bool = v18 == Kernel.const_null()
+                if v19 { continue(86, 7) } else { continue(81, 7) }
+            }
+            20 => {
+                v21 = Kernel.offset_i8(v5_context, 40u64)
+                v22 = Kernel.read_ptr(v21)
+                let v23: u64 = Kernel.read_i64(v22)
+                let v24: u64 = v23 & 2u64
+                let v25: bool = v24 == 0u64
+                if v25 { continue(26, 20) } else { continue(34, 20) }
+            }
+            26 => {
+                v27 = Kernel.offset_i8(v22, 32u64)
+                v28 = Kernel.read_i64(v27)
+                let v29: u64 = v28 & 1u64
+                let v30: bool = v29 == 0u64
+                if v30 { continue(34, 26) } else { continue(31, 26) }
+            }
+            31 => {
+                let v32: u64 = v28 & 18446744073709551612u64
+                v33 = Kernel.op_inttoptr_ptr(v32)
+                continue(34, 31)
+            }
+            34 => {
+                let t35: u64 = match prev { 20 => Kernel.const_null(), 31 => v33, 26 => v27, _ => 0 }
+                let v35: u64 = t35
+                Kernel.write_ptr(v35, v21)
+                let v36: u64 = Kernel.offset_i8(v5_context, 36u64)
+                let v37: u32 = Kernel.read_i32(v36)
+                let v38: u64 = Kernel.read_i64(v35)
+                let v39: u64 = v38 & 288230376151711740u64
+                let v40: u64 = Kernel.read_i64(Kernel.addr_vmemmap_base())
+                let v41: u64 = v39 - v40
+                let v42: u64 = v41 << 6u64
+                let v43: u64 = Kernel.read_i64(Kernel.addr_page_offset_base())
+                let v44: u64 = v42 + v43
+                let v45: u64 = Kernel.op_inttoptr_ptr(v44)
+                let v46: u64 = Kernel.offset_i8(v35, 8u64)
+                let v47: u32 = Kernel.read_i32_2(v46)
+                let v48: u64 = v47.to_u64()
+                let v49: u64 = Kernel.offset_i8(v45, v48)
+                let v50: u64 = Kernel.offset_i8(v35, 12u64)
+                let v51: u32 = Kernel.read_i32(v50)
+                let v52: u64 = v38 & 2u64
+                let v53: bool = v52 == 0u64
+                let v54: u64 = if v53 { Kernel.addr_mts_do_sg() } else { Kernel.addr_mts_data_done() }
+                v55 = Kernel.read_ptr(v4)
+                let v56: u64 = Kernel.read_ptr(v55)
+                let v57: u64 = Kernel.offset_i8(v56, 16u64)
+                let v58: u64 = Kernel.read_ptr(v57)
+                let v59: u64 = Kernel.offset_i8(v0_transfer, 64u64)
+                Kernel.write_ptr(v58, v59)
+                let v60: u64 = Kernel.offset_i8(v0_transfer, 80u64)
+                Kernel.write_i32_2(v37, v60)
+                let v61: u64 = Kernel.offset_i8(v0_transfer, 96u64)
+                Kernel.write_ptr(v49, v61)
+                let v62: u64 = Kernel.offset_i8(v0_transfer, 136u64)
+                Kernel.write_i32_2(v51, v62)
+                let v63: u64 = Kernel.offset_i8(v0_transfer, 184u64)
+                Kernel.write_ptr(v54, v63)
+                v64 = Kernel.call_usb_submit_urb(v0_transfer, 2080u32)
+                let v65: bool = v64 == 0u32
+                if v65 { continue(86, 34) } else { continue(66, 34) }
+            }
+            66 => {
+                let v67: u64 = Kernel.read_ptr(v55)
+                let v68: u64 = Kernel.offset_i8(v67, 16u64)
+                let v69: u64 = Kernel.read_ptr(v68)
+                let v70: u64 = Kernel.offset_i8(v69, 176u64)
+                Kernel.call_dev_err(v70, Kernel.addr_str_35(), v64)
+                let v71: u64 = Kernel.offset_i8(v55, 16u64)
+                let v72: u64 = Kernel.read_ptr(v71)
+                let v73: u64 = Kernel.offset_i8(v72, 288u64)
+                let v74: u32 = Kernel.read_i32_2(v73)
+                let v75: u32 = v74 & 4278255615u32
+                let v76: u32 = v75 | 458752u32
+                Kernel.write_i32_2(v76, v73)
+                v77 = Kernel.read_ptr(v4)
+                let v78: u64 = Kernel.offset_i8(v77, 8u64)
+                v79 = Kernel.read_ptr(v78)
+                let v80: bool = v79 == Kernel.const_null()
+                if v80 { continue(86, 66) } else { continue(81, 66) }
+            }
+            81 => {
+                let t82: u64 = match prev { 7 => v16, 66 => v77, _ => 0 }
+                let t83: u64 = match prev { 7 => v18, 66 => v79, _ => 0 }
+                let v82: u64 = t82
+                let v83: u64 = t83
+                let v84: u64 = Kernel.offset_i8(v82, 16u64)
+                let v85: u64 = Kernel.read_ptr(v84)
+                Kernel.call_indirect(v83, v85)
+                continue(86, 81)
+            }
+            86 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_mts_transfer_done(v0_transfer: u64) needs { Kernel } {
+    let v18: u64 = 0
+    let v20: u64 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.offset_i8(v0_transfer, 176u64)
+                let v3_context: u64 = Kernel.read_ptr(v2)
+                let v4: u64 = Kernel.offset_i8(v3_context, 16u64)
+                let v5: u64 = Kernel.read_ptr(v4)
+                let v6: u64 = Kernel.offset_i8(v5, 288u64)
+                let v7: u32 = Kernel.read_i32_2(v6)
+                let v8: u32 = v7 & 4294967232u32
+                Kernel.write_i32_2(v8, v6)
+                let v9: u64 = Kernel.offset_i8(v3_context, 48u64)
+                let v10: u64 = Kernel.read_ptr(v9)
+                let v11: u8 = Kernel.read_i8_2(v10)
+                let v12: u32 = v11.to_u32()
+                let v13: u32 = v12 << 1u32
+                let v14: u64 = Kernel.read_ptr(v4)
+                let v15: u64 = Kernel.offset_i8(v14, 288u64)
+                let v16: u32 = Kernel.read_i32_2(v15)
+                let v17: u32 = v16 | v13
+                Kernel.write_i32_2(v17, v15)
+                v18 = Kernel.read_ptr(v2)
+                let v19: u64 = Kernel.offset_i8(v18, 8u64)
+                v20 = Kernel.read_ptr(v19)
+                let v21: bool = v20 == Kernel.const_null()
+                if v21 { continue(25, 1) } else { continue(22, 1) }
+            }
+            22 => {
+                let v23: u64 = Kernel.offset_i8(v18, 16u64)
+                let v24: u64 = Kernel.read_ptr(v23)
+                Kernel.call_indirect(v20, v24)
+                continue(25, 22)
+            }
+            25 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+

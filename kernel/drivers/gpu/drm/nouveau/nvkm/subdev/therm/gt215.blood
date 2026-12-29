@@ -1,0 +1,134 @@
+// Copyright 2012 Red Hat Inc.
+//
+// Permission is hereby granted, free of charge, to any person obtaining a
+// copy of this software and associated documentation files (the "Software"),
+// to deal in the Software without restriction, including without limitation
+// the rights to use, copy, modify, merge, publish, distribute, sublicense,
+// and/or sell copies of the Software, and to permit persons to whom the
+// Software is furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+// THE COPYRIGHT HOLDER(S) OR AUTHOR(S) BE LIABLE FOR ANY CLAIM, DAMAGES OR
+// OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+// ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+// OTHER DEALINGS IN THE SOFTWARE.
+//
+// Authors: Ben Skeggs
+// drivers/gpu/drm/nouveau/nvkm/subdev/therm/gt215.c
+
+namespace unit_841316b81ec44901
+
+extern service Kernel {
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn call_ioread32(a0: u64) -> u32 = "bk_call_ioread32"
+    fn addr_gt215_therm() -> u64 = "bk_addr_gt215_therm"
+    fn call_nvkm_therm_new(a0: u64, a1: u64, a2: u32, a3: u32, a4: u64) -> u32 = "bk_call_nvkm_therm_new"
+    fn call_g84_sensor_setup(a0: u64) = "bk_call_g84_sensor_setup"
+    fn call_iowrite32(a0: u32, a1: u64) = "bk_call_iowrite32"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+}
+
+pub const init_gt215_therm: (str, str, u64, str, str, str, str, str, str, str, u64, u64, u64) = ("gt215_therm_init", "g84_therm_fini", 0, "nv50_fan_pwm_ctrl", "nv50_fan_pwm_get", "nv50_fan_pwm_set", "nv50_fan_pwm_clock", "g84_temp_get", "gt215_therm_fan_sense", "nvkm_therm_program_alarms_polling", 0, 0, 0)
+
+@overflow(wrap)
+pub fn k_gt215_therm_fan_sense(v0_therm: u64) -> u32 needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_therm, 16u64)
+    let v3_device: u64 = Kernel.read_ptr(v2)
+    let v4: u64 = Kernel.offset_i8(v3_device, 112u64)
+    let v5: u64 = Kernel.read_ptr(v4)
+    let v6: u64 = Kernel.offset_i8(v5, 59176u64)
+    let v7: u32 = Kernel.call_ioread32(v6)
+    let v8: u64 = Kernel.read_ptr(v4)
+    let v9: u64 = Kernel.offset_i8(v8, 59168u64)
+    let v10_ctrl: u32 = Kernel.call_ioread32(v9)
+    let v11: u32 = v10_ctrl & 1u32
+    let v12: bool = v11 == 0u32
+    let v13: u32 = v7 & 65535u32
+    let v14: u32 = v13 * 30u32
+    let v15: u32 = if v12 { 4294967277u32 } else { v14 }
+    return v15
+}
+
+@overflow(wrap)
+pub fn k_gt215_therm_new(v0_device: u64, v1_type: u32, v2_inst: u32, v3_ptherm: u64) -> u32 needs { Kernel } {
+    let v5: u32 = Kernel.call_nvkm_therm_new(Kernel.addr_gt215_therm(), v0_device, v1_type, v2_inst, v3_ptherm)
+    return v5
+}
+
+@overflow(wrap)
+pub fn k_gt215_therm_init(v0_therm: u64) needs { Kernel } {
+    let v3_device: u64 = 0
+    let v5: u64 = 0
+    let v7: u64 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.offset_i8(v0_therm, 16u64)
+                v3_device = Kernel.read_ptr(v2)
+                let v4: u64 = Kernel.offset_i8(v0_therm, 272u64)
+                v5 = Kernel.read_ptr(v4)
+                let v6_tach: u64 = Kernel.offset_i8(v5, 240u64)
+                Kernel.call_g84_sensor_setup(v0_therm)
+                v7 = Kernel.offset_i8(v3_device, 112u64)
+                let v8: u64 = Kernel.read_ptr(v7)
+                let v9: u64 = Kernel.offset_i8(v8, 59168u64)
+                let v10_temp: u32 = Kernel.call_ioread32(v9)
+                let v11: u32 = v10_temp & 4294967292u32
+                let v12: u32 = v11 | 2u32
+                let v13: u64 = Kernel.read_ptr(v7)
+                let v14: u64 = Kernel.offset_i8(v13, 59168u64)
+                Kernel.call_iowrite32(v12, v14)
+                let v15: u8 = Kernel.read_i8(v6_tach)
+                let v16: bool = v15 == 255u8
+                if v16 { continue(40, 1) } else { continue(17, 1) }
+            }
+            17 => {
+                let v18: u64 = Kernel.offset_i8(v3_device, 148u64)
+                let v19: u32 = Kernel.read_i32(v18)
+                let v20: u32 = v19 * 1000u32
+                let v21: u64 = Kernel.read_ptr(v7)
+                let v22: u64 = Kernel.offset_i8(v21, 59172u64)
+                Kernel.call_iowrite32(v20, v22)
+                let v23: u64 = Kernel.read_ptr(v7)
+                let v24: u64 = Kernel.offset_i8(v23, 59168u64)
+                let v25_temp: u32 = Kernel.call_ioread32(v24)
+                let v26: u32 = v25_temp & 4292935679u32
+                let v27: u64 = Kernel.offset_i8(v5, 241u64)
+                let v28: u8 = Kernel.read_i8(v27)
+                let v29: u32 = v28.to_u32()
+                let v30: u32 = v29 << 16u32
+                let v31: u32 = v30 | v26
+                let v32: u64 = Kernel.read_ptr(v7)
+                let v33: u64 = Kernel.offset_i8(v32, 59168u64)
+                Kernel.call_iowrite32(v31, v33)
+                let v34: u64 = Kernel.read_ptr(v7)
+                let v35: u64 = Kernel.offset_i8(v34, 59168u64)
+                let v36_temp: u32 = Kernel.call_ioread32(v35)
+                let v37: u32 = v36_temp | 1u32
+                let v38: u64 = Kernel.read_ptr(v7)
+                let v39: u64 = Kernel.offset_i8(v38, 59168u64)
+                Kernel.call_iowrite32(v37, v39)
+                continue(40, 17)
+            }
+            40 => {
+                let v41: u64 = Kernel.read_ptr(v7)
+                let v42: u64 = Kernel.offset_i8(v41, 59168u64)
+                let v43_temp: u32 = Kernel.call_ioread32(v42)
+                let v44: u32 = v43_temp & 4294967293u32
+                let v45: u64 = Kernel.read_ptr(v7)
+                let v46: u64 = Kernel.offset_i8(v45, 59168u64)
+                Kernel.call_iowrite32(v44, v46)
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+

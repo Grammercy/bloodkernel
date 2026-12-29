@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Install the matching Kbuild support and ABI data for this Git checkout."""
+import argparse
+from hashlib import file_digest
+from pathlib import Path
+import subprocess
+import tarfile
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+BUILD = ROOT / "build"
+TAG = "v7.3.11.arch1-2"
+RELEASE = f"https://github.com/Grammercy/bloodkernel/releases/download/{TAG}"
+MANIFEST = ROOT / "profiles/release.sha256"
+
+
+def extract(parent, directory, entries, local):
+    dest = parent / directory
+    if dest.is_symlink():
+        raise SystemExit(f"Refusing to follow symlink {dest}")
+    if dest.is_dir():
+        print(f"Keeping existing {dest.relative_to(ROOT)}")
+        return
+    parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".fetch-", dir=parent) as temp:
+        work = Path(temp)
+        for name, expected in entries:
+            print(f"Verifying {name}" if local else f"Downloading {name}", flush=True)
+            archive = (local or work) / name
+            if not local:
+                subprocess.run(["curl", "--fail", "--location", "--retry", "3", "--proto", "=https",
+                                "--show-error", "--silent", "--output", archive, f"{RELEASE}/{name}"], check=True)
+            with archive.open("rb") as stream:
+                if file_digest(stream, "sha256").hexdigest() != expected:
+                    raise SystemExit(f"SHA-256 mismatch in {name}")
+                stream.seek(0)
+                with tarfile.open(fileobj=stream, mode="r:*") as payload:
+                    payload.extractall(work, filter="data")
+            if not local:
+                archive.unlink()
+        (work / directory).rename(dest)
+    print(f"Installed {dest.relative_to(ROOT)}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--from-dir", type=Path, help="use release archives already on disk")
+    args = parser.parse_args()
+    parts = {}
+    for line in MANIFEST.read_text().splitlines():
+        digest, name = line.split()
+        if Path(name).name != name or not name.startswith("bloodkernel-"):
+            raise SystemExit(f"Unexpected archive name {name}")
+        parts[name] = digest
+    support = [(k, v) for k, v in parts.items() if k.endswith("-support.tar.zst")]
+    abi = [(k, v) for k, v in parts.items() if k.endswith(".tar")]
+    if len(support) != 1 or len(abi) != 4:
+        raise SystemExit("Incomplete release manifest")
+    extract(BUILD, "support", support, args.from_dir)
+    extract(BUILD / "port", "abi", abi, args.from_dir)
+    print("Run make check to verify the installed files against this checkout.")
+
+
+if __name__ == "__main__":
+    main()

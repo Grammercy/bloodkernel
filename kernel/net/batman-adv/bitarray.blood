@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: GPL-2.0
+// Copyright (C) B.A.T.M.A.N. contributors:
+//
+// Simon Wunderlich, Marek Lindner
+// net/batman-adv/bitarray.c
+
+namespace unit_1f72cc2eed061980
+
+pub const text_asm_lock_btsq_1_0: str = "lock  btsq  $$1,$$0"
+pub const text_asm_lock_orb_1_b_0: str = "lock orb $${1:b},$$0"
+
+extern service Kernel {
+    fn asm_lock_btsq_1_0(a0: u64, a1: u64) = "bk_asm_lock_btsq_1_0"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn write_i64(a0: u64, a1: u64) = "bk_write_i64"
+    fn asm_lock_orb_1_b_0(a0: u64, a1: u32, a2: u64) = "bk_asm_lock_orb_1_b_0"
+}
+
+@overflow(wrap)
+pub fn k_batadv_bit_get_packet(v0: u64, v1_seq_bits: u64, v2_seq_num_diff: u32, v3_set_mark: u32) -> bool needs { Kernel } {
+    let v5: u32 = 0
+    let v6: bool = false
+    let v23: bool = false
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                v5 = v2_seq_num_diff + 4294967295u32
+                v6 = v5 < 4294967232u32
+                if v6 { continue(12, 4) } else { continue(7, 4) }
+            }
+            7 => {
+                let v8: bool = v3_set_mark == 0u32
+                if v8 { continue(28, 7) } else { continue(9, 7) }
+            }
+            9 => {
+                let v10: u32 = 0u32 - v2_seq_num_diff
+                let v11: u64 = v10.to_u64()
+                Kernel.asm_lock_btsq_1_0(v1_seq_bits, v11)
+                continue(28, 9)
+            }
+            12 => {
+                let v13: bool = v5 < 63u32
+                if v13 { continue(14, 12) } else { continue(20, 12) }
+            }
+            14 => {
+                let v15: u64 = Kernel.read_i64(v1_seq_bits)
+                let v16: u64 = v2_seq_num_diff.to_u64()
+                let v17: u64 = v15 << v16
+                Kernel.write_i64(v17, v1_seq_bits)
+                let v18: bool = v3_set_mark == 0u32
+                if v18 { continue(28, 14) } else { continue(19, 14) }
+            }
+            19 => {
+                Kernel.asm_lock_orb_1_b_0(v1_seq_bits, 1u32, v1_seq_bits)
+                continue(28, 19)
+            }
+            20 => {
+                let v21: u32 = v2_seq_num_diff + 4294967232u32
+                let v22: bool = v21 < 65472u32
+                Kernel.write_i64(0u64, v1_seq_bits)
+                v23 = v3_set_mark == 0u32
+                if v22 { continue(24, 20) } else { continue(26, 20) }
+            }
+            24 => {
+                if v23 { continue(28, 24) } else { continue(25, 24) }
+            }
+            25 => {
+                Kernel.asm_lock_orb_1_b_0(v1_seq_bits, 1u32, v1_seq_bits)
+                continue(28, 25)
+            }
+            26 => {
+                if v23 { continue(28, 26) } else { continue(27, 26) }
+            }
+            27 => {
+                Kernel.asm_lock_orb_1_b_0(v1_seq_bits, 1u32, v1_seq_bits)
+                continue(28, 27)
+            }
+            28 => {
+                return v6
+            }
+            _ => { assert false; return false }
+        }
+    }
+}
+

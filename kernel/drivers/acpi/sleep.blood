@@ -1,0 +1,1753 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// sleep.c - ACPI sleep support.
+//
+// Copyright (c) 2005 Alexey Starikovskiy <alexey.y.starikovskiy@intel.com>
+// Copyright (c) 2004 David Shaohua Li <shaohua.li@intel.com>
+// Copyright (c) 2000-2003 Patrick Mochel
+// Copyright (c) 2003 Open Source Development Lab
+// drivers/acpi/sleep.c
+
+namespace unit_9f7f22c1fe2ba6c6
+
+pub const text_asm_goto_1_jmp_2_l_objtool_nops_this_: str = "1: jmp $${2:l} # objtool NOPs this \n\t.pushsection __jump_table,  \x22aw\x22 \n\t .balign 8 \n\t912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n.long 1b - . \n\t.long $${2:l} - . \n\t .quad  $${0:c} + $${1:c} + 2 - . \n\t.popsection \n\t"
+pub const text_asm_alt_oldinstr_771_alt_oldinst: str = "# ALT: oldinstr\n771:\n\t# ALT: oldinstr\n771:\n\t911: .pushsection .discard.annotate_insn, \x22M\x22, @progbits, 8; .long 911b - ., 2; .popsection\n\tcall *$$2\n772:\n# ALT: padding\n.skip -(((775f-774f)-(772b-771b)) > 0) * ((775f-774f)-(772b-771b)),0x90\n773:\n.pushsection .altinstructions, \x22aM\x22, @progbits, 14\n .long 771b - .\n .long 774f - .\n .4byte (((1 << 1) << 16) $$| (( 3*32+21)))\n .byte 773b-771b\n .byte 775f-774f\n.popsection\n.pushsection .altinstr_replacement, \x22ax\x22\n912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n# ALT: replacement\n774:\n\tcall BUG_func\n775:\n.popsection\n\n772:\n# ALT: padding\n.skip -(((775f-774f)-(772b-771b)) > 0) * ((775f-774f)-(772b-771b)),0x90\n773:\n.pushsection .altinstructions, \x22aM\x22, @progbits, 14\n .long 771b - .\n .long 774f - .\n .4byte (((1 << 0) << 16) $$| (( 8*32+16)))\n .byte 773b-771b\n .byte 775f-774f\n.popsection\n.pushsection .altinstr_replacement, \x22ax\x22\n912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n# ALT: replacement\n774:\n\tcli\n775:\n.popsection\n"
+pub const text_asm_goto_alt_oldinstr_771_alt_oldinst: str = "# ALT: oldinstr\n771:\n\t# ALT: oldinstr\n771:\n\tjmp 6f\n772:\n# ALT: padding\n.skip -(((775f-774f)-(772b-771b)) > 0) * ((775f-774f)-(772b-771b)),0x90\n773:\n.pushsection .altinstructions, \x22aM\x22, @progbits, 14\n .long 771b - .\n .long 774f - .\n .4byte ( 3*32+21)\n .byte 773b-771b\n .byte 775f-774f\n.popsection\n.pushsection .altinstr_replacement, \x22ax\x22\n912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n# ALT: replacement\n774:\n\tjmp $${4:l}\n775:\n.popsection\n\n772:\n# ALT: padding\n.skip -(((775f-774f)-(772b-771b)) > 0) * ((775f-774f)-(772b-771b)),0x90\n773:\n.pushsection .altinstructions, \x22aM\x22, @progbits, 14\n .long 771b - .\n .long 774f - .\n .4byte $${0:c}\n .byte 773b-771b\n .byte 775f-774f\n.popsection\n.pushsection .altinstr_replacement, \x22ax\x22\n912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n# ALT: replacement\n774:\n\t\n775:\n.popsection\n.pushsection .altinstr_aux,\x22ax\x22\n6:\n912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n testb $$1, $${2:a}\n jnz $${3:l}\n jmp $${4:l}\n.popsection\n"
+pub const text_asm_movl_gs_1_0: str = "movl %gs:$$1, $$0"
+pub const text_asm_btq_2_1: str = " btq  $$2,$$1"
+pub const text_asm_incq_gs_0: str = "incq %gs:$$0"
+pub const text_asm_anon: str = ""
+
+extern service Kernel {
+    fn stack_i8(a0: u32) -> u64 = "bk_stack_i8"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+    fn call_acpi_get_sleep_type_data(a0: u8, a1: u64, a2: u64) -> u32 = "bk_call_acpi_get_sleep_type_data"
+    fn addr_acpi_gbl_reduced_hardware() -> u64 = "bk_addr_acpi_gbl_reduced_hardware"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_acpi_g() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_acpi_g"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_acpi_g_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_acpi_g_2"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+    fn addr_acpi_target_sleep_state() -> u64 = "bk_addr_acpi_target_sleep_state"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn addr_nvs_nosave() -> u64 = "bk_addr_nvs_nosave"
+    fn write_i1(a0: bool, a1: u64) = "bk_write_i1"
+    fn addr_nvs_nosave_s3() -> u64 = "bk_addr_nvs_nosave_s3"
+    fn addr_old_suspend_ordering() -> u64 = "bk_addr_old_suspend_ordering"
+    fn addr_ignore_blacklist() -> u64 = "bk_addr_ignore_blacklist"
+    fn call_acpi_scan_lock_acquire() = "bk_call_acpi_scan_lock_acquire"
+    fn addr_acpi_sci_irq() -> u64 = "bk_addr_acpi_sci_irq"
+    fn call_irq_set_irq_wake(a0: u32, a1: u32) -> u32 = "bk_call_irq_set_irq_wake"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn call_printk(a0: u64, a1: u32, a2: u32) -> u32 = "bk_call_printk"
+    fn call_acpi_ec_set_gpe_wake_mask(a0: u8) = "bk_call_acpi_ec_set_gpe_wake_mask"
+    fn call_acpi_enable_wakeup_devices(a0: u8) = "bk_call_acpi_enable_wakeup_devices"
+    fn call_acpi_enable_all_wakeup_gpes() -> u32 = "bk_call_acpi_enable_all_wakeup_gpes"
+    fn call_acpi_os_wait_events_complete() = "bk_call_acpi_os_wait_events_complete"
+    fn addr_s2idle_wakeup() -> u64 = "bk_addr_s2idle_wakeup"
+    fn call_pm_wakeup_pending() -> bool = "bk_call_pm_wakeup_pending"
+    fn call_irq_get_irq_data(a0: u32) -> u64 = "bk_call_irq_get_irq_data"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn read_i32_2(a0: u64) -> u32 = "bk_read_i32_2"
+    fn call_pm_debug_messages_should_print() -> bool = "bk_call_pm_debug_messages_should_print"
+    fn addr_str_3() -> u64 = "bk_addr_str_3"
+    fn call_printk_2(a0: u64) -> u32 = "bk_call_printk_2"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_acpi_s() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_acpi_s"
+    fn asm_goto_1_jmp_2_l_objtool_nops_this_(a0: u64, a1: bool) = "bk_asm_goto_1_jmp_2_l_objtool_nops_this_"
+    fn jump_index() -> u32 = "bk_jump_index"
+    fn addr_acpi_s2idle_wake_unique_id_ddebug_809() -> u64 = "bk_addr_acpi_s2idle_wake_unique_id_ddebug_809"
+    fn addr_str_7() -> u64 = "bk_addr_str_7"
+    fn call_dynamic_pr_debug(a0: u64, a1: u64) = "bk_call_dynamic_pr_debug"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_2"
+    fn call_dump_stack() = "bk_call_dump_stack"
+    fn call_acpi_any_fixed_event_status_set() -> u32 = "bk_call_acpi_any_fixed_event_status_set"
+    fn addr_str_9() -> u64 = "bk_addr_str_9"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_3() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_3"
+    fn addr_acpi_s2idle_wake_unique_id_ddebug_811() -> u64 = "bk_addr_acpi_s2idle_wake_unique_id_ddebug_811"
+    fn addr_str_12() -> u64 = "bk_addr_str_12"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_4() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_4"
+    fn call_acpi_check_wakeup_handlers() -> bool = "bk_call_acpi_check_wakeup_handlers"
+    fn addr_str_14() -> u64 = "bk_addr_str_14"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_5() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_5"
+    fn addr_acpi_s2idle_wake_unique_id_ddebug_813() -> u64 = "bk_addr_acpi_s2idle_wake_unique_id_ddebug_813"
+    fn addr_str_17() -> u64 = "bk_addr_str_17"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_6() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_6"
+    fn call_acpi_ec_dispatch_gpe() -> bool = "bk_call_acpi_ec_dispatch_gpe"
+    fn addr_str_19() -> u64 = "bk_addr_str_19"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_7() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_7"
+    fn addr_acpi_s2idle_wake_unique_id_ddebug_815() -> u64 = "bk_addr_acpi_s2idle_wake_unique_id_ddebug_815"
+    fn addr_str_22() -> u64 = "bk_addr_str_22"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_8() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_8"
+    fn addr_str_24() -> u64 = "bk_addr_str_24"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_9() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_9"
+    fn addr_acpi_s2idle_wake_unique_id_ddebug_817() -> u64 = "bk_addr_acpi_s2idle_wake_unique_id_ddebug_817"
+    fn addr_str_27() -> u64 = "bk_addr_str_27"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_10() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_10"
+    fn addr_str_29() -> u64 = "bk_addr_str_29"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_11() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_11"
+    fn addr_acpi_s2idle_wake_unique_id_ddebug_819() -> u64 = "bk_addr_acpi_s2idle_wake_unique_id_ddebug_819"
+    fn addr_str_32() -> u64 = "bk_addr_str_32"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_12() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_12"
+    fn call_pm_wakeup_clear(a0: u32) = "bk_call_pm_wakeup_clear"
+    fn call_rearm_wake_irq(a0: u32) = "bk_call_rearm_wake_irq"
+    fn call_acpi_ec_flush_work() = "bk_call_acpi_ec_flush_work"
+    fn call_acpi_enable_all_runtime_gpes() -> u32 = "bk_call_acpi_enable_all_runtime_gpes"
+    fn call_acpi_disable_wakeup_devices(a0: u8) = "bk_call_acpi_disable_wakeup_devices"
+    fn call_acpi_scan_lock_release() = "bk_call_acpi_scan_lock_release"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_acpi_g_3() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_acpi_g_3"
+    fn read_i32_3(a0: u64) -> u32 = "bk_read_i32_3"
+    fn addr_str_33() -> u64 = "bk_addr_str_33"
+    fn addr_acpi_s2idle_ops() -> u64 = "bk_addr_acpi_s2idle_ops"
+    fn call_s2idle_set_ops(a0: u64) = "bk_call_s2idle_set_ops"
+    fn read_i1(a0: u64) -> bool = "bk_read_i1"
+    fn stack_19_x_i8(a0: u32) -> u64 = "bk_stack_19_x_i8"
+    fn call_llvm_memset_p0_i64(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64"
+    fn call_acpi_sleep_dmi_check() = "bk_call_acpi_sleep_dmi_check"
+    fn addr_sleep_states() -> u64 = "bk_addr_sleep_states"
+    fn addr_acpi_sleep_syscore() -> u64 = "bk_addr_acpi_sleep_syscore"
+    fn call_register_syscore(a0: u64) = "bk_call_register_syscore"
+    fn call_acpi_sleep_suspend_setup() = "bk_call_acpi_sleep_suspend_setup"
+    fn addr_acpi_hibernation_ops_old() -> u64 = "bk_addr_acpi_hibernation_ops_old"
+    fn addr_acpi_hibernation_ops() -> u64 = "bk_addr_acpi_hibernation_ops"
+    fn call_hibernation_set_ops(a0: u64) = "bk_call_hibernation_set_ops"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_sleep_() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_sleep_"
+    fn addr_acpi_check_s4_hw_signature() -> u64 = "bk_addr_acpi_check_s4_hw_signature"
+    fn addr_str_79() -> u64 = "bk_addr_str_79"
+    fn addr_facs() -> u64 = "bk_addr_facs"
+    fn call_acpi_get_table(a0: u64, a1: u32, a2: u64) -> u32 = "bk_call_acpi_get_table"
+    fn const_null() -> u64 = "bk_const_null"
+    fn addr_s4_hardware_signature() -> u64 = "bk_addr_s4_hardware_signature"
+    fn write_i64(a0: u64, a1: u64) = "bk_write_i64"
+    fn addr_swsusp_hardware_signature() -> u64 = "bk_addr_swsusp_hardware_signature"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn call_acpi_sleep_state_supported(a0: u8) -> bool = "bk_call_acpi_sleep_state_supported"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_sleep__2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_sleep__2"
+    fn addr_acpi_power_off_prepare() -> u64 = "bk_addr_acpi_power_off_prepare"
+    fn call_register_sys_off_handler(a0: u32, a1: u32, a2: u64, a3: u64) -> u64 = "bk_call_register_sys_off_handler"
+    fn addr_acpi_power_off() -> u64 = "bk_addr_acpi_power_off"
+    fn addr_acpi_no_s5() -> u64 = "bk_addr_acpi_no_s5"
+    fn write_i8_2(a0: u8, a1: u64) = "bk_write_i8_2"
+    fn offset_6_x_i8(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_6_x_i8"
+    fn addr_str_35() -> u64 = "bk_addr_str_35"
+    fn call_sprintf(a0: u64, a1: u64, a2: u32) -> u32 = "bk_call_sprintf"
+    fn op_sext_i64(a0: u32) -> u64 = "bk_op_sext_i64"
+    fn addr_str_36() -> u64 = "bk_addr_str_36"
+    fn call_printk_3(a0: u64, a1: u64) -> u32 = "bk_call_printk_3"
+    fn addr_tts_notifier() -> u64 = "bk_addr_tts_notifier"
+    fn call_register_reboot_notifier(a0: u64) -> u32 = "bk_call_register_reboot_notifier"
+    fn call_dmi_get_bios_year() -> u32 = "bk_call_dmi_get_bios_year"
+    fn addr_acpisleep_dmi_table() -> u64 = "bk_addr_acpisleep_dmi_table"
+    fn call_dmi_check_system(a0: u64) -> u32 = "bk_call_dmi_check_system"
+    fn call_acpi_sleep_state_supported_2(a0: u8) -> bool = "bk_call_acpi_sleep_state_supported_2"
+    fn addr_acpi_suspend_ops_old() -> u64 = "bk_addr_acpi_suspend_ops_old"
+    fn addr_acpi_suspend_ops() -> u64 = "bk_addr_acpi_suspend_ops"
+    fn call_suspend_set_ops(a0: u64) = "bk_call_suspend_set_ops"
+    fn call_acpi_s2idle_setup() = "bk_call_acpi_s2idle_setup"
+    fn addr_str_70() -> u64 = "bk_addr_str_70"
+    fn call_printk_4(a0: u64, a1: u32) -> u32 = "bk_call_printk_4"
+    fn call_acpi_enter_sleep_state_prep(a0: u8) -> u32 = "bk_call_acpi_enter_sleep_state_prep"
+    fn call_acpi_disable_all_gpes() -> u32 = "bk_call_acpi_disable_all_gpes"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_acpi_p() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_acpi_p"
+    fn addr_acpi_power_off_unique_id_ddebug_821() -> u64 = "bk_addr_acpi_power_off_unique_id_ddebug_821"
+    fn addr_str_84() -> u64 = "bk_addr_str_84"
+    fn addr_str_82() -> u64 = "bk_addr_str_82"
+    fn call_dynamic_pr_debug_2(a0: u64, a1: u64, a2: u64) = "bk_call_dynamic_pr_debug_2"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_acpi_p_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_acpi_p_2"
+    fn call_llvm_read_register_i64() -> u64 = "bk_call_llvm_read_register_i64"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_pv_ops() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_pv_ops"
+    fn asm_alt_oldinstr_771_alt_oldinst(a0: u64, a1: u64) -> u64 = "bk_asm_alt_oldinstr_771_alt_oldinst"
+    fn op_extractvalue_i64(a0: u64) -> u64 = "bk_op_extractvalue_i64"
+    fn call_llvm_write_register_i64(a0: u64) = "bk_call_llvm_write_register_i64"
+    fn call_acpi_enter_sleep_state(a0: u8) -> u32 = "bk_call_acpi_enter_sleep_state"
+    fn addr_acpi_sleep_default_s3() -> u64 = "bk_addr_acpi_sleep_default_s3"
+    fn addr_saved_bm_rld() -> u64 = "bk_addr_saved_bm_rld"
+    fn call_acpi_read_bit_register(a0: u32, a1: u64) -> u32 = "bk_call_acpi_read_bit_register"
+    fn stack_i32(a0: u32) -> u64 = "bk_stack_i32"
+    fn call_acpi_read_bit_register_2(a0: u32, a1: u64) -> u32 = "bk_call_acpi_read_bit_register_2"
+    fn call_acpi_write_bit_register(a0: u32, a1: u32) -> u32 = "bk_call_acpi_write_bit_register"
+    fn addr_acpi_suspend_states() -> u64 = "bk_addr_acpi_suspend_states"
+    fn offset_5_x_i32(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_5_x_i32"
+    fn call_acpi_suspend_begin(a0: u32) -> u32 = "bk_call_acpi_suspend_begin"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_boot_c() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_boot_c"
+    fn asm_goto_alt_oldinstr_771_alt_oldinst(a0: u16, a1: u32, a2: u64) = "bk_asm_goto_alt_oldinstr_771_alt_oldinst"
+    fn call_acpi_get_wakeup_address() -> u64 = "bk_call_acpi_get_wakeup_address"
+    fn call_acpi_set_firmware_waking_vector(a0: u64, a1: u64) -> u32 = "bk_call_acpi_set_firmware_waking_vector"
+    fn call_acpi_ec_block_transactions() = "bk_call_acpi_ec_block_transactions"
+    fn call_suspend_nvs_save() -> u32 = "bk_call_suspend_nvs_save"
+    fn addr_acpi_suspend_enter_tp_str() -> u64 = "bk_addr_acpi_suspend_enter_tp_str"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_tracep() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_tracep"
+    fn addr_cpu_number() -> u64 = "bk_addr_cpu_number"
+    fn asm_movl_gs_1_0(a0: u64) -> u32 = "bk_asm_movl_gs_1_0"
+    fn addr_cpu_online_mask() -> u64 = "bk_addr_cpu_online_mask"
+    fn asm_btq_2_1(a0: u64, a1: u64) -> u8 = "bk_asm_btq_2_1"
+    fn call_llvm_assume(a0: bool) = "bk_call_llvm_assume"
+    fn op_trunc_i1(a0: u8) -> bool = "bk_op_trunc_i1"
+    fn addr_tracepoint_srcu() -> u64 = "bk_addr_tracepoint_srcu"
+    fn read_volatile_ptr(a0: u64) -> u64 = "bk_read_volatile_ptr"
+    fn asm_incq_gs_0(a0: u64, a1: u64) = "bk_asm_incq_gs_0"
+    fn asm_anon() = "bk_asm_anon"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_tracep_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_tracep_2"
+    fn call_sct_tp_func_suspend_resume(a0: u64, a1: u64, a2: u32, a3: bool) -> u32 = "bk_call_sct_tp_func_suspend_resume"
+    fn addr_acpi_suspend_lowlevel() -> u64 = "bk_addr_acpi_suspend_lowlevel"
+    fn call_indirect(a0: u64) -> u32 = "bk_call_indirect"
+    fn addr_str_73() -> u64 = "bk_addr_str_73"
+    fn addr_pm_suspend_global_flags() -> u64 = "bk_addr_pm_suspend_global_flags"
+    fn addr_acpi_suspend_enter_tp_str_75() -> u64 = "bk_addr_acpi_suspend_enter_tp_str_75"
+    fn call_acpi_write_bit_register_2(a0: u32, a1: u32) -> u32 = "bk_call_acpi_write_bit_register_2"
+    fn call_acpi_leave_sleep_state_prep(a0: u8) -> u32 = "bk_call_acpi_leave_sleep_state_prep"
+    fn call_acpi_get_event_status(a0: u32, a1: u64) -> u32 = "bk_call_acpi_get_event_status"
+    fn call_acpi_clear_event(a0: u32) -> u32 = "bk_call_acpi_clear_event"
+    fn addr_pwr_btn_event_pending() -> u64 = "bk_addr_pwr_btn_event_pending"
+    fn call_acpi_hw_disable_all_gpes() -> u32 = "bk_call_acpi_hw_disable_all_gpes"
+    fn call_acpi_ec_unblock_transactions() = "bk_call_acpi_ec_unblock_transactions"
+    fn call_suspend_nvs_restore() = "bk_call_suspend_nvs_restore"
+    fn call_acpi_ec_unblock_transactions_2() = "bk_call_acpi_ec_unblock_transactions_2"
+    fn call_suspend_nvs_free() = "bk_call_suspend_nvs_free"
+    fn addr_str_76() -> u64 = "bk_addr_str_76"
+    fn call_acpi_leave_sleep_state(a0: u8) -> u32 = "bk_call_acpi_leave_sleep_state"
+    fn call_acpi_resume_power_resources() = "bk_call_acpi_resume_power_resources"
+    fn addr_str_78() -> u64 = "bk_addr_str_78"
+    fn call_acpi_dev_get_first_match_dev(a0: u64, a1: u64, a2: u64) -> u64 = "bk_call_acpi_dev_get_first_match_dev"
+    fn call_pm_wakeup_dev_event(a0: u64, a1: u32, a2: bool) = "bk_call_pm_wakeup_dev_event"
+    fn call_put_device(a0: u64) = "bk_call_put_device"
+    fn call_acpi_turn_off_unused_power_resources() = "bk_call_acpi_turn_off_unused_power_resources"
+    fn addr_str_67() -> u64 = "bk_addr_str_67"
+    fn call_acpi_execute_simple_method(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_acpi_execute_simple_method"
+    fn addr_str_68() -> u64 = "bk_addr_str_68"
+    fn call_suspend_nvs_alloc() -> u32 = "bk_call_suspend_nvs_alloc"
+    fn addr_str_65() -> u64 = "bk_addr_str_65"
+    fn call_acpi_enable() -> u32 = "bk_call_acpi_enable"
+    fn read_i64_2(a0: u64) -> u64 = "bk_read_i64_2"
+    fn addr_str_80() -> u64 = "bk_addr_str_80"
+    fn call_suspend_nvs_restore_2() = "bk_call_suspend_nvs_restore_2"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const module_asm_0: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_acpi_target_system_state: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad acpi_target_system_state ; .previous"
+pub const init_acpi_target_sleep_state: u32 = 0
+pub const init_unique_id_addressable_acpi_target_system_state_808: str = "acpi_target_system_state"
+pub const init_nvs_nosave: bool = false
+pub const init_nvs_nosave_s3: bool = false
+pub const init_old_suspend_ordering: bool = false
+pub const init_ignore_blacklist: bool = false
+pub const init_acpi_s2idle_prepare_entry: (str, str, str, u32, u64, u64) = (".str", ".str.1", ".str.2", 743, 0, 0)
+pub const init_str: str = "\x014ACPI: PM: Warning: Failed to enable wakeup from IRQ %d: %d\x0A\x00"
+pub const init_str_1: str = "acpi_s2idle_prepare\x00"
+pub const init_str_2: str = "drivers/acpi/sleep.c\x00"
+pub const init_acpi_s2idle_prepare_entry_ptr: str = "acpi_s2idle_prepare._entry"
+pub const init_s2idle_wakeup: bool = false
+pub const init_acpi_s2idle_wake_entry: (str, str, str, u32, u64, u64) = (".str.3", ".str.4", ".str.2", 771, 0, 0)
+pub const init_str_3: str = "\x017ACPI: PM: Wakeup unrelated to ACPI SCI\x0A\x00"
+pub const init_str_4: str = "acpi_s2idle_wake\x00"
+pub const init_acpi_s2idle_wake_entry_ptr: str = "acpi_s2idle_wake._entry"
+pub const init_acpi_s2idle_wake_unique_id_ddebug_809: (str, str, str, str, u8, u8, u8, u8, Fill, Fill) = (".str.5", ".str.4", ".str.2", ".str.6", 3, 3, 252, 0, Fill.zero, Fill.zero)
+pub const init_str_5: str = "acpi\x00"
+pub const init_str_6: str = "Wakeup unrelated to ACPI SCI\x0A\x00"
+pub const init_str_7: str = "ACPI: PM: Wakeup unrelated to ACPI SCI\x0A\x00"
+pub const init_acpi_s2idle_wake_entry_8: (str, str, str, u32, u64, u64) = (".str.9", ".str.4", ".str.2", 780, 0, 0)
+pub const init_str_9: str = "\x017ACPI: PM: ACPI fixed event wakeup\x0A\x00"
+pub const init_acpi_s2idle_wake_entry_ptr_10: str = "acpi_s2idle_wake._entry.8"
+pub const init_acpi_s2idle_wake_unique_id_ddebug_811: (str, str, str, str, u8, u8, u8, u8, Fill, Fill) = (".str.5", ".str.4", ".str.2", ".str.11", 12, 3, 252, 0, Fill.zero, Fill.zero)
+pub const init_str_11: str = "ACPI fixed event wakeup\x0A\x00"
+pub const init_str_12: str = "ACPI: PM: ACPI fixed event wakeup\x0A\x00"
+pub const init_acpi_s2idle_wake_entry_13: (str, str, str, u32, u64, u64) = (".str.14", ".str.4", ".str.2", 786, 0, 0)
+pub const init_str_14: str = "\x017ACPI: PM: ACPI custom handler wakeup\x0A\x00"
+pub const init_acpi_s2idle_wake_entry_ptr_15: str = "acpi_s2idle_wake._entry.13"
+pub const init_acpi_s2idle_wake_unique_id_ddebug_813: (str, str, str, str, u8, u8, u8, u8, Fill, Fill) = (".str.5", ".str.4", ".str.2", ".str.16", 18, 3, 252, 0, Fill.zero, Fill.zero)
+pub const init_str_16: str = "ACPI custom handler wakeup\x0A\x00"
+pub const init_str_17: str = "ACPI: PM: ACPI custom handler wakeup\x0A\x00"
+pub const init_acpi_s2idle_wake_entry_18: (str, str, str, u32, u64, u64) = (".str.19", ".str.4", ".str.2", 795, 0, 0)
+pub const init_str_19: str = "\x017ACPI: PM: ACPI non-EC GPE wakeup\x0A\x00"
+pub const init_acpi_s2idle_wake_entry_ptr_20: str = "acpi_s2idle_wake._entry.18"
+pub const init_acpi_s2idle_wake_unique_id_ddebug_815: (str, str, str, str, u8, u8, u8, u8, Fill, Fill) = (".str.5", ".str.4", ".str.2", ".str.21", 27, 3, 252, 0, Fill.zero, Fill.zero)
+pub const init_str_21: str = "ACPI non-EC GPE wakeup\x0A\x00"
+pub const init_str_22: str = "ACPI: PM: ACPI non-EC GPE wakeup\x0A\x00"
+pub const init_acpi_s2idle_wake_entry_23: (str, str, str, u32, u64, u64) = (".str.24", ".str.4", ".str.2", 808, 0, 0)
+pub const init_str_24: str = "\x017ACPI: PM: Wakeup after ACPI Notify sync\x0A\x00"
+pub const init_acpi_s2idle_wake_entry_ptr_25: str = "acpi_s2idle_wake._entry.23"
+pub const init_acpi_s2idle_wake_unique_id_ddebug_817: (str, str, str, str, u8, u8, u8, u8, Fill, Fill) = (".str.5", ".str.4", ".str.2", ".str.26", 40, 3, 252, 0, Fill.zero, Fill.zero)
+pub const init_str_26: str = "Wakeup after ACPI Notify sync\x0A\x00"
+pub const init_str_27: str = "ACPI: PM: Wakeup after ACPI Notify sync\x0A\x00"
+pub const init_acpi_s2idle_wake_entry_28: (str, str, str, u32, u64, u64) = (".str.29", ".str.4", ".str.2", 812, 0, 0)
+pub const init_str_29: str = "\x017ACPI: PM: Rearming ACPI SCI for wakeup\x0A\x00"
+pub const init_acpi_s2idle_wake_entry_ptr_30: str = "acpi_s2idle_wake._entry.28"
+pub const init_acpi_s2idle_wake_unique_id_ddebug_819: (str, str, str, str, u8, u8, u8, u8, Fill, Fill) = (".str.5", ".str.4", ".str.2", ".str.31", 44, 3, 252, 0, Fill.zero, Fill.zero)
+pub const init_str_31: str = "Rearming ACPI SCI for wakeup\x0A\x00"
+pub const init_str_32: str = "ACPI: PM: Rearming ACPI SCI for wakeup\x0A\x00"
+pub const init_acpi_s2idle_setup_entry: (str, str, str, u32, u64, u64) = (".str.33", ".str.34", ".str.2", 859, 0, 0)
+pub const init_str_33: str = "\x016ACPI: PM: Efficient low-power S0 idle declared\x0A\x00"
+pub const init_str_34: str = "acpi_s2idle_setup\x00"
+pub const init_acpi_s2idle_setup_entry_ptr: str = "acpi_s2idle_setup._entry"
+pub const init_acpi_s2idle_ops: (str, str, u64, u64, str, u64, str, str) = ("acpi_s2idle_begin", "acpi_s2idle_prepare", 0, 0, "acpi_s2idle_wake", 0, "acpi_s2idle_restore", "acpi_s2idle_end")
+pub const init_acpi_check_s4_hw_signature: u32 = 4294967295
+pub const init_sleep_states: Fill = Fill.zero
+pub const init_acpi_no_s5: u8 = 0
+pub const init_str_35: str = " S%d\x00"
+pub const init_acpi_sleep_init_entry: (str, str, str, u32, u64, u64) = (".str.36", ".str.37", ".str.2", 1144, 0, 0)
+pub const init_str_36: str = "\x016ACPI: PM: (supports%s)\x0A\x00"
+pub const init_str_37: str = "acpi_sleep_init\x00"
+pub const init_acpi_sleep_init_entry_ptr: str = "acpi_sleep_init._entry"
+pub const init_acpi_sleep_default_s3: u8 = 0
+pub fn init_acpisleep_dmi_table() -> (str, str, u8, str, u8, str, Fill, Fill, u64, str, str, u8, str, u8, str, Fill, Fill, u64, str, str, u8, str, u8, str, Fill, Fill, u64, str, str, u8, str, u8) { ("init_old_suspend_ordering", ".str.38", 13, "http://www.abit.com.tw/\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 14, "KN9 Series(NF-CK804)\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 0, "init_old_suspend_ordering", ".str.39", 6, "Hewlett-Packard\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "HP xw4600 Workstation\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 0, "init_old_suspend_ordering", ".str.40", 13, "ASUSTek Computer INC.\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 14, "M2N8L\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 0, "init_old_suspend_ordering", ".str.41", 13, "Matsushita Electric Industrial Co.\x2CLtd.\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 14) }
+pub fn init_acpisleep_dmi_table_at_32() -> (str, Fill, Fill, u64, str, str, u8, str, u8, str, Fill, Fill, u64, str, str, u8, str, u8, str, Fill, Fill, u64, str, str, u8, str, u8, str, Fill, Fill, u64, str) { ("CF51-2L\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 0, "init_nvs_nosave", ".str.42", 6, "Sony Corporation\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "VGN-FW41E_H\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 0, "init_nvs_nosave", ".str.43", 6, "Sony Corporation\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "VGN-FW21E\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 0, "init_nvs_nosave", ".str.44", 6, "Sony Corporation\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "VGN-FW21M\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 0, "init_nvs_nosave") }
+pub fn init_acpisleep_dmi_table_at_64() -> (str, u8, str, u8, str, Fill, Fill, u64, str, str, u8, str, u8, str, Fill, Fill, u64, str, str, u8, str, u8, str, Fill, Fill, u64, str, str, u8, str, u8, str) { (".str.45", 6, "Sony Corporation\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "VPCEB17FX\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 0, "init_nvs_nosave", ".str.46", 6, "Sony Corporation\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "VGN-SR11M\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 0, "init_nvs_nosave", ".str.47", 6, "Everex Systems\x2C Inc.\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "Everex StepNote Series\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 0, "init_nvs_nosave", ".str.48", 6, "Sony Corporation\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "VPCEB1Z1E\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00") }
+pub fn init_acpisleep_dmi_table_at_96() -> (Fill, Fill, u64, str, str, u8, str, u8, str, Fill, Fill, u64, str, str, u8, str, u8, str, Fill, Fill, u64, str, str, u8, str, u8, str, Fill, Fill, u64, str, str) { (Fill.zero, Fill.zero, 0, "init_nvs_nosave", ".str.49", 6, "Sony Corporation\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "VGN-NW130D\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 0, "init_nvs_nosave", ".str.50", 6, "Sony Corporation\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "VPCCW29FX\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 0, "init_nvs_nosave", ".str.51", 6, "AVERATEC\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "1000 Series\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 0, "init_old_suspend_ordering", ".str.52") }
+pub fn init_acpisleep_dmi_table_at_128() -> (u8, str, u8, str, Fill, Fill, u64, str, str, u8, str, u8, str, Fill, Fill, u64, str, str, u8, str, u8, str, Fill, Fill, u64, str, str, u8, str, u8, str, Fill) { (13, "ASUSTeK Computer INC.\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 14, "A8N-SLI DELUXE\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 0, "init_old_suspend_ordering", ".str.53", 13, "ASUSTeK Computer INC.\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 14, "A8N-SLI Premium\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 0, "init_nvs_nosave", ".str.54", 6, "Sony Corporation\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "VGN-SR26GN_P\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 0, "init_nvs_nosave", ".str.55", 6, "Sony Corporation\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "VPCEB1S1E\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero) }
+pub fn init_acpisleep_dmi_table_at_160() -> (Fill, u64, str, str, u8, str, u8, str, Fill, Fill, u64, str, str, u8, str, u8, str, Fill, Fill, u64, str, str, u8, str, u8, str, Fill, Fill, u64, str, str, u8) { (Fill.zero, 0, "init_nvs_nosave", ".str.56", 6, "Sony Corporation\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "VGN-FW520F\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 0, "init_nvs_nosave", ".str.57", 6, "ASUSTeK Computer Inc.\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "K54C\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 0, "init_nvs_nosave", ".str.58", 6, "ASUSTeK Computer Inc.\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "K54HR\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 0, "init_nvs_save_s3", ".str.59", 6) }
+pub fn init_acpisleep_dmi_table_at_192() -> (str, u8, str, Fill, Fill, u64, str, str, u8, str, u8, str, Fill, Fill, u64, str, str, u8, str, u8, str, Fill, Fill, u64, str, str, u8, str, u8, str, Fill, Fill) { ("ASUSTeK COMPUTER INC.\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "1025C\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 0, "init_default_s3", ".str.60", 6, "ASUSTeK COMPUTER INC.\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "ROG Zephyrus M16 GU604V\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 0, "init_nvs_save_s3", ".str.61", 6, "LENOVO\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "80E3\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 0, "init_nvs_save_s3", ".str.62", 6, "LENOVO\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "80E1\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero) }
+pub fn init_acpisleep_dmi_table_at_224() -> (u64, str, str, u8, str, u8, str, Fill, Fill, u64, str, str, u8, str, u8, str, Fill, Fill, u64, Fill) { (0, "init_nvs_save_s3", ".str.63", 6, "LENOVO\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "80Q5\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 0, "init_default_s3", ".str.64", 6, "LENOVO\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "20GGA00L00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 0, Fill.zero) }
+pub const init_str_38: str = "Abit KN9 (nForce4 variant)\x00"
+pub const init_str_39: str = "HP xw4600 Workstation\x00"
+pub const init_str_40: str = "Asus Pundit P1-AH2 (M2N8L motherboard)\x00"
+pub const init_str_41: str = "Panasonic CF51-2L\x00"
+pub const init_str_42: str = "Sony Vaio VGN-FW41E_H\x00"
+pub const init_str_43: str = "Sony Vaio VGN-FW21E\x00"
+pub const init_str_44: str = "Sony Vaio VGN-FW21M\x00"
+pub const init_str_45: str = "Sony Vaio VPCEB17FX\x00"
+pub const init_str_46: str = "Sony Vaio VGN-SR11M\x00"
+pub const init_str_47: str = "Everex StepNote Series\x00"
+pub const init_str_48: str = "Sony Vaio VPCEB1Z1E\x00"
+pub const init_str_49: str = "Sony Vaio VGN-NW130D\x00"
+pub const init_str_50: str = "Sony Vaio VPCCW29FX\x00"
+pub const init_str_51: str = "Averatec AV1020-ED2\x00"
+pub const init_str_52: str = "Asus A8N-SLI DELUXE\x00"
+pub const init_str_53: str = "Asus A8N-SLI Premium\x00"
+pub const init_str_54: str = "Sony Vaio VGN-SR26GN_P\x00"
+pub const init_str_55: str = "Sony Vaio VPCEB1S1E\x00"
+pub const init_str_56: str = "Sony Vaio VGN-FW520F\x00"
+pub const init_str_57: str = "Asus K54C\x00"
+pub const init_str_58: str = "Asus K54HR\x00"
+pub const init_str_59: str = "Asus 1025C\x00"
+pub const init_str_60: str = "ASUS ROG Zephyrus M16 (2023)\x00"
+pub const init_str_61: str = "Lenovo G50-45\x00"
+pub const init_str_62: str = "Lenovo G40-45\x00"
+pub const init_str_63: str = "Lenovo G70-35\x00"
+pub const init_str_64: str = "ThinkPad X1 Tablet(2016)\x00"
+pub const init_acpi_sleep_syscore: (Fill, str, u64) = (Fill.zero, "acpi_sleep_syscore_ops", 0)
+pub const init_acpi_sleep_syscore_ops: (str, str, u64) = ("acpi_save_bm_rld", "acpi_restore_bm_rld", 0)
+pub const init_saved_bm_rld: u32 = 0
+pub const init_acpi_suspend_ops_old: (str, str, u64, str, str, str, u64, u64, str, str) = ("acpi_suspend_state_valid", "acpi_suspend_begin_old", 0, "acpi_pm_pre_suspend", "acpi_suspend_enter", "acpi_pm_finish", 0, 0, "acpi_pm_end", "acpi_pm_finish")
+pub const init_acpi_suspend_ops: (str, str, u64, str, str, str, u64, u64, str, u64) = ("acpi_suspend_state_valid", "acpi_suspend_begin", 0, "acpi_pm_prepare", "acpi_suspend_enter", "acpi_pm_finish", 0, 0, "acpi_pm_end", 0)
+pub fn init_acpi_suspend_states() -> Vec<u32> { [0, 0, 1, 3, 5] }
+pub const init_acpi_suspend_begin_entry: (str, str, str, u32, u64, u64) = (".str.65", ".str.66", ".str.2", 580, 0, 0)
+pub const init_str_65: str = "\x013ACPI: PM: ACPI does not support sleep state S%u\x0A\x00"
+pub const init_str_66: str = "acpi_suspend_begin\x00"
+pub const init_acpi_suspend_begin_entry_ptr: str = "acpi_suspend_begin._entry"
+pub const init_str_67: str = "\x5C_TTS\x00"
+pub const init_acpi_sleep_tts_switch_entry: (str, str, str, u32, u64, u64) = (".str.68", ".str.69", ".str.2", 46, 0, 0)
+pub const init_str_68: str = "\x015ACPI: PM: Failure in evaluating _TTS object\x0A\x00"
+pub const init_str_69: str = "acpi_sleep_tts_switch\x00"
+pub const init_acpi_sleep_tts_switch_entry_ptr: str = "acpi_sleep_tts_switch._entry"
+pub const init_acpi_sleep_prepare_entry: (str, str, str, u32, u64, u64) = (".str.70", ".str.71", ".str.2", 81, 0, 0)
+pub const init_str_70: str = "\x016ACPI: PM: Preparing to enter system sleep state S%d\x0A\x00"
+pub const init_str_71: str = "acpi_sleep_prepare\x00"
+pub const init_acpi_sleep_prepare_entry_ptr: str = "acpi_sleep_prepare._entry"
+pub const init_acpi_suspend_enter_tp_str: str = ".str.72"
+pub const init_str_72: str = "acpi_suspend\x00"
+pub const init_acpi_suspend_enter_entry: (str, str, str, u32, u64, u64) = (".str.73", ".str.74", ".str.2", 617, 0, 0)
+pub const init_str_73: str = "\x016ACPI: PM: Low-level resume complete\x0A\x00"
+pub const init_str_74: str = "acpi_suspend_enter\x00"
+pub const init_acpi_suspend_enter_entry_ptr: str = "acpi_suspend_enter._entry"
+pub const init_acpi_suspend_enter_tp_str_75: str = ".str.72"
+pub const init_pwr_btn_event_pending: bool = false
+pub const init_do_trace_suspend_resume_trace_check_suspend_resume: str = "suspend_resume\x00"
+pub const init_do_trace_suspend_resume_unique_id_addressable_sck_tp_func_suspend_resume_729: str = "__SCK__tp_func_suspend_resume"
+pub const init_acpi_pm_finish_entry: (str, str, str, u32, u64, u64) = (".str.76", ".str.77", ".str.2", 496, 0, 0)
+pub const init_str_76: str = "\x016ACPI: PM: Waking up from system sleep state S%d\x0A\x00"
+pub const init_str_77: str = "acpi_pm_finish\x00"
+pub const init_acpi_pm_finish_entry_ptr: str = "acpi_pm_finish._entry"
+pub const init_str_78: str = "LNXPWRBN\x00"
+pub fn init_acpi_hibernation_ops_old() -> Vec<str> { ["acpi_hibernation_begin_old", "acpi_pm_end", "acpi_pm_pre_suspend", "acpi_pm_finish", "acpi_pm_freeze", "acpi_hibernation_enter", "acpi_hibernation_leave", "acpi_pm_freeze", "acpi_pm_thaw", "acpi_pm_finish"] }
+pub const init_acpi_hibernation_ops: (str, str, str, str, str, str, str, str, str, u64) = ("acpi_hibernation_begin", "acpi_pm_end", "acpi_pm_prepare", "acpi_pm_finish", "acpi_pm_prepare", "acpi_hibernation_enter", "acpi_hibernation_leave", "acpi_pm_freeze", "acpi_pm_thaw", 0)
+pub const init_str_79: str = "FACS\x00"
+pub const init_facs: u64 = 0
+pub const init_s4_hardware_signature: u64 = 0
+pub const init_acpi_hibernation_leave_entry: (str, str, str, u32, u64, u64) = (".str.80", ".str.81", ".str.2", 973, 0, 0)
+pub const init_str_80: str = "\x012ACPI: PM: Hardware changed while hibernated\x2C success doubtful!\x0A\x00"
+pub const init_str_81: str = "acpi_hibernation_leave\x00"
+pub const init_acpi_hibernation_leave_entry_ptr: str = "acpi_hibernation_leave._entry"
+pub const init_acpi_power_off_unique_id_ddebug_821: (str, str, str, str, u8, u8, u8, u8, Fill, Fill) = (".str.5", ".str.82", ".str.2", ".str.83", 73, 4, 252, 0, Fill.zero, Fill.zero)
+pub const init_str_82: str = "acpi_power_off\x00"
+pub const init_str_83: str = "%s called\x0A\x00"
+pub const init_str_84: str = "ACPI: PM: %s called\x0A\x00"
+pub const init_tts_notifier: (str, u64, u32, Fill) = ("tts_notify_reboot", 0, 0, Fill.zero)
+
+@overflow(wrap)
+pub fn k_acpi_sleep_state_supported(v0_sleep_state: u8) -> bool needs { Kernel } {
+    let v2: u64 = 0
+    let v3: u64 = 0
+    let v14: bool = false
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2 = Kernel.stack_i8(1u32)
+                v3 = Kernel.stack_i8(1u32)
+                Kernel.call_llvm_lifetime_start_p0(1u64, v2)
+                Kernel.write_i8(0u8, v2)
+                Kernel.call_llvm_lifetime_start_p0(1u64, v3)
+                Kernel.write_i8(0u8, v3)
+                let v4_status: u32 = Kernel.call_acpi_get_sleep_type_data(v0_sleep_state, v2, v3)
+                let v5: bool = v4_status == 0u32
+                if v5 { continue(6, 1) } else { continue(15, 1) }
+            }
+            6 => {
+                let v7: u8 = Kernel.read_i8(Kernel.addr_acpi_gbl_reduced_hardware())
+                let v8: bool = v7 == 0u8
+                if v8 { continue(15, 6) } else { continue(9, 6) }
+            }
+            9 => {
+                let v10: u64 = Kernel.read_i64(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_acpi_g())
+                let v11: bool = v10 != 0u64
+                let v12: u64 = Kernel.read_i64(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_acpi_g_2())
+                let v13: bool = v12 != 0u64
+                v14 = if v11 { v13 } else { false }
+                continue(15, 9)
+            }
+            15 => {
+                let t16: bool = match prev { 1 => false, 6 => true, 9 => v14, _ => false }
+                let v16: bool = t16
+                Kernel.call_llvm_lifetime_end_p0(1u64, v3)
+                Kernel.call_llvm_lifetime_end_p0(1u64, v2)
+                return v16
+            }
+            _ => { assert false; return false }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_acpi_target_system_state() -> u32 needs { Kernel } {
+    let v1: u32 = Kernel.read_i32(Kernel.addr_acpi_target_sleep_state())
+    return v1
+}
+
+@overflow(wrap)
+pub fn k_acpi_nvs_nosave() needs { Kernel } {
+    Kernel.write_i1(true, Kernel.addr_nvs_nosave())
+    return
+}
+
+@overflow(wrap)
+pub fn k_acpi_nvs_nosave_s3() needs { Kernel } {
+    Kernel.write_i1(true, Kernel.addr_nvs_nosave_s3())
+    return
+}
+
+@overflow(wrap)
+pub fn k_acpi_old_suspend_ordering() needs { Kernel } {
+    Kernel.write_i1(true, Kernel.addr_old_suspend_ordering())
+    return
+}
+
+@overflow(wrap)
+pub fn k_acpi_sleep_no_blacklist() needs { Kernel } {
+    Kernel.write_i1(true, Kernel.addr_ignore_blacklist())
+    return
+}
+
+@overflow(wrap)
+pub fn k_acpi_s2idle_begin() -> u32 needs { Kernel } {
+    Kernel.call_acpi_scan_lock_acquire()
+    return 0u32
+}
+
+@overflow(wrap)
+pub fn k_acpi_s2idle_prepare() -> u32 needs { Kernel } {
+    let v1: u32 = 0
+    let v4_error: u32 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                v1 = Kernel.read_i32(Kernel.addr_acpi_sci_irq())
+                let v2: bool = v1 == 4294967295u32
+                if v2 { continue(10, 0) } else { continue(3, 0) }
+            }
+            3 => {
+                v4_error = Kernel.call_irq_set_irq_wake(v1, 1u32)
+                let v5: bool = v4_error == 0u32
+                if v5 { continue(9, 3) } else { continue(6, 3) }
+            }
+            6 => {
+                let v7: u32 = Kernel.read_i32(Kernel.addr_acpi_sci_irq())
+                let v8: u32 = Kernel.call_printk(Kernel.addr_str(), v7, v4_error)
+                continue(9, 6)
+            }
+            9 => {
+                Kernel.call_acpi_ec_set_gpe_wake_mask(0u8)
+                continue(10, 9)
+            }
+            10 => {
+                Kernel.call_acpi_enable_wakeup_devices(0u8)
+                let v11: u32 = Kernel.call_acpi_enable_all_wakeup_gpes()
+                Kernel.call_acpi_os_wait_events_complete()
+                Kernel.write_i1(true, Kernel.addr_s2idle_wakeup())
+                return 0u32
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_acpi_s2idle_wake() -> bool needs { Kernel } {
+    let v6: bool = false
+    let v64: bool = false
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                let v1: u32 = Kernel.read_i32(Kernel.addr_acpi_sci_irq())
+                let v2: bool = v1 == 4294967295u32
+                let v3: bool = Kernel.call_pm_wakeup_pending()
+                let v4: bool = v3 != true
+                let v5: bool = if v2 { true } else { v4 }
+                v6 = if v2 { v3 } else { false }
+                if v5 { continue(87, 0) } else { continue(7, 0) }
+            }
+            7 => {
+                let v8: u32 = Kernel.read_i32(Kernel.addr_acpi_sci_irq())
+                let v9: u64 = Kernel.call_irq_get_irq_data(v8)
+                let v10: u64 = Kernel.offset_i8(v9, 16u64)
+                let v11: u64 = Kernel.read_ptr(v10)
+                let v12: u32 = Kernel.read_i32_2(v11)
+                let v13: u32 = v12 & 524288u32
+                let v14: bool = v13 == 0u32
+                if v14 { continue(25, 7) } else { continue(15, 7) }
+            }
+            15 => {
+                let v16: bool = Kernel.call_pm_debug_messages_should_print()
+                if v16 { continue(17, 15) } else { continue(19, 15) }
+            }
+            17 => {
+                let v18: u32 = Kernel.call_printk_2(Kernel.addr_str_3())
+                continue(87, 17)
+            }
+            19 => {
+                Kernel.asm_goto_1_jmp_2_l_objtool_nops_this_(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_acpi_s(), false)
+                match Kernel.jump_index() {
+                    0 => continue(87, 19)
+                    _ => continue(20, 19)
+                }
+            }
+            20 => {
+                Kernel.call_dynamic_pr_debug(Kernel.addr_acpi_s2idle_wake_unique_id_ddebug_809(), Kernel.addr_str_7())
+                let v21: u32 = Kernel.read_i32_2(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_2())
+                let v22: u32 = v21 & 1073741824u32
+                let v23: bool = v22 == 0u32
+                if v23 { continue(87, 20) } else { continue(24, 20) }
+            }
+            24 => {
+                Kernel.call_dump_stack()
+                continue(87, 24)
+            }
+            25 => {
+                let v26: u32 = Kernel.call_acpi_any_fixed_event_status_set()
+                let v27: bool = v26 == 0u32
+                if v27 { continue(38, 25) } else { continue(28, 25) }
+            }
+            28 => {
+                let v29: bool = Kernel.call_pm_debug_messages_should_print()
+                if v29 { continue(30, 28) } else { continue(32, 28) }
+            }
+            30 => {
+                let v31: u32 = Kernel.call_printk_2(Kernel.addr_str_9())
+                continue(87, 30)
+            }
+            32 => {
+                Kernel.asm_goto_1_jmp_2_l_objtool_nops_this_(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_3(), false)
+                match Kernel.jump_index() {
+                    0 => continue(87, 32)
+                    _ => continue(33, 32)
+                }
+            }
+            33 => {
+                Kernel.call_dynamic_pr_debug(Kernel.addr_acpi_s2idle_wake_unique_id_ddebug_811(), Kernel.addr_str_12())
+                let v34: u32 = Kernel.read_i32_2(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_4())
+                let v35: u32 = v34 & 1073741824u32
+                let v36: bool = v35 == 0u32
+                if v36 { continue(87, 33) } else { continue(37, 33) }
+            }
+            37 => {
+                Kernel.call_dump_stack()
+                continue(87, 37)
+            }
+            38 => {
+                let v39: bool = Kernel.call_acpi_check_wakeup_handlers()
+                if v39 { continue(40, 38) } else { continue(50, 38) }
+            }
+            40 => {
+                let v41: bool = Kernel.call_pm_debug_messages_should_print()
+                if v41 { continue(42, 40) } else { continue(44, 40) }
+            }
+            42 => {
+                let v43: u32 = Kernel.call_printk_2(Kernel.addr_str_14())
+                continue(87, 42)
+            }
+            44 => {
+                Kernel.asm_goto_1_jmp_2_l_objtool_nops_this_(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_5(), false)
+                match Kernel.jump_index() {
+                    0 => continue(87, 44)
+                    _ => continue(45, 44)
+                }
+            }
+            45 => {
+                Kernel.call_dynamic_pr_debug(Kernel.addr_acpi_s2idle_wake_unique_id_ddebug_813(), Kernel.addr_str_17())
+                let v46: u32 = Kernel.read_i32_2(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_6())
+                let v47: u32 = v46 & 1073741824u32
+                let v48: bool = v47 == 0u32
+                if v48 { continue(87, 45) } else { continue(49, 45) }
+            }
+            49 => {
+                Kernel.call_dump_stack()
+                continue(87, 49)
+            }
+            50 => {
+                let v51: bool = Kernel.call_acpi_ec_dispatch_gpe()
+                if v51 { continue(52, 50) } else { continue(62, 50) }
+            }
+            52 => {
+                let v53: bool = Kernel.call_pm_debug_messages_should_print()
+                if v53 { continue(54, 52) } else { continue(56, 52) }
+            }
+            54 => {
+                let v55: u32 = Kernel.call_printk_2(Kernel.addr_str_19())
+                continue(87, 54)
+            }
+            56 => {
+                Kernel.asm_goto_1_jmp_2_l_objtool_nops_this_(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_7(), false)
+                match Kernel.jump_index() {
+                    0 => continue(87, 56)
+                    _ => continue(57, 56)
+                }
+            }
+            57 => {
+                Kernel.call_dynamic_pr_debug(Kernel.addr_acpi_s2idle_wake_unique_id_ddebug_815(), Kernel.addr_str_22())
+                let v58: u32 = Kernel.read_i32_2(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_8())
+                let v59: u32 = v58 & 1073741824u32
+                let v60: bool = v59 == 0u32
+                if v60 { continue(87, 57) } else { continue(61, 57) }
+            }
+            61 => {
+                Kernel.call_dump_stack()
+                continue(87, 61)
+            }
+            62 => {
+                Kernel.call_acpi_os_wait_events_complete()
+                let v63: bool = Kernel.call_pm_wakeup_pending()
+                v64 = Kernel.call_pm_debug_messages_should_print()
+                if v63 { continue(65, 62) } else { continue(74, 62) }
+            }
+            65 => {
+                if v64 { continue(66, 65) } else { continue(68, 65) }
+            }
+            66 => {
+                let v67: u32 = Kernel.call_printk_2(Kernel.addr_str_24())
+                continue(87, 66)
+            }
+            68 => {
+                Kernel.asm_goto_1_jmp_2_l_objtool_nops_this_(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_9(), false)
+                match Kernel.jump_index() {
+                    0 => continue(87, 68)
+                    _ => continue(69, 68)
+                }
+            }
+            69 => {
+                Kernel.call_dynamic_pr_debug(Kernel.addr_acpi_s2idle_wake_unique_id_ddebug_817(), Kernel.addr_str_27())
+                let v70: u32 = Kernel.read_i32_2(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_10())
+                let v71: u32 = v70 & 1073741824u32
+                let v72: bool = v71 == 0u32
+                if v72 { continue(87, 69) } else { continue(73, 69) }
+            }
+            73 => {
+                Kernel.call_dump_stack()
+                continue(87, 73)
+            }
+            74 => {
+                if v64 { continue(75, 74) } else { continue(77, 74) }
+            }
+            75 => {
+                let v76: u32 = Kernel.call_printk_2(Kernel.addr_str_29())
+                continue(83, 75)
+            }
+            77 => {
+                Kernel.asm_goto_1_jmp_2_l_objtool_nops_this_(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_11(), false)
+                match Kernel.jump_index() {
+                    0 => continue(83, 77)
+                    _ => continue(78, 77)
+                }
+            }
+            78 => {
+                Kernel.call_dynamic_pr_debug(Kernel.addr_acpi_s2idle_wake_unique_id_ddebug_819(), Kernel.addr_str_32())
+                let v79: u32 = Kernel.read_i32_2(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_acpi_s_12())
+                let v80: u32 = v79 & 1073741824u32
+                let v81: bool = v80 == 0u32
+                if v81 { continue(83, 78) } else { continue(82, 78) }
+            }
+            82 => {
+                Kernel.call_dump_stack()
+                continue(83, 82)
+            }
+            83 => {
+                let v84: u32 = Kernel.read_i32(Kernel.addr_acpi_sci_irq())
+                Kernel.call_pm_wakeup_clear(v84)
+                let v85: u32 = Kernel.read_i32(Kernel.addr_acpi_sci_irq())
+                Kernel.call_rearm_wake_irq(v85)
+                let v86: bool = Kernel.call_pm_wakeup_pending()
+                if v86 { continue(7, 83) } else { continue(87, 83) }
+            }
+            87 => {
+                let t88: bool = match prev { 17 => true, 20 => true, 24 => true, 30 => true, 33 => true, 37 => true, 42 => true, 45 => true, 49 => true, 54 => true, 57 => true, 61 => true, 66 => true, 69 => true, 73 => true, 19 => true, 32 => true, 44 => true, 56 => true, 68 => true, 0 => v6, 83 => false, _ => false }
+                let v88: bool = t88
+                return v88
+            }
+            _ => { assert false; return false }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_acpi_s2idle_restore() needs { Kernel } {
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                Kernel.call_acpi_os_wait_events_complete()
+                Kernel.call_acpi_ec_flush_work()
+                Kernel.call_acpi_os_wait_events_complete()
+                Kernel.write_i1(false, Kernel.addr_s2idle_wakeup())
+                let v1: u32 = Kernel.call_acpi_enable_all_runtime_gpes()
+                Kernel.call_acpi_disable_wakeup_devices(0u8)
+                let v2: u32 = Kernel.read_i32(Kernel.addr_acpi_sci_irq())
+                let v3: bool = v2 == 4294967295u32
+                if v3 { continue(7, 0) } else { continue(4, 0) }
+            }
+            4 => {
+                Kernel.call_acpi_ec_set_gpe_wake_mask(1u8)
+                let v5: u32 = Kernel.read_i32(Kernel.addr_acpi_sci_irq())
+                let v6: u32 = Kernel.call_irq_set_irq_wake(v5, 0u32)
+                continue(7, 4)
+            }
+            7 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_acpi_s2idle_end() needs { Kernel } {
+    Kernel.call_acpi_scan_lock_release()
+    return
+}
+
+@overflow(wrap)
+pub fn k_acpi_s2idle_setup() needs { Kernel } {
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                let v1: u32 = Kernel.read_i32_3(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_acpi_g_3())
+                let v2: u32 = v1 & 2097152u32
+                let v3: bool = v2 == 0u32
+                if v3 { continue(6, 0) } else { continue(4, 0) }
+            }
+            4 => {
+                let v5: u32 = Kernel.call_printk_2(Kernel.addr_str_33())
+                continue(6, 4)
+            }
+            6 => {
+                Kernel.call_s2idle_set_ops(Kernel.addr_acpi_s2idle_ops())
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_acpi_s2idle_wakeup() -> bool needs { Kernel } {
+    let v1: bool = Kernel.read_i1(Kernel.addr_s2idle_wakeup())
+    return v1
+}
+
+@overflow(wrap)
+pub fn k_acpi_sleep_init() -> u32 needs { Kernel } {
+    let v1: u64 = 0
+    let v2: u64 = 0
+    let v3_pos: u64 = 0
+    let v24: u64 = 0
+    let v28: u32 = 0
+    let v42_i: u64 = 0
+    let v43_pos: u64 = 0
+    let v51_pos: u64 = 0
+    let v53_pos: u64 = 0
+    let v54_i: u64 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                v1 = Kernel.stack_i8(1u32)
+                v2 = Kernel.stack_i8(1u32)
+                v3_pos = Kernel.stack_19_x_i8(1u32)
+                Kernel.call_llvm_lifetime_start_p0(19u64, v3_pos)
+                Kernel.call_llvm_memset_p0_i64(v3_pos, 0u8, 19u64, false)
+                Kernel.call_acpi_sleep_dmi_check()
+                Kernel.write_i8(1u8, Kernel.addr_sleep_states())
+                Kernel.call_register_syscore(Kernel.addr_acpi_sleep_syscore())
+                Kernel.call_acpi_sleep_suspend_setup()
+                Kernel.call_llvm_lifetime_start_p0(1u64, v1)
+                Kernel.write_i8(0u8, v1)
+                Kernel.call_llvm_lifetime_start_p0(1u64, v2)
+                Kernel.write_i8(0u8, v2)
+                let v4: u32 = Kernel.call_acpi_get_sleep_type_data(4u8, v1, v2)
+                let v5: bool = v4 == 0u32
+                if v5 { continue(7, 0) } else { continue(6, 0) }
+            }
+            6 => {
+                Kernel.call_llvm_lifetime_end_p0(1u64, v2)
+                Kernel.call_llvm_lifetime_end_p0(1u64, v1)
+                continue(33, 6)
+            }
+            7 => {
+                let v8: u8 = Kernel.read_i8(Kernel.addr_acpi_gbl_reduced_hardware())
+                let v9: bool = v8 == 0u8
+                if v9 { continue(10, 7) } else { continue(11, 7) }
+            }
+            10 => {
+                Kernel.call_llvm_lifetime_end_p0(1u64, v2)
+                Kernel.call_llvm_lifetime_end_p0(1u64, v1)
+                continue(17, 10)
+            }
+            11 => {
+                let v12: u64 = Kernel.read_i64(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_acpi_g())
+                let v13: bool = v12 != 0u64
+                let v14: u64 = Kernel.read_i64(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_acpi_g_2())
+                let v15: bool = v14 != 0u64
+                let v16: bool = if v13 { v15 } else { false }
+                Kernel.call_llvm_lifetime_end_p0(1u64, v2)
+                Kernel.call_llvm_lifetime_end_p0(1u64, v1)
+                if v16 { continue(17, 11) } else { continue(33, 11) }
+            }
+            17 => {
+                let v18: bool = Kernel.read_i1(Kernel.addr_old_suspend_ordering())
+                let v19: u64 = if v18 { Kernel.addr_acpi_hibernation_ops_old() } else { Kernel.addr_acpi_hibernation_ops() }
+                Kernel.call_hibernation_set_ops(v19)
+                Kernel.write_i8(1u8, Kernel.const_getelementptr_inbounds_nuw_i8_ptr_sleep_())
+                let v20: u32 = Kernel.read_i32(Kernel.addr_acpi_check_s4_hw_signature())
+                let v21: bool = v20 == 0u32
+                if v21 { continue(33, 17) } else { continue(22, 17) }
+            }
+            22 => {
+                let v23: u32 = Kernel.call_acpi_get_table(Kernel.addr_str_79(), 1u32, Kernel.addr_facs())
+                v24 = Kernel.read_ptr(Kernel.addr_facs())
+                let v25: bool = v24 == Kernel.const_null()
+                if v25 { continue(33, 22) } else { continue(26, 22) }
+            }
+            26 => {
+                let v27: u64 = Kernel.offset_i8(v24, 8u64)
+                v28 = Kernel.read_i32_3(v27)
+                let v29: u64 = v28.to_u64()
+                Kernel.write_i64(v29, Kernel.addr_s4_hardware_signature())
+                let v30: u32 = Kernel.read_i32(Kernel.addr_acpi_check_s4_hw_signature())
+                let v31: bool = v30.to_i32() > 0u32.to_i32()
+                if v31 { continue(32, 26) } else { continue(33, 26) }
+            }
+            32 => {
+                Kernel.write_i32(v28, Kernel.addr_swsusp_hardware_signature())
+                continue(33, 32)
+            }
+            33 => {
+                let v34: bool = Kernel.call_acpi_sleep_state_supported(5u8)
+                if v34 { continue(35, 33) } else { continue(39, 33) }
+            }
+            35 => {
+                Kernel.write_i8(1u8, Kernel.const_getelementptr_inbounds_nuw_i8_ptr_sleep__2())
+                let v36: u64 = Kernel.call_register_sys_off_handler(0u32, 224u32, Kernel.addr_acpi_power_off_prepare(), Kernel.const_null())
+                let v37: u64 = Kernel.call_register_sys_off_handler(1u32, 224u32, Kernel.addr_acpi_power_off(), Kernel.const_null())
+                let v38: u64 = Kernel.call_register_sys_off_handler(2u32, 224u32, Kernel.addr_acpi_power_off_prepare(), Kernel.const_null())
+                continue(40, 35)
+            }
+            39 => {
+                Kernel.write_i8(1u8, Kernel.addr_acpi_no_s5())
+                continue(40, 39)
+            }
+            40 => {
+                Kernel.write_i8_2(0u8, v3_pos)
+                continue(41, 40)
+            }
+            41 => {
+                let t42: u64 = match prev { 40 => 0u64, 52 => v54_i, _ => 0 }
+                let t43: u64 = match prev { 40 => v3_pos, 52 => v53_pos, _ => 0 }
+                v42_i = t42
+                v43_pos = t43
+                let v44: u64 = Kernel.offset_6_x_i8(Kernel.addr_sleep_states(), 0u64, v42_i)
+                let v45: u8 = Kernel.read_i8(v44)
+                let v46: bool = v45 == 0u8
+                if v46 { continue(52, 41) } else { continue(47, 41) }
+            }
+            47 => {
+                let v48: u32 = v42_i.to_u32()
+                let v49: u32 = Kernel.call_sprintf(v43_pos, Kernel.addr_str_35(), v48)
+                let v50: u64 = Kernel.op_sext_i64(v49)
+                v51_pos = Kernel.offset_i8(v43_pos, v50)
+                continue(52, 47)
+            }
+            52 => {
+                let t53: u64 = match prev { 47 => v51_pos, 41 => v43_pos, _ => 0 }
+                v53_pos = t53
+                v54_i = v42_i + 1u64
+                let v55: bool = v54_i == 6u64
+                if v55 { continue(56, 52) } else { continue(41, 52) }
+            }
+            56 => {
+                let v57: u32 = Kernel.call_printk_3(Kernel.addr_str_36(), v3_pos)
+                let v58: u32 = Kernel.call_register_reboot_notifier(Kernel.addr_tts_notifier())
+                Kernel.call_llvm_lifetime_end_p0(19u64, v3_pos)
+                return 0u32
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_acpi_sleep_dmi_check() needs { Kernel } {
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                let v1: bool = Kernel.read_i1(Kernel.addr_ignore_blacklist())
+                if v1 { continue(8, 0) } else { continue(2, 0) }
+            }
+            2 => {
+                let v3: u32 = Kernel.call_dmi_get_bios_year()
+                let v4: bool = v3.to_i32() > 2011u32.to_i32()
+                if v4 { continue(5, 2) } else { continue(6, 2) }
+            }
+            5 => {
+                Kernel.write_i1(true, Kernel.addr_nvs_nosave_s3())
+                continue(6, 5)
+            }
+            6 => {
+                let v7: u32 = Kernel.call_dmi_check_system(Kernel.addr_acpisleep_dmi_table())
+                continue(8, 6)
+            }
+            8 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_acpi_sleep_suspend_setup() needs { Kernel } {
+    let v2: u64 = 0
+    let v3: bool = false
+    let v5_i: u64 = 0
+    let v9_i: u64 = 0
+    let v13_i: u64 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                continue(1, 0)
+            }
+            1 => {
+                let t2: u64 = match prev { 11 => v13_i, 0 => 1u64, _ => 0 }
+                let t3: bool = match prev { 11 => true, 0 => false, _ => false }
+                v2 = t2
+                v3 = t3
+                continue(4, 1)
+            }
+            4 => {
+                let t5: u64 = match prev { 8 => v9_i, 1 => v2, _ => 0 }
+                v5_i = t5
+                let v6: u8 = v5_i.to_u8()
+                let v7: bool = Kernel.call_acpi_sleep_state_supported_2(v6)
+                if v7 { continue(11, 4) } else { continue(8, 4) }
+            }
+            8 => {
+                v9_i = v5_i + 1u64
+                let v10: bool = v9_i == 4u64
+                if v10 { continue(15, 8) } else { continue(4, 8) }
+            }
+            11 => {
+                let v12: u64 = Kernel.offset_6_x_i8(Kernel.addr_sleep_states(), 0u64, v5_i)
+                Kernel.write_i8(1u8, v12)
+                v13_i = v5_i + 1u64
+                let v14: bool = v13_i == 4u64
+                if v14 { continue(16, 11) } else { continue(1, 11) }
+            }
+            15 => {
+                if v3 { continue(16, 15) } else { continue(19, 15) }
+            }
+            16 => {
+                let v17: bool = Kernel.read_i1(Kernel.addr_old_suspend_ordering())
+                let v18: u64 = if v17 { Kernel.addr_acpi_suspend_ops_old() } else { Kernel.addr_acpi_suspend_ops() }
+                Kernel.call_suspend_set_ops(v18)
+                continue(19, 16)
+            }
+            19 => {
+                Kernel.call_acpi_s2idle_setup()
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_acpi_power_off_prepare(v0: u64) -> u32 needs { Kernel } {
+    let v2: u32 = Kernel.call_printk_4(Kernel.addr_str_70(), 5u32)
+    Kernel.call_acpi_enable_wakeup_devices(5u8)
+    let v3: u32 = Kernel.call_acpi_enter_sleep_state_prep(5u8)
+    let v4: u32 = Kernel.call_acpi_disable_all_gpes()
+    Kernel.call_acpi_os_wait_events_complete()
+    return 0u32
+}
+
+@overflow(wrap)
+pub fn k_acpi_power_off(v0: u64) -> u32 needs { Kernel } {
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                Kernel.asm_goto_1_jmp_2_l_objtool_nops_this_(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_acpi_p(), false)
+                match Kernel.jump_index() {
+                    0 => continue(7, 1)
+                    _ => continue(2, 1)
+                }
+            }
+            2 => {
+                Kernel.call_dynamic_pr_debug_2(Kernel.addr_acpi_power_off_unique_id_ddebug_821(), Kernel.addr_str_84(), Kernel.addr_str_82())
+                let v3: u32 = Kernel.read_i32_2(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_acpi_p_2())
+                let v4: u32 = v3 & 1073741824u32
+                let v5: bool = v4 == 0u32
+                if v5 { continue(7, 2) } else { continue(6, 2) }
+            }
+            6 => {
+                Kernel.call_dump_stack()
+                continue(7, 6)
+            }
+            7 => {
+                let v8: u64 = Kernel.call_llvm_read_register_i64()
+                let v9: u64 = Kernel.asm_alt_oldinstr_771_alt_oldinst(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_ops(), v8)
+                let v10: u64 = Kernel.op_extractvalue_i64(v9)
+                Kernel.call_llvm_write_register_i64(v10)
+                let v11: u32 = Kernel.call_acpi_enter_sleep_state(5u8)
+                return 0u32
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_init_old_suspend_ordering(v0: u64) -> u32 needs { Kernel } {
+    Kernel.write_i1(true, Kernel.addr_old_suspend_ordering())
+    return 0u32
+}
+
+@overflow(wrap)
+pub fn k_init_nvs_nosave(v0: u64) -> u32 needs { Kernel } {
+    Kernel.write_i1(true, Kernel.addr_nvs_nosave())
+    return 0u32
+}
+
+@overflow(wrap)
+pub fn k_init_nvs_save_s3(v0: u64) -> u32 needs { Kernel } {
+    Kernel.write_i1(false, Kernel.addr_nvs_nosave_s3())
+    return 0u32
+}
+
+@overflow(wrap)
+pub fn k_init_default_s3(v0: u64) -> u32 needs { Kernel } {
+    Kernel.write_i8(1u8, Kernel.addr_acpi_sleep_default_s3())
+    return 0u32
+}
+
+@overflow(wrap)
+pub fn k_acpi_save_bm_rld(v0: u64) -> u32 needs { Kernel } {
+    let v2: u32 = Kernel.call_acpi_read_bit_register(15u32, Kernel.addr_saved_bm_rld())
+    return 0u32
+}
+
+@overflow(wrap)
+pub fn k_acpi_restore_bm_rld(v0: u64) needs { Kernel } {
+    let v2: u64 = 0
+    let v5: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2 = Kernel.stack_i32(1u32)
+                Kernel.call_llvm_lifetime_start_p0(4u64, v2)
+                Kernel.write_i32(0u32, v2)
+                let v3: u32 = Kernel.call_acpi_read_bit_register_2(15u32, v2)
+                let v4: u32 = Kernel.read_i32(v2)
+                v5 = Kernel.read_i32(Kernel.addr_saved_bm_rld())
+                let v6: bool = v4 == v5
+                if v6 { continue(9, 1) } else { continue(7, 1) }
+            }
+            7 => {
+                let v8: u32 = Kernel.call_acpi_write_bit_register(15u32, v5)
+                continue(9, 7)
+            }
+            9 => {
+                Kernel.call_llvm_lifetime_end_p0(4u64, v2)
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_acpi_suspend_state_valid(v0_pm_state: u32) -> u32 needs { Kernel } {
+    let v9: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                match v0_pm_state {
+                    0 => continue(2, 1)
+                    2 => continue(2, 1)
+                    3 => continue(2, 1)
+                    _ => continue(10, 1)
+                }
+            }
+            2 => {
+                let v3: u64 = v0_pm_state.to_u64()
+                let v4: u64 = Kernel.offset_5_x_i32(Kernel.addr_acpi_suspend_states(), 0u64, v3)
+                let v5_acpi_state: u32 = Kernel.read_i32(v4)
+                let v6: u64 = v5_acpi_state.to_u64()
+                let v7: u64 = Kernel.offset_6_x_i8(Kernel.addr_sleep_states(), 0u64, v6)
+                let v8: u8 = Kernel.read_i8(v7)
+                v9 = v8.to_u32()
+                continue(10, 2)
+            }
+            10 => {
+                let t11: u32 = match prev { 2 => v9, 1 => 0u32, _ => 0 }
+                let v11: u32 = t11
+                return v11
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_acpi_suspend_begin_old(v0_pm_state: u32) -> u32 needs { Kernel } {
+    let v2_error: u32 = 0
+    let v5: u32 = 0
+    let v9: u64 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2_error = Kernel.call_acpi_suspend_begin(v0_pm_state)
+                let v3: bool = v2_error == 0u32
+                if v3 { continue(4, 1) } else { continue(19, 1) }
+            }
+            4 => {
+                v5 = Kernel.read_i32(Kernel.addr_acpi_target_sleep_state())
+                let v6: bool = v5 == 3u32
+                if v6 { continue(7, 4) } else { continue(14, 4) }
+            }
+            7 => {
+                Kernel.asm_goto_alt_oldinstr_771_alt_oldinst(272u16, 1u32, Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c())
+                match Kernel.jump_index() {
+                    0 => continue(14, 7)
+                    1 => continue(14, 7)
+                    _ => continue(8, 7)
+                }
+            }
+            8 => {
+                v9 = Kernel.call_acpi_get_wakeup_address()
+                let v10: bool = v9 == 0u64
+                if v10 { continue(18, 8) } else { continue(11, 8) }
+            }
+            11 => {
+                let v12: u64 = v9 & 4294967295u64
+                let v13: u32 = Kernel.call_acpi_set_firmware_waking_vector(v12, 0u64)
+                continue(14, 11)
+            }
+            14 => {
+                let v15: u32 = Kernel.call_printk_4(Kernel.addr_str_70(), v5)
+                let v16: u8 = v5.to_u8()
+                Kernel.call_acpi_enable_wakeup_devices(v16)
+                let v17: u32 = Kernel.call_acpi_enter_sleep_state_prep(v16)
+                continue(19, 14)
+            }
+            18 => {
+                Kernel.write_i32(0u32, Kernel.addr_acpi_target_sleep_state())
+                continue(19, 18)
+            }
+            19 => {
+                let t20: u32 = match prev { 1 => v2_error, 14 => 0u32, 18 => 4294967282u32, _ => 0 }
+                let v20_error: u32 = t20
+                return v20_error
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_acpi_pm_pre_suspend() -> u32 needs { Kernel } {
+    let v1: u32 = Kernel.call_acpi_disable_all_gpes()
+    Kernel.call_acpi_os_wait_events_complete()
+    Kernel.call_acpi_ec_block_transactions()
+    let v2: u32 = Kernel.call_suspend_nvs_save()
+    return v2
+}
+
+@overflow(wrap)
+pub fn k_acpi_suspend_enter(v0: u32) -> u32 needs { Kernel } {
+    let v2: u64 = 0
+    let v3_acpi_state: u32 = 0
+    let v4: u64 = 0
+    let v12: u64 = 0
+    let v13: u64 = 0
+    let v24: bool = false
+    let v26: u64 = 0
+    let v29_error: u32 = 0
+    let v36: bool = false
+    let v37: u64 = 0
+    let v45: u64 = 0
+    let v46: u64 = 0
+    let v70: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2 = Kernel.stack_i32(1u32)
+                v3_acpi_state = Kernel.read_i32(Kernel.addr_acpi_target_sleep_state())
+                v4 = Kernel.read_ptr(Kernel.addr_acpi_suspend_enter_tp_str())
+                Kernel.asm_goto_1_jmp_2_l_objtool_nops_this_(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_tracep(), false)
+                match Kernel.jump_index() {
+                    0 => continue(21, 1)
+                    _ => continue(5, 1)
+                }
+            }
+            5 => {
+                let v6: u32 = Kernel.asm_movl_gs_1_0(Kernel.addr_cpu_number())
+                let v7: u64 = v6.to_u64()
+                let v8: u8 = Kernel.asm_btq_2_1(Kernel.addr_cpu_online_mask(), v7)
+                let v9: bool = v8 < 2u8
+                Kernel.call_llvm_assume(v9)
+                let v10: bool = Kernel.op_trunc_i1(v8)
+                if v10 { continue(11, 5) } else { continue(21, 5) }
+            }
+            11 => {
+                v12 = Kernel.read_volatile_ptr(Kernel.addr_tracepoint_srcu())
+                Kernel.asm_incq_gs_0(v12, v12)
+                Kernel.asm_anon()
+                v13 = Kernel.read_volatile_ptr(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_tracep_2())
+                let v14: bool = v13 == Kernel.const_null()
+                if v14 { continue(19, 11) } else { continue(15, 11) }
+            }
+            15 => {
+                let v16: u64 = Kernel.offset_i8(v13, 8u64)
+                let v17: u64 = Kernel.read_ptr(v16)
+                let v18: u32 = Kernel.call_sct_tp_func_suspend_resume(v17, v4, v3_acpi_state, true)
+                continue(19, 15)
+            }
+            19 => {
+                Kernel.asm_anon()
+                let v20: u64 = Kernel.offset_i8(v12, 8u64)
+                Kernel.asm_incq_gs_0(v20, v20)
+                continue(21, 19)
+            }
+            21 => {
+                match v3_acpi_state {
+                    1 => continue(22, 21)
+                    3 => continue(25, 21)
+                    _ => continue(35, 21)
+                }
+            }
+            22 => {
+                Kernel.asm_anon()
+                let v23_status: u32 = Kernel.call_acpi_enter_sleep_state(1u8)
+                v24 = v23_status == 0u32
+                continue(35, 22)
+            }
+            25 => {
+                v26 = Kernel.read_ptr(Kernel.addr_acpi_suspend_lowlevel())
+                let v27: bool = v26 == Kernel.const_null()
+                if v27 { continue(71, 25) } else { continue(28, 25) }
+            }
+            28 => {
+                v29_error = Kernel.call_indirect(v26)
+                let v30: bool = v29_error == 0u32
+                if v30 { continue(31, 28) } else { continue(71, 28) }
+            }
+            31 => {
+                let v32: u32 = Kernel.call_printk_2(Kernel.addr_str_73())
+                let v33: u32 = Kernel.read_i32(Kernel.addr_pm_suspend_global_flags())
+                let v34: u32 = v33 | 2u32
+                Kernel.write_i32(v34, Kernel.addr_pm_suspend_global_flags())
+                continue(35, 31)
+            }
+            35 => {
+                let t36: bool = match prev { 21 => true, 22 => v24, 31 => true, _ => false }
+                v36 = t36
+                v37 = Kernel.read_ptr(Kernel.addr_acpi_suspend_enter_tp_str_75())
+                Kernel.asm_goto_1_jmp_2_l_objtool_nops_this_(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_tracep(), false)
+                match Kernel.jump_index() {
+                    0 => continue(54, 35)
+                    _ => continue(38, 35)
+                }
+            }
+            38 => {
+                let v39: u32 = Kernel.asm_movl_gs_1_0(Kernel.addr_cpu_number())
+                let v40: u64 = v39.to_u64()
+                let v41: u8 = Kernel.asm_btq_2_1(Kernel.addr_cpu_online_mask(), v40)
+                let v42: bool = v41 < 2u8
+                Kernel.call_llvm_assume(v42)
+                let v43: bool = Kernel.op_trunc_i1(v41)
+                if v43 { continue(44, 38) } else { continue(54, 38) }
+            }
+            44 => {
+                v45 = Kernel.read_volatile_ptr(Kernel.addr_tracepoint_srcu())
+                Kernel.asm_incq_gs_0(v45, v45)
+                Kernel.asm_anon()
+                v46 = Kernel.read_volatile_ptr(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_tracep_2())
+                let v47: bool = v46 == Kernel.const_null()
+                if v47 { continue(52, 44) } else { continue(48, 44) }
+            }
+            48 => {
+                let v49: u64 = Kernel.offset_i8(v46, 8u64)
+                let v50: u64 = Kernel.read_ptr(v49)
+                let v51: u32 = Kernel.call_sct_tp_func_suspend_resume(v50, v37, v3_acpi_state, false)
+                continue(52, 48)
+            }
+            52 => {
+                Kernel.asm_anon()
+                let v53: u64 = Kernel.offset_i8(v45, 8u64)
+                Kernel.asm_incq_gs_0(v53, v53)
+                continue(54, 52)
+            }
+            54 => {
+                let v55: u32 = Kernel.call_acpi_write_bit_register_2(14u32, 1u32)
+                let v56: u8 = v3_acpi_state.to_u8()
+                let v57: u32 = Kernel.call_acpi_leave_sleep_state_prep(v56)
+                let v58: bool = v3_acpi_state == 3u32
+                let v59: bool = v58 && v36
+                if v59 { continue(60, 54) } else { continue(68, 54) }
+            }
+            60 => {
+                Kernel.call_llvm_lifetime_start_p0(4u64, v2)
+                Kernel.write_i32(0u32, v2)
+                let v61: u32 = Kernel.call_acpi_get_event_status(2u32, v2)
+                let v62: u32 = Kernel.read_i32(v2)
+                let v63: u32 = v62 & 4u32
+                let v64: bool = v63 == 0u32
+                if v64 { continue(67, 60) } else { continue(65, 60) }
+            }
+            65 => {
+                let v66: u32 = Kernel.call_acpi_clear_event(2u32)
+                Kernel.write_i1(true, Kernel.addr_pwr_btn_event_pending())
+                continue(67, 65)
+            }
+            67 => {
+                Kernel.call_llvm_lifetime_end_p0(4u64, v2)
+                continue(68, 67)
+            }
+            68 => {
+                let v69: u32 = Kernel.call_acpi_hw_disable_all_gpes()
+                Kernel.call_acpi_ec_unblock_transactions()
+                Kernel.call_suspend_nvs_restore()
+                v70 = if v36 { 0u32 } else { 4294967282u32 }
+                continue(71, 68)
+            }
+            71 => {
+                let t72: u32 = match prev { 68 => v70, 25 => 4294967258u32, 28 => v29_error, _ => 0 }
+                let v72: u32 = t72
+                return v72
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_acpi_pm_finish() needs { Kernel } {
+    let v1_acpi_state: u32 = 0
+    let v10_pwr_btn_adev: u64 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                v1_acpi_state = Kernel.read_i32(Kernel.addr_acpi_target_sleep_state())
+                Kernel.call_acpi_ec_unblock_transactions_2()
+                Kernel.call_suspend_nvs_free()
+                let v2: bool = v1_acpi_state == 0u32
+                if v2 { continue(14, 0) } else { continue(3, 0) }
+            }
+            3 => {
+                let v4: u32 = Kernel.call_printk_4(Kernel.addr_str_76(), v1_acpi_state)
+                let v5: u8 = v1_acpi_state.to_u8()
+                Kernel.call_acpi_disable_wakeup_devices(v5)
+                let v6: u32 = Kernel.call_acpi_leave_sleep_state(v5)
+                let v7: u32 = Kernel.call_acpi_set_firmware_waking_vector(0u64, 0u64)
+                Kernel.write_i32(0u32, Kernel.addr_acpi_target_sleep_state())
+                Kernel.call_acpi_resume_power_resources()
+                let v8: bool = Kernel.read_i1(Kernel.addr_pwr_btn_event_pending())
+                if v8 { continue(9, 3) } else { continue(14, 3) }
+            }
+            9 => {
+                Kernel.write_i1(false, Kernel.addr_pwr_btn_event_pending())
+                v10_pwr_btn_adev = Kernel.call_acpi_dev_get_first_match_dev(Kernel.addr_str_78(), Kernel.const_null(), 18446744073709551615u64)
+                let v11: bool = v10_pwr_btn_adev == Kernel.const_null()
+                if v11 { continue(14, 9) } else { continue(12, 9) }
+            }
+            12 => {
+                let v13: u64 = Kernel.offset_i8(v10_pwr_btn_adev, 544u64)
+                Kernel.call_pm_wakeup_dev_event(v13, 0u32, false)
+                Kernel.call_put_device(v13)
+                continue(14, 12)
+            }
+            14 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_acpi_pm_end() needs { Kernel } {
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                Kernel.call_acpi_turn_off_unused_power_resources()
+                Kernel.call_acpi_scan_lock_release()
+                Kernel.write_i32(0u32, Kernel.addr_acpi_target_sleep_state())
+                let v1: u32 = Kernel.call_acpi_execute_simple_method(Kernel.const_null(), Kernel.addr_str_67(), 0u64)
+                match v1 {
+                    5 => continue(4, 0)
+                    0 => continue(4, 0)
+                    _ => continue(2, 0)
+                }
+            }
+            2 => {
+                let v3: u32 = Kernel.call_printk_2(Kernel.addr_str_68())
+                continue(4, 2)
+            }
+            4 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_acpi_suspend_begin(v0_pm_state: u32) -> u32 needs { Kernel } {
+    let v4_acpi_state: u32 = 0
+    let v9_error: u32 = 0
+    let v12: u64 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.op_sext_i64(v0_pm_state)
+                let v3: u64 = Kernel.offset_5_x_i32(Kernel.addr_acpi_suspend_states(), 0u64, v2)
+                v4_acpi_state = Kernel.read_i32(v3)
+                let v5: bool = Kernel.read_i1(Kernel.addr_nvs_nosave())
+                let v6: bool = Kernel.read_i1(Kernel.addr_nvs_nosave_s3())
+                let v7: bool = if v5 { true } else { v6 }
+                if v7 { continue(11, 1) } else { continue(8, 1) }
+            }
+            8 => {
+                v9_error = Kernel.call_suspend_nvs_alloc()
+                let v10: bool = v9_error == 0u32
+                if v10 { continue(11, 8) } else { continue(29, 8) }
+            }
+            11 => {
+                v12 = v4_acpi_state.to_u64()
+                let v13: u64 = Kernel.offset_6_x_i8(Kernel.addr_sleep_states(), 0u64, v12)
+                let v14: u8 = Kernel.read_i8(v13)
+                let v15: bool = v14 == 0u8
+                if v15 { continue(16, 11) } else { continue(18, 11) }
+            }
+            16 => {
+                let v17: u32 = Kernel.call_printk_4(Kernel.addr_str_65(), v4_acpi_state)
+                continue(29, 16)
+            }
+            18 => {
+                let v19: u32 = v0_pm_state + 4294967293u32
+                let v20: bool = v19 < 2u32
+                if v20 { continue(21, 18) } else { continue(24, 18) }
+            }
+            21 => {
+                let v22: u32 = Kernel.read_i32(Kernel.addr_pm_suspend_global_flags())
+                let v23: u32 = v22 | 1u32
+                Kernel.write_i32(v23, Kernel.addr_pm_suspend_global_flags())
+                continue(24, 21)
+            }
+            24 => {
+                Kernel.write_i32(v4_acpi_state, Kernel.addr_acpi_target_sleep_state())
+                let v25: u32 = Kernel.call_acpi_execute_simple_method(Kernel.const_null(), Kernel.addr_str_67(), v12)
+                match v25 {
+                    5 => continue(28, 24)
+                    0 => continue(28, 24)
+                    _ => continue(26, 24)
+                }
+            }
+            26 => {
+                let v27: u32 = Kernel.call_printk_2(Kernel.addr_str_68())
+                continue(28, 26)
+            }
+            28 => {
+                Kernel.call_acpi_scan_lock_acquire()
+                continue(29, 28)
+            }
+            29 => {
+                let t30: u32 = match prev { 28 => 0u32, 16 => 4294967258u32, 8 => v9_error, _ => 0 }
+                let v30: u32 = t30
+                return v30
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_acpi_pm_freeze() -> u32 needs { Kernel } {
+    let v1: u32 = Kernel.call_acpi_disable_all_gpes()
+    Kernel.call_acpi_os_wait_events_complete()
+    Kernel.call_acpi_ec_block_transactions()
+    return 0u32
+}
+
+@overflow(wrap)
+pub fn k_acpi_pm_prepare() -> u32 needs { Kernel } {
+    let v1: u32 = 0
+    let v5: u64 = 0
+    let v16_error: u32 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                v1 = Kernel.read_i32(Kernel.addr_acpi_target_sleep_state())
+                let v2: bool = v1 == 3u32
+                if v2 { continue(3, 0) } else { continue(11, 0) }
+            }
+            3 => {
+                Kernel.asm_goto_alt_oldinstr_771_alt_oldinst(272u16, 1u32, Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c())
+                match Kernel.jump_index() {
+                    0 => continue(11, 3)
+                    1 => continue(11, 3)
+                    _ => continue(4, 3)
+                }
+            }
+            4 => {
+                v5 = Kernel.call_acpi_get_wakeup_address()
+                let v6: bool = v5 == 0u64
+                if v6 { continue(10, 4) } else { continue(7, 4) }
+            }
+            7 => {
+                let v8: u64 = v5 & 4294967295u64
+                let v9: u32 = Kernel.call_acpi_set_firmware_waking_vector(v8, 0u64)
+                continue(11, 7)
+            }
+            10 => {
+                Kernel.write_i32(0u32, Kernel.addr_acpi_target_sleep_state())
+                continue(17, 10)
+            }
+            11 => {
+                let v12: u32 = Kernel.call_printk_4(Kernel.addr_str_70(), v1)
+                let v13: u8 = v1.to_u8()
+                Kernel.call_acpi_enable_wakeup_devices(v13)
+                let v14: u32 = Kernel.call_acpi_enter_sleep_state_prep(v13)
+                let v15: u32 = Kernel.call_acpi_disable_all_gpes()
+                Kernel.call_acpi_os_wait_events_complete()
+                Kernel.call_acpi_ec_block_transactions()
+                v16_error = Kernel.call_suspend_nvs_save()
+                continue(17, 11)
+            }
+            17 => {
+                let t18: u32 = match prev { 10 => 4294967282u32, 11 => v16_error, _ => 0 }
+                let v18_error: u32 = t18
+                return v18_error
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_acpi_hibernation_begin_old(v0_stage: u32) -> u32 needs { Kernel } {
+    let v10_error: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u32 = Kernel.call_acpi_execute_simple_method(Kernel.const_null(), Kernel.addr_str_67(), 4u64)
+                match v2 {
+                    5 => continue(5, 1)
+                    0 => continue(5, 1)
+                    _ => continue(3, 1)
+                }
+            }
+            3 => {
+                let v4: u32 = Kernel.call_printk_2(Kernel.addr_str_68())
+                continue(5, 3)
+            }
+            5 => {
+                let v6: u32 = Kernel.call_printk_4(Kernel.addr_str_70(), 4u32)
+                Kernel.call_acpi_enable_wakeup_devices(4u8)
+                let v7: u32 = Kernel.call_acpi_enter_sleep_state_prep(4u8)
+                let v8: bool = Kernel.read_i1(Kernel.addr_nvs_nosave())
+                if v8 { continue(12, 5) } else { continue(9, 5) }
+            }
+            9 => {
+                v10_error = Kernel.call_suspend_nvs_alloc()
+                let v11: bool = v10_error == 0u32
+                if v11 { continue(12, 9) } else { continue(18, 9) }
+            }
+            12 => {
+                let v13: bool = v0_stage == 4u32
+                if v13 { continue(14, 12) } else { continue(17, 12) }
+            }
+            14 => {
+                let v15: u32 = Kernel.read_i32(Kernel.addr_pm_suspend_global_flags())
+                let v16: u32 = v15 | 1u32
+                Kernel.write_i32(v16, Kernel.addr_pm_suspend_global_flags())
+                continue(17, 14)
+            }
+            17 => {
+                Kernel.write_i32(4u32, Kernel.addr_acpi_target_sleep_state())
+                Kernel.call_acpi_scan_lock_acquire()
+                continue(18, 17)
+            }
+            18 => {
+                let t19: u32 = match prev { 17 => 0u32, 9 => v10_error, _ => 0 }
+                let v19: u32 = t19
+                return v19
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_acpi_hibernation_enter() -> u32 needs { Kernel } {
+    let v1_status: u32 = Kernel.call_acpi_enter_sleep_state(4u8)
+    let v2: u32 = Kernel.call_acpi_leave_sleep_state_prep(4u8)
+    let v3: bool = v1_status == 0u32
+    let v4: u32 = if v3 { 0u32 } else { 4294967282u32 }
+    return v4
+}
+
+@overflow(wrap)
+pub fn k_acpi_hibernation_leave() needs { Kernel } {
+    let v5: u64 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                let v1: u32 = Kernel.read_i32(Kernel.addr_pm_suspend_global_flags())
+                let v2: u32 = v1 | 2u32
+                Kernel.write_i32(v2, Kernel.addr_pm_suspend_global_flags())
+                let v3: u32 = Kernel.call_acpi_enable()
+                let v4: u32 = Kernel.call_acpi_leave_sleep_state_prep(4u8)
+                v5 = Kernel.read_ptr(Kernel.addr_facs())
+                let v6: bool = v5 == Kernel.const_null()
+                if v6 { continue(15, 0) } else { continue(7, 0) }
+            }
+            7 => {
+                let v8: u64 = Kernel.read_i64_2(Kernel.addr_s4_hardware_signature())
+                let v9: u64 = Kernel.offset_i8(v5, 8u64)
+                let v10: u32 = Kernel.read_i32_3(v9)
+                let v11: u64 = v10.to_u64()
+                let v12: bool = v8 == v11
+                if v12 { continue(15, 7) } else { continue(13, 7) }
+            }
+            13 => {
+                let v14: u32 = Kernel.call_printk_2(Kernel.addr_str_80())
+                continue(15, 13)
+            }
+            15 => {
+                Kernel.call_suspend_nvs_restore_2()
+                Kernel.call_acpi_ec_unblock_transactions_2()
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_acpi_pm_thaw() needs { Kernel } {
+    Kernel.call_acpi_ec_unblock_transactions_2()
+    let v1: u32 = Kernel.call_acpi_enable_all_runtime_gpes()
+    return
+}
+
+@overflow(wrap)
+pub fn k_acpi_hibernation_begin(v0_stage: u32) -> u32 needs { Kernel } {
+    let v4_error: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: bool = Kernel.read_i1(Kernel.addr_nvs_nosave())
+                if v2 { continue(6, 1) } else { continue(3, 1) }
+            }
+            3 => {
+                v4_error = Kernel.call_suspend_nvs_alloc()
+                let v5: bool = v4_error == 0u32
+                if v5 { continue(6, 3) } else { continue(16, 3) }
+            }
+            6 => {
+                let v7: bool = v0_stage == 4u32
+                if v7 { continue(8, 6) } else { continue(11, 6) }
+            }
+            8 => {
+                let v9: u32 = Kernel.read_i32(Kernel.addr_pm_suspend_global_flags())
+                let v10: u32 = v9 | 1u32
+                Kernel.write_i32(v10, Kernel.addr_pm_suspend_global_flags())
+                continue(11, 8)
+            }
+            11 => {
+                Kernel.write_i32(4u32, Kernel.addr_acpi_target_sleep_state())
+                let v12: u32 = Kernel.call_acpi_execute_simple_method(Kernel.const_null(), Kernel.addr_str_67(), 4u64)
+                match v12 {
+                    5 => continue(15, 11)
+                    0 => continue(15, 11)
+                    _ => continue(13, 11)
+                }
+            }
+            13 => {
+                let v14: u32 = Kernel.call_printk_2(Kernel.addr_str_68())
+                continue(15, 13)
+            }
+            15 => {
+                Kernel.call_acpi_scan_lock_acquire()
+                continue(16, 15)
+            }
+            16 => {
+                let t17: u32 = match prev { 15 => 0u32, 3 => v4_error, _ => 0 }
+                let v17: u32 = t17
+                return v17
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_tts_notify_reboot(v0: u64, v1: u64, v2: u64) -> u32 needs { Kernel } {
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                let v4: u32 = Kernel.call_acpi_execute_simple_method(Kernel.const_null(), Kernel.addr_str_67(), 5u64)
+                match v4 {
+                    5 => continue(7, 3)
+                    0 => continue(7, 3)
+                    _ => continue(5, 3)
+                }
+            }
+            5 => {
+                let v6: u32 = Kernel.call_printk_2(Kernel.addr_str_68())
+                continue(7, 5)
+            }
+            7 => {
+                return 0u32
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: GPL-2.0
+// Basic framing protocol for STM devices.
+// Copyright (c) 2018, Intel Corporation.
+// drivers/hwtracing/stm/p_basic.c
+
+namespace unit_8d8e8b5c95fab754
+
+extern service Kernel {
+    fn addr_basic_pdrv() -> u64 = "bk_addr_basic_pdrv"
+    fn call_stm_register_protocol(a0: u64) -> u32 = "bk_call_stm_register_protocol"
+    fn call_stm_unregister_protocol(a0: u64) = "bk_call_stm_unregister_protocol"
+    fn stack_i8(a0: u32) -> u64 = "bk_stack_i8"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn read_i32_2(a0: u64) -> u32 = "bk_read_i32_2"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+    fn call_stm_data_write(a0: u64, a1: u32, a2: u32, a3: bool, a4: u64, a5: u64) -> u64 = "bk_call_stm_data_write"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn call_indirect(a0: u64, a1: u64, a2: u32, a3: u32, a4: u32, a5: u32, a6: u32, a7: u64) -> u64 = "bk_call_indirect"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+}
+
+pub const init_unique_id_addressable_init_module_362: str = "init_module"
+pub const init_unique_id_addressable_cleanup_module_363: str = "cleanup_module"
+pub const init_unique_id_modinfo_364: str = "license=GPL v2\x00"
+pub const init_unique_id_modinfo_365: str = "description=Basic STM framing protocol driver\x00"
+pub const init_unique_id_modinfo_366: str = "author=Alexander Shishkin <alexander.shishkin@linux.intel.com>\x00"
+pub const init_basic_pdrv: (str, str, str, u64, u64, u64, u64, u64) = ("__this_module", ".str", "basic_write", 0, 0, 0, 0, 0)
+pub const init_str: str = "p_basic\x00"
+
+@overflow(wrap)
+pub fn k_init_module() -> u32 needs { Kernel } {
+    let v1: u32 = Kernel.call_stm_register_protocol(Kernel.addr_basic_pdrv())
+    return v1
+}
+
+@overflow(wrap)
+pub fn k_cleanup_module() needs { Kernel } {
+    Kernel.call_stm_unregister_protocol(Kernel.addr_basic_pdrv())
+    return
+}
+
+@overflow(wrap)
+pub fn k_basic_write(v0_data: u64, v1_output: u64, v2_chan: u32, v3_buf: u64, v4_count: u64, v5: u64) -> u64 needs { Kernel } {
+    let v7: u64 = 0
+    let v10_c: u32 = 0
+    let v12_m: u32 = 0
+    let v13_sz: u64 = 0
+    loop (pc: u32 = 6, prev: u32 = 6) {
+        match pc {
+            6 => {
+                v7 = Kernel.stack_i8(1u32)
+                let v8: u64 = Kernel.offset_i8(v1_output, 8u64)
+                let v9: u32 = Kernel.read_i32(v8)
+                v10_c = v9 + v2_chan
+                let v11: u64 = Kernel.offset_i8(v1_output, 4u64)
+                v12_m = Kernel.read_i32_2(v11)
+                Kernel.call_llvm_lifetime_start_p0(1u64, v7)
+                Kernel.write_i8(0u8, v7)
+                v13_sz = Kernel.call_stm_data_write(v0_data, v12_m, v10_c, true, v3_buf, v4_count)
+                let v14: bool = v13_sz.to_i64() > 0u64.to_i64()
+                if v14 { continue(15, 6) } else { continue(19, 6) }
+            }
+            15 => {
+                let v16: u64 = Kernel.offset_i8(v0_data, 40u64)
+                let v17: u64 = Kernel.read_ptr(v16)
+                let v18: u64 = Kernel.call_indirect(v17, v0_data, v12_m, v10_c, 1u32, 0u32, 0u32, v7)
+                continue(19, 15)
+            }
+            19 => {
+                Kernel.call_llvm_lifetime_end_p0(1u64, v7)
+                return v13_sz
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

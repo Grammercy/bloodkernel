@@ -1,0 +1,3586 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// lib/btree.c	- Simple In-memory B+Tree
+//
+// Copyright (c) 2007-2008 Joern Engel <joern@purestorage.com>
+// Bits and pieces stolen from Peter Zijlstra's code, which is
+// Copyright 2007, Red Hat Inc. Peter Zijlstra
+//
+// see http://programming.kicks-ass.net/kernel-patches/vma_lookup/btree.patch
+//
+// A relatively simple B+Tree implementation.  I have written it as a learning
+// exercise to understand how B+Trees work.  Turned out to be useful as well.
+//
+// B+Trees can be used similar to Linux radix trees (which don't have anything
+// in common with textbook radix trees, beware).  Prerequisite for them working
+// well is that access to a random tree node is much faster than a large number
+// of operations within each node.
+//
+// Disks have fulfilled the prerequisite for a long time.  More recently DRAM
+// has gained similar properties, as memory access times, when measured in cpu
+// cycles, have increased.  Cacheline sizes have increased as well, which also
+// helps B+Trees.
+//
+// Compared to radix trees, B+Trees are more efficient when dealing with a
+// sparsely populated address space.  Between 25% and 50% of the memory is
+// occupied with valid pointers.  When densely populated, radix trees contain
+// ~98% pointers - hard to beat.  Very sparse radix trees contain only ~2%
+// pointers.
+//
+// This particular implementation stores pointers identified by a long value.
+// Storing NULL pointers is illegal, lookup will return NULL when no entry
+// was found.
+//
+// A tricks was used that is not commonly found in textbooks.  The lowest
+// values are to the right, not to the left.  All used slots within a node
+// are on the left, all unused slots contain NUL values.  Most operations
+// simply loop once over all slots and terminate on the first NUL.
+// lib/btree.c
+
+namespace unit_de44a1131ddeb021
+
+pub const text_asm_1_ud2_pushsection_bug_table_: str = "1:\t ud2 \n.pushsection __bug_table,\x22aw\x22\n\t912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n\t2:\n\t\t.long 1b - .\t# bug_entry::bug_addr\n\t.long $${0:c} - .\t# bug_entry::format\n\t.long $${1:c} - .\t# bug_entry::file\n\t.word $${2:c}\t# bug_entry::line\n\t.word $${3:c}\t# bug_entry::flags\n\t.org 2b + $${4:c}\n.popsection\n"
+
+extern service Kernel {
+    fn addr_btree_cachep() -> u64 = "bk_addr_btree_cachep"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn call_kmem_cache_alloc_noprof(a0: u64, a1: u32) -> u64 = "bk_call_kmem_cache_alloc_noprof"
+    fn call_kmem_cache_free(a0: u64, a1: u64) = "bk_call_kmem_cache_free"
+    fn const_null() -> u64 = "bk_const_null"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn addr_btree_alloc() -> u64 = "bk_addr_btree_alloc"
+    fn addr_btree_free() -> u64 = "bk_addr_btree_free"
+    fn call_mempool_create_node_noprof(a0: u32, a1: u64, a2: u64, a3: u64, a4: u32, a5: u32) -> u64 = "bk_call_mempool_create_node_noprof"
+    fn call_mempool_free(a0: u64, a1: u64) = "bk_call_mempool_free"
+    fn call_mempool_destroy(a0: u64) = "bk_call_mempool_destroy"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn read_i32_2(a0: u64) -> u32 = "bk_read_i32_2"
+    fn op_sext_i64(a0: u32) -> u64 = "bk_op_sext_i64"
+    fn offset_i64(a0: u64, a1: u64) -> u64 = "bk_offset_i64"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn op_inttoptr_ptr(a0: u64) -> u64 = "bk_op_inttoptr_ptr"
+    fn const_poison() -> u64 = "bk_const_poison"
+    fn write_i64(a0: u64, a1: u64) = "bk_write_i64"
+    fn op_ptrtoint_i64(a0: u64) -> u64 = "bk_op_ptrtoint_i64"
+    fn stack_2_x_i64(a0: u32) -> u64 = "bk_stack_2_x_i64"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn call_llvm_memset_p0_i64(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64"
+    fn call_llvm_memcpy_p0_p0_i64(a0: u64, a1: u64, a2: u64, a3: bool) = "bk_call_llvm_memcpy_p0_p0_i64"
+    fn write_i64_2(a0: u64, a1: u64) = "bk_write_i64_2"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn addr_str_1() -> u64 = "bk_addr_str_1"
+    fn asm_1_ud2_pushsection_bug_table_(a0: u64, a1: u64, a2: u32, a3: u32, a4: u64) = "bk_asm_1_ud2_pushsection_bug_table_"
+    fn call_btree_insert_level(a0: u64, a1: u64, a2: u64, a3: u64, a4: u32, a5: u32) -> u32 = "bk_call_btree_insert_level"
+    fn call_mempool_alloc_noprof(a0: u64, a1: u32) -> u64 = "bk_call_mempool_alloc_noprof"
+    fn call_llvm_memset_p0_i64_2(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64_2"
+    fn call_find_level(a0: u64, a1: u64, a2: u64, a3: u32) -> u64 = "bk_call_find_level"
+    fn op_sdiv_i32(a0: u32, a1: u32) -> u32 = "bk_op_sdiv_i32"
+    fn call_mempool_free_2(a0: u64, a1: u64) = "bk_call_mempool_free_2"
+    fn call_llvm_memset_p0_i64_3(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64_3"
+    fn call_btree_remove_level(a0: u64, a1: u64, a2: u64, a3: u32) -> u64 = "bk_call_btree_remove_level"
+    fn call_merge(a0: u64, a1: u64, a2: u32, a3: u64, a4: u32, a5: u64, a6: u32, a7: u64, a8: u32) = "bk_call_merge"
+    fn call_merge_2(a0: u64, a1: u64, a2: u32, a3: u64, a4: u32, a5: u64, a6: u32, a7: u64, a8: u32) = "bk_call_merge_2"
+    fn call_btree_insert_level_2(a0: u64, a1: u64, a2: u64, a3: u64, a4: u32, a5: u32) -> u32 = "bk_call_btree_insert_level_2"
+    fn call_llvm_memcpy_p0_p0_i64_2(a0: u64, a1: u64, a2: u64, a3: bool) = "bk_call_llvm_memcpy_p0_p0_i64_2"
+    fn call_btree_remove_level_2(a0: u64, a1: u64, a2: u64, a3: u32) -> u64 = "bk_call_btree_remove_level_2"
+    fn call_indirect(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) = "bk_call_indirect"
+    fn call_indirect_2(a0: u64, a1: u64, a2: u64, a3: u32, a4: u64) = "bk_call_indirect_2"
+    fn call_indirect_3(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64) = "bk_call_indirect_3"
+    fn addr_empty() -> u64 = "bk_addr_empty"
+    fn call_btree_for_each(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u32, a7: u32, a8: u64) -> u64 = "bk_call_btree_for_each"
+    fn call_indirect_4(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64) = "bk_call_indirect_4"
+    fn call_kmem_cache_destroy(a0: u64) = "bk_call_kmem_cache_destroy"
+    fn stack_struct_kmem_cache_args(a0: u32) -> u64 = "bk_stack_struct_kmem_cache_args"
+    fn call_llvm_memset_p0_i64_4(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64_4"
+    fn addr_str_2() -> u64 = "bk_addr_str_2"
+    fn call_kmem_cache_create_args(a0: u64, a1: u32, a2: u64, a3: u32) -> u64 = "bk_call_kmem_cache_create_args"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const module_asm_0: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_btree_geo32: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad btree_geo32 ; .previous"
+pub const module_asm_1: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_btree_geo64: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad btree_geo64 ; .previous"
+pub const module_asm_2: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_btree_geo128: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad btree_geo128 ; .previous"
+pub const module_asm_3: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_btree_alloc: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad btree_alloc ; .previous"
+pub const module_asm_4: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_btree_free: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad btree_free ; .previous"
+pub const module_asm_5: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_btree_init_mempool: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad btree_init_mempool ; .previous"
+pub const module_asm_6: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_btree_init: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad btree_init ; .previous"
+pub const module_asm_7: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_btree_destroy: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad btree_destroy ; .previous"
+pub const module_asm_8: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_btree_last: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad btree_last ; .previous"
+pub const module_asm_9: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_btree_lookup: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad btree_lookup ; .previous"
+pub const module_asm_10: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_btree_update: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad btree_update ; .previous"
+pub const module_asm_11: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_btree_get_prev: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad btree_get_prev ; .previous"
+pub const module_asm_12: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_btree_insert: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad btree_insert ; .previous"
+pub const module_asm_13: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_btree_remove: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad btree_remove ; .previous"
+pub const module_asm_14: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_btree_merge: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad btree_merge ; .previous"
+pub const module_asm_15: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_visitorl: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad visitorl ; .previous"
+pub const module_asm_16: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_visitor32: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad visitor32 ; .previous"
+pub const module_asm_17: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_visitor64: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad visitor64 ; .previous"
+pub const module_asm_18: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_visitor128: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad visitor128 ; .previous"
+pub const module_asm_19: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_btree_visitor: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad btree_visitor ; .previous"
+pub const module_asm_20: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_btree_grim_visitor: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad btree_grim_visitor ; .previous"
+pub const module_asm_21: str = ".section\t\x22.initcall6.init\x22, \x22a\x22\t\t"
+pub const module_asm_22: str = "__initcall__kmod_btree__422_791_btree_module_init6:\t\t\t"
+pub const module_asm_23: str = ".long\tbtree_module_init - .\t"
+pub const module_asm_24: str = ".previous\t\t\t\t\t"
+pub fn init_btree_geo32() -> Vec<u32> { [1, 8, 8] }
+pub const init_unique_id_addressable_btree_geo32_401: str = "btree_geo32"
+pub fn init_btree_geo64() -> Vec<u32> { [1, 8, 8] }
+pub const init_unique_id_addressable_btree_geo64_402: str = "btree_geo64"
+pub fn init_btree_geo128() -> Vec<u32> { [2, 5, 10] }
+pub const init_unique_id_addressable_btree_geo128_403: str = "btree_geo128"
+pub const init_btree_cachep: u64 = 0
+pub const init_unique_id_addressable_btree_alloc_404: str = "btree_alloc"
+pub const init_unique_id_addressable_btree_free_405: str = "btree_free"
+pub const init_unique_id_addressable_btree_init_mempool_406: str = "btree_init_mempool"
+pub const init_unique_id_addressable_btree_init_407: str = "btree_init"
+pub const init_unique_id_addressable_btree_destroy_408: str = "btree_destroy"
+pub const init_unique_id_addressable_btree_last_409: str = "btree_last"
+pub const init_unique_id_addressable_btree_lookup_410: str = "btree_lookup"
+pub const init_unique_id_addressable_btree_update_411: str = "btree_update"
+pub const init_unique_id_addressable_btree_get_prev_412: str = "btree_get_prev"
+pub const init_str: Fill = Fill.zero
+pub const init_str_1: str = "lib/btree.c\x00"
+pub const init_unique_id_addressable_btree_insert_413: str = "btree_insert"
+pub const init_unique_id_addressable_btree_remove_414: str = "btree_remove"
+pub const init_unique_id_addressable_btree_merge_415: str = "btree_merge"
+pub const init_unique_id_addressable_visitorl_416: str = "visitorl"
+pub const init_unique_id_addressable_visitor32_417: str = "visitor32"
+pub const init_unique_id_addressable_visitor64_418: str = "visitor64"
+pub const init_unique_id_addressable_visitor128_419: str = "visitor128"
+pub const init_unique_id_addressable_btree_visitor_420: str = "btree_visitor"
+pub const init_unique_id_addressable_btree_grim_visitor_421: str = "btree_grim_visitor"
+pub const init_unique_id_addressable_btree_module_init_423: str = "btree_module_init"
+pub const init_unique_id_modinfo_424: str = "btree.author=Joern Engel <joern@logfs.org>\x00"
+pub const init_unique_id_modinfo_425: str = "btree.author=Johannes Berg <johannes@sipsolutions.net>\x00"
+pub const init_str_2: str = "btree_node\x00"
+
+@overflow(wrap)
+pub fn k_btree_alloc(v0_gfp_mask: u32, v1: u64) -> u64 needs { Kernel } {
+    let v3: u64 = Kernel.read_ptr(Kernel.addr_btree_cachep())
+    let v4_res: u64 = Kernel.call_kmem_cache_alloc_noprof(v3, v0_gfp_mask)
+    return v4_res
+}
+
+@overflow(wrap)
+pub fn k_btree_free(v0_element: u64, v1: u64) needs { Kernel } {
+    let v3: u64 = Kernel.read_ptr(Kernel.addr_btree_cachep())
+    Kernel.call_kmem_cache_free(v3, v0_element)
+    return
+}
+
+@overflow(wrap)
+pub fn k_btree_init_mempool(v0_head: u64, v1_mempool: u64) needs { Kernel } {
+    Kernel.write_ptr(Kernel.const_null(), v0_head)
+    let v3: u64 = Kernel.offset_i8(v0_head, 16u64)
+    Kernel.write_i32(0u32, v3)
+    let v4: u64 = Kernel.offset_i8(v0_head, 8u64)
+    Kernel.write_ptr(v1_mempool, v4)
+    return
+}
+
+@overflow(wrap)
+pub fn k_btree_init(v0_head: u64) -> u32 needs { Kernel } {
+    Kernel.write_ptr(Kernel.const_null(), v0_head)
+    let v2: u64 = Kernel.offset_i8(v0_head, 16u64)
+    Kernel.write_i32(0u32, v2)
+    let v3_res: u64 = Kernel.call_mempool_create_node_noprof(0u32, Kernel.addr_btree_alloc(), Kernel.addr_btree_free(), Kernel.const_null(), 3264u32, 4294967295u32)
+    let v4: u64 = Kernel.offset_i8(v0_head, 8u64)
+    Kernel.write_ptr(v3_res, v4)
+    let v5: bool = v3_res == Kernel.const_null()
+    let v6: u32 = if v5 { 4294967284u32 } else { 0u32 }
+    return v6
+}
+
+@overflow(wrap)
+pub fn k_btree_destroy(v0_head: u64) needs { Kernel } {
+    let v2: u64 = Kernel.read_ptr(v0_head)
+    let v3: u64 = Kernel.offset_i8(v0_head, 8u64)
+    let v4: u64 = Kernel.read_ptr(v3)
+    Kernel.call_mempool_free(v2, v4)
+    let v5: u64 = Kernel.read_ptr(v3)
+    Kernel.call_mempool_destroy(v5)
+    Kernel.write_ptr(Kernel.const_null(), v3)
+    return
+}
+
+@overflow(wrap)
+pub fn k_btree_last(v0_head: u64, v1_geo: u64, v2_key: u64) -> u64 needs { Kernel } {
+    let v5_height: u32 = 0
+    let v6_node: u64 = 0
+    let v13: u64 = 0
+    let v15: u32 = 0
+    let v16: u32 = 0
+    let v25_node: u64 = 0
+    let v26_height: u32 = 0
+    let v27: u32 = 0
+    let v30: u64 = 0
+    let v31: u32 = 0
+    let v32: u64 = 0
+    let v60_node: u64 = 0
+    let v61_height: u32 = 0
+    let v65: u64 = 0
+    let v66: u32 = 0
+    let v67: u64 = 0
+    let v70: u64 = 0
+    let v73: u64 = 0
+    let v92: u64 = 0
+    let v93: u64 = 0
+    let v96: u64 = 0
+    let v105: u64 = 0
+    let v106: u64 = 0
+    let v114: u64 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                let v4: u64 = Kernel.offset_i8(v0_head, 16u64)
+                v5_height = Kernel.read_i32(v4)
+                v6_node = Kernel.read_ptr(v0_head)
+                let v7: bool = v5_height == 0u32
+                if v7 { continue(115, 3) } else { continue(8, 3) }
+            }
+            8 => {
+                let v9: bool = v5_height.to_i32() > 1u32.to_i32()
+                if v9 { continue(10, 8) } else { continue(64, 8) }
+            }
+            10 => {
+                let v11: u64 = Kernel.offset_i8(v1_geo, 8u64)
+                let v12: u32 = Kernel.read_i32_2(v11)
+                v13 = Kernel.op_sext_i64(v12)
+                let v14: u32 = v5_height + 7u32
+                v15 = v5_height + 4294967294u32
+                v16 = v14 & 7u32
+                let v17: u32 = v5_height & 7u32
+                let v18: bool = v17 == 1u32
+                if v18 { continue(29, 10) } else { continue(19, 10) }
+            }
+            19 => {
+                let t20: u64 = match prev { 19 => v25_node, 10 => v6_node, _ => 0 }
+                let t21: u32 = match prev { 19 => v26_height, 10 => v5_height, _ => 0 }
+                let t22: u32 = match prev { 19 => v27, 10 => 0u32, _ => 0 }
+                let v20_node: u64 = t20
+                let v21_height: u32 = t21
+                let v22: u32 = t22
+                let v23: u64 = Kernel.offset_i64(v20_node, v13)
+                let v24: u64 = Kernel.read_i64(v23)
+                v25_node = Kernel.op_inttoptr_ptr(v24)
+                v26_height = v21_height + 4294967295u32
+                v27 = v22 + 1u32
+                let v28: bool = v27 == v16
+                if v28 { continue(29, 19) } else { continue(19, 19) }
+            }
+            29 => {
+                let t30: u64 = match prev { 10 => v6_node, 19 => v25_node, _ => 0 }
+                let t31: u32 = match prev { 10 => v5_height, 19 => v26_height, _ => 0 }
+                let t32: u64 = match prev { 10 => Kernel.const_poison(), 19 => v25_node, _ => 0 }
+                v30 = t30
+                v31 = t31
+                v32 = t32
+                let v33: bool = v15 < 7u32
+                if v33 { continue(64, 29) } else { continue(34, 29) }
+            }
+            34 => {
+                let t35: u64 = match prev { 34 => v60_node, 29 => v30, _ => 0 }
+                let t36: u32 = match prev { 34 => v61_height, 29 => v31, _ => 0 }
+                let v35_node: u64 = t35
+                let v36_height: u32 = t36
+                let v37: u64 = Kernel.offset_i64(v35_node, v13)
+                let v38: u64 = Kernel.read_i64(v37)
+                let v39_node: u64 = Kernel.op_inttoptr_ptr(v38)
+                let v40: u64 = Kernel.offset_i64(v39_node, v13)
+                let v41: u64 = Kernel.read_i64(v40)
+                let v42_node: u64 = Kernel.op_inttoptr_ptr(v41)
+                let v43: u64 = Kernel.offset_i64(v42_node, v13)
+                let v44: u64 = Kernel.read_i64(v43)
+                let v45_node: u64 = Kernel.op_inttoptr_ptr(v44)
+                let v46: u64 = Kernel.offset_i64(v45_node, v13)
+                let v47: u64 = Kernel.read_i64(v46)
+                let v48_node: u64 = Kernel.op_inttoptr_ptr(v47)
+                let v49: u64 = Kernel.offset_i64(v48_node, v13)
+                let v50: u64 = Kernel.read_i64(v49)
+                let v51_node: u64 = Kernel.op_inttoptr_ptr(v50)
+                let v52: u64 = Kernel.offset_i64(v51_node, v13)
+                let v53: u64 = Kernel.read_i64(v52)
+                let v54_node: u64 = Kernel.op_inttoptr_ptr(v53)
+                let v55: u64 = Kernel.offset_i64(v54_node, v13)
+                let v56: u64 = Kernel.read_i64(v55)
+                let v57_node: u64 = Kernel.op_inttoptr_ptr(v56)
+                let v58: u64 = Kernel.offset_i64(v57_node, v13)
+                let v59: u64 = Kernel.read_i64(v58)
+                v60_node = Kernel.op_inttoptr_ptr(v59)
+                v61_height = v36_height + 4294967288u32
+                let v62: u32 = v36_height + 4294967286u32
+                let v63: bool = v62 < 4294967293u32
+                if v63 { continue(34, 34) } else { continue(64, 34) }
+            }
+            64 => {
+                let t65: u64 = match prev { 8 => v6_node, 29 => v32, 34 => v60_node, _ => 0 }
+                v65 = t65
+                v66 = Kernel.read_i32_2(v1_geo)
+                v67 = Kernel.op_sext_i64(v66)
+                let v68: bool = v66 == 0u32
+                if v68 { continue(108, 64) } else { continue(69, 64) }
+            }
+            69 => {
+                v70 = v67 & 3u64
+                let v71: bool = v66 < 4u32
+                if v71 { continue(95, 69) } else { continue(72, 69) }
+            }
+            72 => {
+                v73 = v67 & 18446744073709551612u64
+                continue(74, 72)
+            }
+            74 => {
+                let t75: u64 = match prev { 72 => 0u64, 74 => v92, _ => 0 }
+                let t76: u64 = match prev { 72 => 0u64, 74 => v93, _ => 0 }
+                let v75: u64 = t75
+                let v76: u64 = t76
+                let v77: u64 = Kernel.offset_i64(v65, v75)
+                let v78: u64 = Kernel.read_i64(v77)
+                let v79: u64 = Kernel.offset_i64(v2_key, v75)
+                Kernel.write_i64(v78, v79)
+                let v80: u64 = v75 | 1u64
+                let v81: u64 = Kernel.offset_i64(v65, v80)
+                let v82: u64 = Kernel.read_i64(v81)
+                let v83: u64 = Kernel.offset_i64(v2_key, v80)
+                Kernel.write_i64(v82, v83)
+                let v84: u64 = v75 | 2u64
+                let v85: u64 = Kernel.offset_i64(v65, v84)
+                let v86: u64 = Kernel.read_i64(v85)
+                let v87: u64 = Kernel.offset_i64(v2_key, v84)
+                Kernel.write_i64(v86, v87)
+                let v88: u64 = v75 | 3u64
+                let v89: u64 = Kernel.offset_i64(v65, v88)
+                let v90: u64 = Kernel.read_i64(v89)
+                let v91: u64 = Kernel.offset_i64(v2_key, v88)
+                Kernel.write_i64(v90, v91)
+                v92 = v75 + 4u64
+                v93 = v76 + 4u64
+                let v94: bool = v93 == v73
+                if v94 { continue(95, 74) } else { continue(74, 74) }
+            }
+            95 => {
+                let t96: u64 = match prev { 69 => 0u64, 74 => v92, _ => 0 }
+                v96 = t96
+                let v97: u32 = v66 & 3u32
+                let v98: bool = v97 == 0u32
+                if v98 { continue(108, 95) } else { continue(99, 95) }
+            }
+            99 => {
+                let t100: u64 = match prev { 99 => v105, 95 => v96, _ => 0 }
+                let t101: u64 = match prev { 99 => v106, 95 => 0u64, _ => 0 }
+                let v100: u64 = t100
+                let v101: u64 = t101
+                let v102: u64 = Kernel.offset_i64(v65, v100)
+                let v103: u64 = Kernel.read_i64(v102)
+                let v104: u64 = Kernel.offset_i64(v2_key, v100)
+                Kernel.write_i64(v103, v104)
+                v105 = v100 + 1u64
+                v106 = v101 + 1u64
+                let v107: bool = v106 == v70
+                if v107 { continue(108, 99) } else { continue(99, 99) }
+            }
+            108 => {
+                let v109: u64 = Kernel.offset_i8(v1_geo, 8u64)
+                let v110: u32 = Kernel.read_i32_2(v109)
+                let v111: u64 = Kernel.op_sext_i64(v110)
+                let v112: u64 = Kernel.offset_i64(v65, v111)
+                let v113: u64 = Kernel.read_i64(v112)
+                v114 = Kernel.op_inttoptr_ptr(v113)
+                continue(115, 108)
+            }
+            115 => {
+                let t116: u64 = match prev { 108 => v114, 3 => Kernel.const_null(), _ => 0 }
+                let v116: u64 = t116
+                return v116
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_btree_lookup(v0_head: u64, v1_geo: u64, v2_key: u64) -> u64 needs { Kernel } {
+    let v5: u32 = 0
+    let v6: u64 = 0
+    let v9: u64 = 0
+    let v13: u32 = 0
+    let v14: bool = false
+    let v15: u64 = 0
+    let v17: u64 = 0
+    let v18: u32 = 0
+    let v20: u32 = 0
+    let v21: u64 = 0
+    let v22: bool = false
+    let v24: u64 = 0
+    let v25: u32 = 0
+    let v28: u64 = 0
+    let v30: u64 = 0
+    let v33: u64 = 0
+    let v35: u64 = 0
+    let v37: u64 = 0
+    let v42: u64 = 0
+    let v45: u32 = 0
+    let v52: u64 = 0
+    let v55: u64 = 0
+    let v56: u32 = 0
+    let v59_node: u64 = 0
+    let v63: u32 = 0
+    let v66: u32 = 0
+    let v67: u64 = 0
+    let v68: bool = false
+    let v69: u64 = 0
+    let v71_i: u64 = 0
+    let v72: u32 = 0
+    let v75: u64 = 0
+    let v77: u64 = 0
+    let v80: u64 = 0
+    let v93: u64 = 0
+    let v95_i: u64 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                let v4: u64 = Kernel.offset_i8(v0_head, 16u64)
+                v5 = Kernel.read_i32(v4)
+                v6 = Kernel.read_ptr(v0_head)
+                let v7: bool = v5 == 0u32
+                if v7 { continue(97, 3) } else { continue(8, 3) }
+            }
+            8 => {
+                v9 = Kernel.offset_i8(v1_geo, 8u64)
+                let v10: bool = v5.to_i32() > 1u32.to_i32()
+                if v10 { continue(11, 8) } else { continue(58, 8) }
+            }
+            11 => {
+                let v12: u64 = Kernel.offset_i8(v1_geo, 4u64)
+                v13 = Kernel.read_i32_2(v12)
+                v14 = v13.to_i32() > 0u32.to_i32()
+                v15 = v13.to_u64()
+                continue(16, 11)
+            }
+            16 => {
+                let t17: u64 = match prev { 11 => v6, 54 => v55, _ => 0 }
+                let t18: u32 = match prev { 11 => v5, 54 => v56, _ => 0 }
+                v17 = t17
+                v18 = t18
+                if v14 { continue(19, 16) } else { continue(44, 16) }
+            }
+            19 => {
+                v20 = Kernel.read_i32_2(v1_geo)
+                v21 = Kernel.op_sext_i64(v20)
+                v22 = v20 == 0u32
+                continue(23, 19)
+            }
+            23 => {
+                let t24: u64 = match prev { 19 => 0u64, 41 => v42, _ => 0 }
+                v24 = t24
+                v25 = v24.to_u32()
+                let v26: u32 = v20 * v25
+                let v27: u64 = Kernel.op_sext_i64(v26)
+                v28 = Kernel.offset_i64(v17, v27)
+                if v22 { continue(44, 23) } else { continue(32, 23) }
+            }
+            29 => {
+                v30 = v33 + 1u64
+                let v31: bool = v30 == v21
+                if v31 { continue(44, 29) } else { continue(32, 29) }
+            }
+            32 => {
+                let t33: u64 = match prev { 29 => v30, 23 => 0u64, _ => 0 }
+                v33 = t33
+                let v34: u64 = Kernel.offset_i64(v28, v33)
+                v35 = Kernel.read_i64(v34)
+                let v36: u64 = Kernel.offset_i64(v2_key, v33)
+                v37 = Kernel.read_i64(v36)
+                let v38: bool = v35 < v37
+                if v38 { continue(44, 32) } else { continue(39, 32) }
+            }
+            39 => {
+                let v40: bool = v35 > v37
+                if v40 { continue(41, 39) } else { continue(29, 39) }
+            }
+            41 => {
+                v42 = v24 + 1u64
+                let v43: bool = v42 == v15
+                if v43 { continue(97, 41) } else { continue(23, 41) }
+            }
+            44 => {
+                let t45: u32 = match prev { 16 => 0u32, 29 => v25, 32 => v25, 23 => v25, _ => 0 }
+                v45 = t45
+                let v46: bool = v45 == v13
+                if v46 { continue(97, 44) } else { continue(47, 44) }
+            }
+            47 => {
+                let v48: u32 = Kernel.read_i32_2(v9)
+                let v49: u32 = v48 + v45
+                let v50: u64 = Kernel.op_sext_i64(v49)
+                let v51: u64 = Kernel.offset_i64(v17, v50)
+                v52 = Kernel.read_i64(v51)
+                let v53: bool = v52 == 0u64
+                if v53 { continue(97, 47) } else { continue(54, 47) }
+            }
+            54 => {
+                v55 = Kernel.op_inttoptr_ptr(v52)
+                v56 = v18 + 4294967295u32
+                let v57: bool = v18.to_i32() > 2u32.to_i32()
+                if v57 { continue(16, 54) } else { continue(58, 54) }
+            }
+            58 => {
+                let t59: u64 = match prev { 8 => v6, 54 => v55, _ => 0 }
+                v59_node = t59
+                let v60: bool = v59_node == Kernel.const_null()
+                if v60 { continue(97, 58) } else { continue(61, 58) }
+            }
+            61 => {
+                let v62: u64 = Kernel.offset_i8(v1_geo, 4u64)
+                v63 = Kernel.read_i32_2(v62)
+                let v64: bool = v63.to_i32() > 0u32.to_i32()
+                if v64 { continue(65, 61) } else { continue(97, 61) }
+            }
+            65 => {
+                v66 = Kernel.read_i32_2(v1_geo)
+                v67 = Kernel.op_sext_i64(v66)
+                v68 = v66 == 0u32
+                v69 = v63.to_u64()
+                continue(70, 65)
+            }
+            70 => {
+                let t71: u64 = match prev { 65 => 0u64, 94 => v95_i, _ => 0 }
+                v71_i = t71
+                v72 = v71_i.to_u32()
+                let v73: u32 = v66 * v72
+                let v74: u64 = Kernel.op_sext_i64(v73)
+                v75 = Kernel.offset_i64(v59_node, v74)
+                if v68 { continue(86, 70) } else { continue(79, 70) }
+            }
+            76 => {
+                v77 = v80 + 1u64
+                let v78: bool = v77 == v67
+                if v78 { continue(86, 76) } else { continue(79, 76) }
+            }
+            79 => {
+                let t80: u64 = match prev { 76 => v77, 70 => 0u64, _ => 0 }
+                v80 = t80
+                let v81: u64 = Kernel.offset_i64(v75, v80)
+                let v82: u64 = Kernel.read_i64(v81)
+                let v83: u64 = Kernel.offset_i64(v2_key, v80)
+                let v84: u64 = Kernel.read_i64(v83)
+                let v85: bool = v82 == v84
+                if v85 { continue(76, 79) } else { continue(94, 79) }
+            }
+            86 => {
+                let t87: u32 = match prev { 76 => v72, 70 => 0u32, _ => 0 }
+                let v87: u32 = t87
+                let v88: u32 = Kernel.read_i32_2(v9)
+                let v89: u32 = v88 + v87
+                let v90: u64 = Kernel.op_sext_i64(v89)
+                let v91: u64 = Kernel.offset_i64(v59_node, v90)
+                let v92: u64 = Kernel.read_i64(v91)
+                v93 = Kernel.op_inttoptr_ptr(v92)
+                continue(97, 86)
+            }
+            94 => {
+                v95_i = v71_i + 1u64
+                let v96: bool = v95_i == v69
+                if v96 { continue(97, 94) } else { continue(70, 94) }
+            }
+            97 => {
+                let t98: u64 = match prev { 86 => v93, 58 => Kernel.const_null(), 3 => Kernel.const_null(), 61 => Kernel.const_null(), 94 => Kernel.const_null(), 41 => Kernel.const_null(), 44 => Kernel.const_null(), 47 => Kernel.const_null(), _ => 0 }
+                let v98: u64 = t98
+                return v98
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_btree_update(v0_head: u64, v1_geo: u64, v2_key: u64, v3_val: u64) -> u32 needs { Kernel } {
+    let v6: u32 = 0
+    let v7: u64 = 0
+    let v10: u64 = 0
+    let v14: u32 = 0
+    let v15: bool = false
+    let v16: u64 = 0
+    let v18: u64 = 0
+    let v19: u32 = 0
+    let v21: u32 = 0
+    let v22: u64 = 0
+    let v23: bool = false
+    let v25: u64 = 0
+    let v26: u32 = 0
+    let v29: u64 = 0
+    let v31: u64 = 0
+    let v34: u64 = 0
+    let v36: u64 = 0
+    let v38: u64 = 0
+    let v43: u64 = 0
+    let v46: u32 = 0
+    let v53: u64 = 0
+    let v56: u64 = 0
+    let v57: u32 = 0
+    let v60_node: u64 = 0
+    let v64: u32 = 0
+    let v67: u32 = 0
+    let v68: u64 = 0
+    let v69: bool = false
+    let v70: u64 = 0
+    let v72_i: u64 = 0
+    let v73: u32 = 0
+    let v76: u64 = 0
+    let v78: u64 = 0
+    let v81: u64 = 0
+    let v95_i: u64 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                let v5: u64 = Kernel.offset_i8(v0_head, 16u64)
+                v6 = Kernel.read_i32(v5)
+                v7 = Kernel.read_ptr(v0_head)
+                let v8: bool = v6 == 0u32
+                if v8 { continue(97, 4) } else { continue(9, 4) }
+            }
+            9 => {
+                v10 = Kernel.offset_i8(v1_geo, 8u64)
+                let v11: bool = v6.to_i32() > 1u32.to_i32()
+                if v11 { continue(12, 9) } else { continue(59, 9) }
+            }
+            12 => {
+                let v13: u64 = Kernel.offset_i8(v1_geo, 4u64)
+                v14 = Kernel.read_i32_2(v13)
+                v15 = v14.to_i32() > 0u32.to_i32()
+                v16 = v14.to_u64()
+                continue(17, 12)
+            }
+            17 => {
+                let t18: u64 = match prev { 12 => v7, 55 => v56, _ => 0 }
+                let t19: u32 = match prev { 12 => v6, 55 => v57, _ => 0 }
+                v18 = t18
+                v19 = t19
+                if v15 { continue(20, 17) } else { continue(45, 17) }
+            }
+            20 => {
+                v21 = Kernel.read_i32_2(v1_geo)
+                v22 = Kernel.op_sext_i64(v21)
+                v23 = v21 == 0u32
+                continue(24, 20)
+            }
+            24 => {
+                let t25: u64 = match prev { 20 => 0u64, 42 => v43, _ => 0 }
+                v25 = t25
+                v26 = v25.to_u32()
+                let v27: u32 = v21 * v26
+                let v28: u64 = Kernel.op_sext_i64(v27)
+                v29 = Kernel.offset_i64(v18, v28)
+                if v23 { continue(45, 24) } else { continue(33, 24) }
+            }
+            30 => {
+                v31 = v34 + 1u64
+                let v32: bool = v31 == v22
+                if v32 { continue(45, 30) } else { continue(33, 30) }
+            }
+            33 => {
+                let t34: u64 = match prev { 30 => v31, 24 => 0u64, _ => 0 }
+                v34 = t34
+                let v35: u64 = Kernel.offset_i64(v29, v34)
+                v36 = Kernel.read_i64(v35)
+                let v37: u64 = Kernel.offset_i64(v2_key, v34)
+                v38 = Kernel.read_i64(v37)
+                let v39: bool = v36 < v38
+                if v39 { continue(45, 33) } else { continue(40, 33) }
+            }
+            40 => {
+                let v41: bool = v36 > v38
+                if v41 { continue(42, 40) } else { continue(30, 40) }
+            }
+            42 => {
+                v43 = v25 + 1u64
+                let v44: bool = v43 == v16
+                if v44 { continue(97, 42) } else { continue(24, 42) }
+            }
+            45 => {
+                let t46: u32 = match prev { 17 => 0u32, 30 => v26, 33 => v26, 24 => v26, _ => 0 }
+                v46 = t46
+                let v47: bool = v46 == v14
+                if v47 { continue(97, 45) } else { continue(48, 45) }
+            }
+            48 => {
+                let v49: u32 = Kernel.read_i32_2(v10)
+                let v50: u32 = v49 + v46
+                let v51: u64 = Kernel.op_sext_i64(v50)
+                let v52: u64 = Kernel.offset_i64(v18, v51)
+                v53 = Kernel.read_i64(v52)
+                let v54: bool = v53 == 0u64
+                if v54 { continue(97, 48) } else { continue(55, 48) }
+            }
+            55 => {
+                v56 = Kernel.op_inttoptr_ptr(v53)
+                v57 = v19 + 4294967295u32
+                let v58: bool = v19.to_i32() > 2u32.to_i32()
+                if v58 { continue(17, 55) } else { continue(59, 55) }
+            }
+            59 => {
+                let t60: u64 = match prev { 9 => v7, 55 => v56, _ => 0 }
+                v60_node = t60
+                let v61: bool = v60_node == Kernel.const_null()
+                if v61 { continue(97, 59) } else { continue(62, 59) }
+            }
+            62 => {
+                let v63: u64 = Kernel.offset_i8(v1_geo, 4u64)
+                v64 = Kernel.read_i32_2(v63)
+                let v65: bool = v64.to_i32() > 0u32.to_i32()
+                if v65 { continue(66, 62) } else { continue(97, 62) }
+            }
+            66 => {
+                v67 = Kernel.read_i32_2(v1_geo)
+                v68 = Kernel.op_sext_i64(v67)
+                v69 = v67 == 0u32
+                v70 = v64.to_u64()
+                continue(71, 66)
+            }
+            71 => {
+                let t72: u64 = match prev { 66 => 0u64, 94 => v95_i, _ => 0 }
+                v72_i = t72
+                v73 = v72_i.to_u32()
+                let v74: u32 = v67 * v73
+                let v75: u64 = Kernel.op_sext_i64(v74)
+                v76 = Kernel.offset_i64(v60_node, v75)
+                if v69 { continue(87, 71) } else { continue(80, 71) }
+            }
+            77 => {
+                v78 = v81 + 1u64
+                let v79: bool = v78 == v68
+                if v79 { continue(87, 77) } else { continue(80, 77) }
+            }
+            80 => {
+                let t81: u64 = match prev { 77 => v78, 71 => 0u64, _ => 0 }
+                v81 = t81
+                let v82: u64 = Kernel.offset_i64(v76, v81)
+                let v83: u64 = Kernel.read_i64(v82)
+                let v84: u64 = Kernel.offset_i64(v2_key, v81)
+                let v85: u64 = Kernel.read_i64(v84)
+                let v86: bool = v83 == v85
+                if v86 { continue(77, 80) } else { continue(94, 80) }
+            }
+            87 => {
+                let t88: u32 = match prev { 77 => v73, 71 => 0u32, _ => 0 }
+                let v88: u32 = t88
+                let v89: u64 = Kernel.op_ptrtoint_i64(v3_val)
+                let v90: u32 = Kernel.read_i32_2(v10)
+                let v91: u32 = v90 + v88
+                let v92: u64 = Kernel.op_sext_i64(v91)
+                let v93: u64 = Kernel.offset_i64(v60_node, v92)
+                Kernel.write_i64(v89, v93)
+                continue(97, 87)
+            }
+            94 => {
+                v95_i = v72_i + 1u64
+                let v96: bool = v95_i == v70
+                if v96 { continue(97, 94) } else { continue(71, 94) }
+            }
+            97 => {
+                let t98: u32 = match prev { 87 => 0u32, 59 => 4294967294u32, 4 => 4294967294u32, 62 => 4294967294u32, 94 => 4294967294u32, 42 => 4294967294u32, 45 => 4294967294u32, 48 => 4294967294u32, _ => 0 }
+                let v98: u32 = t98
+                return v98
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_btree_get_prev(v0_head: u64, v1_geo: u64, v2_key: u64) -> u64 needs { Kernel } {
+    let v4: u64 = 0
+    let v5: u32 = 0
+    let v8: u64 = 0
+    let v10: u64 = 0
+    let v13: u64 = 0
+    let v19_height: u32 = 0
+    let v23_node: u64 = 0
+    let v24: bool = false
+    let v25: u64 = 0
+    let v26: u64 = 0
+    let v27: u64 = 0
+    let v28: bool = false
+    let v29: u64 = 0
+    let v30: bool = false
+    let v32: u64 = 0
+    let v39: u64 = 0
+    let v40: u64 = 0
+    let v44: u64 = 0
+    let v54: u64 = 0
+    let v57: u32 = 0
+    let v58: bool = false
+    let v59: u64 = 0
+    let v61_retry_key: u64 = 0
+    let v62: u64 = 0
+    let v63_height: u32 = 0
+    let v65_i: u64 = 0
+    let v66: u32 = 0
+    let v69: u64 = 0
+    let v71: u64 = 0
+    let v74: u64 = 0
+    let v76: u64 = 0
+    let v78: u64 = 0
+    let v83_i: u64 = 0
+    let v86: u32 = 0
+    let v93_node: u64 = 0
+    let v96_node: u64 = 0
+    let v99_retry_key: u64 = 0
+    let v100_height: u32 = 0
+    let v103: u64 = 0
+    let v104: u64 = 0
+    let v107: u32 = 0
+    let v110: u64 = 0
+    let v112_i: u64 = 0
+    let v113: u32 = 0
+    let v116: u64 = 0
+    let v118: u64 = 0
+    let v121: u64 = 0
+    let v123: u64 = 0
+    let v125: u64 = 0
+    let v137: u64 = 0
+    let v140: u64 = 0
+    let v159: u64 = 0
+    let v160: u64 = 0
+    let v163: u64 = 0
+    let v171: u64 = 0
+    let v172: u64 = 0
+    let v180: u64 = 0
+    let v182_i: u64 = 0
+    let v185: u64 = 0
+    let v206: u64 = 0
+    let v207: u64 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                v4 = Kernel.stack_2_x_i64(1u32)
+                Kernel.call_llvm_lifetime_start_p0(16u64, v4)
+                v5 = Kernel.read_i32_2(v1_geo)
+                let v6: bool = v5.to_i32() > 0u32.to_i32()
+                if v6 { continue(7, 3) } else { continue(209, 3) }
+            }
+            7 => {
+                v8 = v5.to_u64()
+                continue(12, 7)
+            }
+            9 => {
+                v10 = v13 + 1u64
+                let v11: bool = v10 == v8
+                if v11 { continue(209, 9) } else { continue(12, 9) }
+            }
+            12 => {
+                let t13: u64 = match prev { 7 => 0u64, 9 => v10, _ => 0 }
+                v13 = t13
+                let v14: u64 = Kernel.offset_i64(v2_key, v13)
+                let v15: u64 = Kernel.read_i64(v14)
+                let v16: bool = v15 == 0u64
+                if v16 { continue(9, 12) } else { continue(17, 12) }
+            }
+            17 => {
+                let v18: u64 = Kernel.offset_i8(v0_head, 16u64)
+                v19_height = Kernel.read_i32(v18)
+                let v20: bool = v19_height == 0u32
+                if v20 { continue(209, 17) } else { continue(21, 17) }
+            }
+            21 => {
+                Kernel.call_llvm_memset_p0_i64(v4, 0u8, 16u64, false)
+                let v22: u64 = v8 << 3u64
+                Kernel.call_llvm_memcpy_p0_p0_i64(v4, v2_key, v22, false)
+                v23_node = Kernel.read_ptr(v0_head)
+                v24 = v19_height.to_i32() > 1u32.to_i32()
+                v25 = Kernel.offset_i8(v1_geo, 4u64)
+                v26 = Kernel.offset_i8(v1_geo, 8u64)
+                v27 = v8 & 3u64
+                v28 = v5 < 4u32
+                v29 = v8 & 2147483644u64
+                v30 = v27 == 0u64
+                continue(42, 21)
+            }
+            31 => {
+                let t32: u64 = match prev { 187 => 0u64, 188 => v206, _ => 0 }
+                v32 = t32
+                if v30 { continue(53, 31) } else { continue(33, 31) }
+            }
+            33 => {
+                let t34: u64 = match prev { 33 => v39, 31 => v32, _ => 0 }
+                let t35: u64 = match prev { 33 => v40, 31 => 0u64, _ => 0 }
+                let v34: u64 = t34
+                let v35: u64 = t35
+                let v36: u64 = Kernel.offset_i64(v185, v34)
+                let v37: u64 = Kernel.read_i64(v36)
+                let v38: u64 = Kernel.offset_i64(v4, v34)
+                Kernel.write_i64(v37, v38)
+                v39 = v34 + 1u64
+                v40 = v35 + 1u64
+                let v41: bool = v40 == v27
+                if v41 { continue(53, 33) } else { continue(33, 33) }
+            }
+            42 => {
+                let t43: u64 = match prev { 21 => v8, 53 => v54, _ => 0 }
+                let v43: u64 = t43
+                v44 = v43 + 18446744073709551615u64
+                let v45: u64 = v44 & 2147483648u64
+                let v46: bool = v45 == 0u64
+                if v46 { continue(47, 42) } else { continue(55, 42) }
+            }
+            47 => {
+                let v48: u64 = v44 & 2147483647u64
+                let v49: u64 = Kernel.offset_i64(v4, v48)
+                let v50: u64 = Kernel.read_i64(v49)
+                let v51: u64 = v50 + 18446744073709551615u64
+                Kernel.write_i64(v51, v49)
+                let v52: bool = v50 == 0u64
+                if v52 { continue(53, 47) } else { continue(55, 47) }
+            }
+            53 => {
+                let t54: u64 = match prev { 47 => v44, 33 => v8, 31 => v8, _ => 0 }
+                v54 = t54
+                continue(42, 53)
+            }
+            55 => {
+                if v24 { continue(56, 55) } else { continue(102, 55) }
+            }
+            56 => {
+                v57 = Kernel.read_i32_2(v25)
+                v58 = v57.to_i32() > 0u32.to_i32()
+                v59 = v57.to_u64()
+                continue(60, 56)
+            }
+            60 => {
+                let t61: u64 = match prev { 56 => Kernel.const_null(), 95 => v99_retry_key, _ => 0 }
+                let t62: u64 = match prev { 56 => v23_node, 95 => v96_node, _ => 0 }
+                let t63: u32 = match prev { 56 => v19_height, 95 => v100_height, _ => 0 }
+                v61_retry_key = t61
+                v62 = t62
+                v63_height = t63
+                if v58 { continue(64, 60) } else { continue(85, 60) }
+            }
+            64 => {
+                let t65: u64 = match prev { 82 => v83_i, 60 => 0u64, _ => 0 }
+                v65_i = t65
+                v66 = v65_i.to_u32()
+                let v67: u32 = v5 * v66
+                let v68: u64 = Kernel.op_sext_i64(v67)
+                v69 = Kernel.offset_i64(v62, v68)
+                continue(73, 64)
+            }
+            70 => {
+                v71 = v74 + 1u64
+                let v72: bool = v71 == v8
+                if v72 { continue(85, 70) } else { continue(73, 70) }
+            }
+            73 => {
+                let t74: u64 = match prev { 70 => v71, 64 => 0u64, _ => 0 }
+                v74 = t74
+                let v75: u64 = Kernel.offset_i64(v69, v74)
+                v76 = Kernel.read_i64(v75)
+                let v77: u64 = Kernel.offset_i64(v4, v74)
+                v78 = Kernel.read_i64(v77)
+                let v79: bool = v76 < v78
+                if v79 { continue(85, 73) } else { continue(80, 73) }
+            }
+            80 => {
+                let v81: bool = v76 > v78
+                if v81 { continue(82, 80) } else { continue(70, 80) }
+            }
+            82 => {
+                v83_i = v65_i + 1u64
+                let v84: bool = v83_i == v59
+                if v84 { continue(184, 82) } else { continue(64, 82) }
+            }
+            85 => {
+                let t86: u32 = match prev { 60 => 0u32, 73 => v66, 70 => v66, _ => 0 }
+                v86 = t86
+                let v87: bool = v86 == v57
+                if v87 { continue(184, 85) } else { continue(88, 85) }
+            }
+            88 => {
+                let v89: u32 = Kernel.read_i32_2(v26)
+                let v90: u32 = v89 + v86
+                let v91: u64 = Kernel.op_sext_i64(v90)
+                let v92: u64 = Kernel.offset_i64(v62, v91)
+                v93_node = Kernel.read_i64(v92)
+                let v94: bool = v93_node == 0u64
+                if v94 { continue(184, 88) } else { continue(95, 88) }
+            }
+            95 => {
+                v96_node = Kernel.op_inttoptr_ptr(v93_node)
+                let v97: u32 = v86 * v5
+                let v98: u64 = Kernel.op_sext_i64(v97)
+                v99_retry_key = Kernel.offset_i64(v62, v98)
+                v100_height = v63_height + 4294967295u32
+                let v101: bool = v63_height.to_i32() > 2u32.to_i32()
+                if v101 { continue(60, 95) } else { continue(102, 95) }
+            }
+            102 => {
+                let t103: u64 = match prev { 55 => v23_node, 95 => v96_node, _ => 0 }
+                let t104: u64 = match prev { 55 => Kernel.const_null(), 95 => v99_retry_key, _ => 0 }
+                v103 = t103
+                v104 = t104
+                let v105: bool = v103 == Kernel.const_null()
+                if v105 { continue(184, 102) } else { continue(106, 102) }
+            }
+            106 => {
+                v107 = Kernel.read_i32_2(v25)
+                let v108: bool = v107.to_i32() > 0u32.to_i32()
+                if v108 { continue(109, 106) } else { continue(184, 106) }
+            }
+            109 => {
+                v110 = v107.to_u64()
+                continue(111, 109)
+            }
+            111 => {
+                let t112: u64 = match prev { 109 => 0u64, 181 => v182_i, _ => 0 }
+                v112_i = t112
+                v113 = v112_i.to_u32()
+                let v114: u32 = v5 * v113
+                let v115: u64 = Kernel.op_sext_i64(v114)
+                v116 = Kernel.offset_i64(v103, v115)
+                continue(120, 111)
+            }
+            117 => {
+                v118 = v121 + 1u64
+                let v119: bool = v118 == v8
+                if v119 { continue(129, 117) } else { continue(120, 117) }
+            }
+            120 => {
+                let t121: u64 = match prev { 117 => v118, 111 => 0u64, _ => 0 }
+                v121 = t121
+                let v122: u64 = Kernel.offset_i64(v116, v121)
+                v123 = Kernel.read_i64(v122)
+                let v124: u64 = Kernel.offset_i64(v4, v121)
+                v125 = Kernel.read_i64(v124)
+                let v126: bool = v123 < v125
+                if v126 { continue(129, 120) } else { continue(127, 120) }
+            }
+            127 => {
+                let v128: bool = v123 > v125
+                if v128 { continue(181, 127) } else { continue(117, 127) }
+            }
+            129 => {
+                let v130: u32 = Kernel.read_i32_2(v26)
+                let v131: u32 = v130 + v113
+                let v132: u64 = Kernel.op_sext_i64(v131)
+                let v133: u64 = Kernel.offset_i64(v103, v132)
+                let v134: u64 = Kernel.read_i64(v133)
+                let v135: bool = v134 == 0u64
+                if v135 { continue(184, 129) } else { continue(136, 129) }
+            }
+            136 => {
+                v137 = v8 & 3u64
+                let v138: bool = v5 < 4u32
+                if v138 { continue(162, 136) } else { continue(139, 136) }
+            }
+            139 => {
+                v140 = v8 & 2147483644u64
+                continue(141, 139)
+            }
+            141 => {
+                let t142: u64 = match prev { 139 => 0u64, 141 => v159, _ => 0 }
+                let t143: u64 = match prev { 139 => 0u64, 141 => v160, _ => 0 }
+                let v142: u64 = t142
+                let v143: u64 = t143
+                let v144: u64 = Kernel.offset_i64(v116, v142)
+                let v145: u64 = Kernel.read_i64(v144)
+                let v146: u64 = Kernel.offset_i64(v2_key, v142)
+                Kernel.write_i64(v145, v146)
+                let v147: u64 = v142 | 1u64
+                let v148: u64 = Kernel.offset_i64(v116, v147)
+                let v149: u64 = Kernel.read_i64(v148)
+                let v150: u64 = Kernel.offset_i64(v2_key, v147)
+                Kernel.write_i64(v149, v150)
+                let v151: u64 = v142 | 2u64
+                let v152: u64 = Kernel.offset_i64(v116, v151)
+                let v153: u64 = Kernel.read_i64(v152)
+                let v154: u64 = Kernel.offset_i64(v2_key, v151)
+                Kernel.write_i64(v153, v154)
+                let v155: u64 = v142 | 3u64
+                let v156: u64 = Kernel.offset_i64(v116, v155)
+                let v157: u64 = Kernel.read_i64(v156)
+                let v158: u64 = Kernel.offset_i64(v2_key, v155)
+                Kernel.write_i64(v157, v158)
+                v159 = v142 + 4u64
+                v160 = v143 + 4u64
+                let v161: bool = v160 == v140
+                if v161 { continue(162, 141) } else { continue(141, 141) }
+            }
+            162 => {
+                let t163: u64 = match prev { 136 => 0u64, 141 => v159, _ => 0 }
+                v163 = t163
+                let v164: bool = v137 == 0u64
+                if v164 { continue(174, 162) } else { continue(165, 162) }
+            }
+            165 => {
+                let t166: u64 = match prev { 165 => v171, 162 => v163, _ => 0 }
+                let t167: u64 = match prev { 165 => v172, 162 => 0u64, _ => 0 }
+                let v166: u64 = t166
+                let v167: u64 = t167
+                let v168: u64 = Kernel.offset_i64(v116, v166)
+                let v169: u64 = Kernel.read_i64(v168)
+                let v170: u64 = Kernel.offset_i64(v2_key, v166)
+                Kernel.write_i64(v169, v170)
+                v171 = v166 + 1u64
+                v172 = v167 + 1u64
+                let v173: bool = v172 == v137
+                if v173 { continue(174, 165) } else { continue(165, 165) }
+            }
+            174 => {
+                let v175: u32 = Kernel.read_i32_2(v26)
+                let v176: u32 = v175 + v113
+                let v177: u64 = Kernel.op_sext_i64(v176)
+                let v178: u64 = Kernel.offset_i64(v103, v177)
+                let v179: u64 = Kernel.read_i64(v178)
+                v180 = Kernel.op_inttoptr_ptr(v179)
+                continue(209, 174)
+            }
+            181 => {
+                v182_i = v112_i + 1u64
+                let v183: bool = v182_i == v110
+                if v183 { continue(184, 181) } else { continue(111, 181) }
+            }
+            184 => {
+                let t185: u64 = match prev { 129 => v104, 102 => v104, 106 => v104, 82 => v61_retry_key, 181 => v104, 85 => v61_retry_key, 88 => v61_retry_key, _ => 0 }
+                v185 = t185
+                let v186: bool = v185 == Kernel.const_null()
+                if v186 { continue(209, 184) } else { continue(187, 184) }
+            }
+            187 => {
+                if v28 { continue(31, 187) } else { continue(188, 187) }
+            }
+            188 => {
+                let t189: u64 = match prev { 188 => v206, 187 => 0u64, _ => 0 }
+                let t190: u64 = match prev { 188 => v207, 187 => 0u64, _ => 0 }
+                let v189: u64 = t189
+                let v190: u64 = t190
+                let v191: u64 = Kernel.offset_i64(v185, v189)
+                let v192: u64 = Kernel.read_i64(v191)
+                let v193: u64 = Kernel.offset_i64(v4, v189)
+                Kernel.write_i64_2(v192, v193)
+                let v194: u64 = v189 | 1u64
+                let v195: u64 = Kernel.offset_i64(v185, v194)
+                let v196: u64 = Kernel.read_i64(v195)
+                let v197: u64 = Kernel.offset_i64(v4, v194)
+                Kernel.write_i64(v196, v197)
+                let v198: u64 = v189 | 2u64
+                let v199: u64 = Kernel.offset_i64(v185, v198)
+                let v200: u64 = Kernel.read_i64(v199)
+                let v201: u64 = Kernel.offset_i64(v4, v198)
+                Kernel.write_i64_2(v200, v201)
+                let v202: u64 = v189 | 3u64
+                let v203: u64 = Kernel.offset_i64(v185, v202)
+                let v204: u64 = Kernel.read_i64(v203)
+                let v205: u64 = Kernel.offset_i64(v4, v202)
+                Kernel.write_i64(v204, v205)
+                v206 = v189 + 4u64
+                v207 = v190 + 4u64
+                let v208: bool = v207 == v29
+                if v208 { continue(31, 188) } else { continue(188, 188) }
+            }
+            209 => {
+                let t210: u64 = match prev { 174 => v180, 17 => Kernel.const_null(), 3 => Kernel.const_null(), 184 => Kernel.const_null(), 9 => Kernel.const_null(), _ => 0 }
+                let v210: u64 = t210
+                Kernel.call_llvm_lifetime_end_p0(16u64, v4)
+                return v210
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_btree_insert(v0_head: u64, v1_geo: u64, v2_key: u64, v3_val: u64, v4_gfp: u32) -> u32 needs { Kernel } {
+    loop (pc: u32 = 5, prev: u32 = 5) {
+        match pc {
+            5 => {
+                let v6: bool = v3_val == Kernel.const_null()
+                if v6 { continue(7, 5) } else { continue(8, 5) }
+            }
+            7 => {
+                Kernel.asm_1_ud2_pushsection_bug_table_(Kernel.addr_str(), Kernel.addr_str_1(), 508u32, 0u32, 16u64)
+                assert false; return 0
+            }
+            8 => {
+                let v9: u32 = Kernel.call_btree_insert_level(v0_head, v1_geo, v2_key, v3_val, 1u32, v4_gfp)
+                return v9
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_btree_insert_level(v0_head: u64, v1_geo: u64, v2_key: u64, v3_val: u64, v4_level: u32, v5_gfp: u32) -> u32 needs { Kernel } {
+    let v10: u64 = 0
+    let v16: u64 = 0
+    let v19: u64 = 0
+    let v23: u32 = 0
+    let v27: u32 = 0
+    let v28: u64 = 0
+    let v30: u64 = 0
+    let v31: u32 = 0
+    let v38: u64 = 0
+    let v42: u32 = 0
+    let v45: u32 = 0
+    let v48: u64 = 0
+    let v49: u64 = 0
+    let v52: u64 = 0
+    let v55: u64 = 0
+    let v74: u64 = 0
+    let v75: u64 = 0
+    let v78: u64 = 0
+    let v87: u64 = 0
+    let v88: u64 = 0
+    let v100: u64 = 0
+    let v101: u64 = 0
+    let v102: u64 = 0
+    let v103: u32 = 0
+    let v105_node: u64 = 0
+    let v106: u32 = 0
+    let v109: u32 = 0
+    let v110: u64 = 0
+    let v111: bool = false
+    let v112: u64 = 0
+    let v114: u64 = 0
+    let v115: u32 = 0
+    let v118: u64 = 0
+    let v120: u64 = 0
+    let v123: u64 = 0
+    let v125: u64 = 0
+    let v127: u64 = 0
+    let v132: u64 = 0
+    let v135_pos: u32 = 0
+    let v138: u32 = 0
+    let v139: u64 = 0
+    let v140: u64 = 0
+    let v142: u64 = 0
+    let v143: u32 = 0
+    let v150: u64 = 0
+    let v153_fill: u32 = 0
+    let v159: u64 = 0
+    let v160: u64 = 0
+    let v163: u64 = 0
+    let v166: u64 = 0
+    let v174_i: u32 = 0
+    let v178_new: u64 = 0
+    let v181: u32 = 0
+    let v187_err: u32 = 0
+    let v194_i: u32 = 0
+    let v195: u32 = 0
+    let v198: u64 = 0
+    let v199: u64 = 0
+    let v200: u64 = 0
+    let v201: bool = false
+    let v203: u64 = 0
+    let v206: u64 = 0
+    let v225: u64 = 0
+    let v226: u64 = 0
+    let v229: u64 = 0
+    let v238: u64 = 0
+    let v239: u64 = 0
+    let v242: u32 = 0
+    let v244: u64 = 0
+    let v248: u32 = 0
+    let v251: u64 = 0
+    let v253: u64 = 0
+    let v256: u64 = 0
+    let v275: u64 = 0
+    let v276: u64 = 0
+    let v279: u64 = 0
+    let v288: u64 = 0
+    let v289: u64 = 0
+    let v292: u32 = 0
+    let v294: u64 = 0
+    let v303: u32 = 0
+    let v316_i: u32 = 0
+    let v319: u32 = 0
+    let v324: u32 = 0
+    let v325: u32 = 0
+    let v328: u64 = 0
+    let v331: u64 = 0
+    let v332: u64 = 0
+    let v335: u64 = 0
+    let v338: u64 = 0
+    let v357: u64 = 0
+    let v358: u64 = 0
+    let v361: u64 = 0
+    let v370: u64 = 0
+    let v371: u64 = 0
+    let v382: u32 = 0
+    let v401_i: u32 = 0
+    let v402_i: u32 = 0
+    let v403: u32 = 0
+    let v406: u64 = 0
+    let v409: u64 = 0
+    let v410: u64 = 0
+    let v413: u64 = 0
+    let v416: u64 = 0
+    let v435: u64 = 0
+    let v436: u64 = 0
+    let v439: u64 = 0
+    let v448: u64 = 0
+    let v449: u64 = 0
+    let v462: u32 = 0
+    let v465: u64 = 0
+    let v466: u64 = 0
+    let v469: u64 = 0
+    let v472: u64 = 0
+    let v491: u64 = 0
+    let v492: u64 = 0
+    let v495: u64 = 0
+    let v504: u64 = 0
+    let v505: u64 = 0
+    loop (pc: u32 = 6, prev: u32 = 6) {
+        match pc {
+            6 => {
+                let v7: bool = v3_val == Kernel.const_null()
+                if v7 { continue(8, 6) } else { continue(9, 6) }
+            }
+            8 => {
+                Kernel.asm_1_ud2_pushsection_bug_table_(Kernel.addr_str(), Kernel.addr_str_1(), 450u32, 0u32, 16u64)
+                assert false; return 0
+            }
+            9 => {
+                v10 = Kernel.offset_i8(v0_head, 16u64)
+                let v11: u32 = Kernel.read_i32(v10)
+                let v12: bool = v11.to_i32() < v4_level.to_i32()
+                if v12 { continue(13, 9) } else { continue(99, 9) }
+            }
+            13 => {
+                let v14: u64 = Kernel.offset_i8(v0_head, 8u64)
+                let v15: u64 = Kernel.read_ptr(v14)
+                v16 = Kernel.call_mempool_alloc_noprof(v15, v5_gfp)
+                let v17: bool = v16 == Kernel.const_null()
+                if v17 { continue(513, 13) } else { continue(18, 13) }
+            }
+            18 => {
+                Kernel.call_llvm_memset_p0_i64_2(v16, 0u8, 128u64, false)
+                v19 = Kernel.read_ptr(v0_head)
+                let v20: bool = v19 == Kernel.const_null()
+                if v20 { continue(96, 18) } else { continue(21, 18) }
+            }
+            21 => {
+                let v22: u64 = Kernel.offset_i8(v1_geo, 4u64)
+                v23 = Kernel.read_i32_2(v22)
+                let v24: bool = v23.to_i32() > 0u32.to_i32()
+                if v24 { continue(25, 21) } else { continue(43, 21) }
+            }
+            25 => {
+                let v26: u64 = Kernel.offset_i8(v1_geo, 8u64)
+                v27 = Kernel.read_i32_2(v26)
+                v28 = v23.to_u64()
+                continue(29, 25)
+            }
+            29 => {
+                let t30: u64 = match prev { 25 => 0u64, 37 => v38, _ => 0 }
+                v30 = t30
+                v31 = v30.to_u32()
+                let v32: u32 = v27 + v31
+                let v33: u64 = Kernel.op_sext_i64(v32)
+                let v34: u64 = Kernel.offset_i64(v19, v33)
+                let v35: u64 = Kernel.read_i64(v34)
+                let v36: bool = v35 == 0u64
+                if v36 { continue(40, 29) } else { continue(37, 29) }
+            }
+            37 => {
+                v38 = v30 + 1u64
+                let v39: bool = v38 == v28
+                if v39 { continue(40, 37) } else { continue(29, 37) }
+            }
+            40 => {
+                let t41: u32 = match prev { 29 => v31, 37 => v23, _ => 0 }
+                let v41: u32 = t41
+                v42 = v41 + 4294967295u32
+                continue(43, 40)
+            }
+            43 => {
+                let t44: u32 = match prev { 21 => 4294967295u32, 40 => v42, _ => 0 }
+                let v44: u32 = t44
+                v45 = Kernel.read_i32_2(v1_geo)
+                let v46: u32 = v45 * v44
+                let v47: u64 = Kernel.op_sext_i64(v46)
+                v48 = Kernel.offset_i64(v19, v47)
+                v49 = Kernel.op_sext_i64(v45)
+                let v50: bool = v45 == 0u32
+                if v50 { continue(90, 43) } else { continue(51, 43) }
+            }
+            51 => {
+                v52 = v49 & 3u64
+                let v53: bool = v45 < 4u32
+                if v53 { continue(77, 51) } else { continue(54, 51) }
+            }
+            54 => {
+                v55 = v49 & 18446744073709551612u64
+                continue(56, 54)
+            }
+            56 => {
+                let t57: u64 = match prev { 54 => 0u64, 56 => v74, _ => 0 }
+                let t58: u64 = match prev { 54 => 0u64, 56 => v75, _ => 0 }
+                let v57: u64 = t57
+                let v58: u64 = t58
+                let v59: u64 = Kernel.offset_i64(v48, v57)
+                let v60: u64 = Kernel.read_i64(v59)
+                let v61: u64 = Kernel.offset_i64(v16, v57)
+                Kernel.write_i64(v60, v61)
+                let v62: u64 = v57 | 1u64
+                let v63: u64 = Kernel.offset_i64(v48, v62)
+                let v64: u64 = Kernel.read_i64(v63)
+                let v65: u64 = Kernel.offset_i64(v16, v62)
+                Kernel.write_i64(v64, v65)
+                let v66: u64 = v57 | 2u64
+                let v67: u64 = Kernel.offset_i64(v48, v66)
+                let v68: u64 = Kernel.read_i64(v67)
+                let v69: u64 = Kernel.offset_i64(v16, v66)
+                Kernel.write_i64(v68, v69)
+                let v70: u64 = v57 | 3u64
+                let v71: u64 = Kernel.offset_i64(v48, v70)
+                let v72: u64 = Kernel.read_i64(v71)
+                let v73: u64 = Kernel.offset_i64(v16, v70)
+                Kernel.write_i64(v72, v73)
+                v74 = v57 + 4u64
+                v75 = v58 + 4u64
+                let v76: bool = v75 == v55
+                if v76 { continue(77, 56) } else { continue(56, 56) }
+            }
+            77 => {
+                let t78: u64 = match prev { 51 => 0u64, 56 => v74, _ => 0 }
+                v78 = t78
+                let v79: u32 = v45 & 3u32
+                let v80: bool = v79 == 0u32
+                if v80 { continue(90, 77) } else { continue(81, 77) }
+            }
+            81 => {
+                let t82: u64 = match prev { 81 => v87, 77 => v78, _ => 0 }
+                let t83: u64 = match prev { 81 => v88, 77 => 0u64, _ => 0 }
+                let v82: u64 = t82
+                let v83: u64 = t83
+                let v84: u64 = Kernel.offset_i64(v48, v82)
+                let v85: u64 = Kernel.read_i64(v84)
+                let v86: u64 = Kernel.offset_i64(v16, v82)
+                Kernel.write_i64(v85, v86)
+                v87 = v82 + 1u64
+                v88 = v83 + 1u64
+                let v89: bool = v88 == v52
+                if v89 { continue(90, 81) } else { continue(81, 81) }
+            }
+            90 => {
+                let v91: u64 = Kernel.op_ptrtoint_i64(v19)
+                let v92: u64 = Kernel.offset_i8(v1_geo, 8u64)
+                let v93: u32 = Kernel.read_i32_2(v92)
+                let v94: u64 = Kernel.op_sext_i64(v93)
+                let v95: u64 = Kernel.offset_i64(v16, v94)
+                Kernel.write_i64(v91, v95)
+                continue(96, 90)
+            }
+            96 => {
+                Kernel.write_ptr(v16, v0_head)
+                let v97: u32 = Kernel.read_i32(v10)
+                let v98: u32 = v97 + 1u32
+                Kernel.write_i32(v98, v10)
+                continue(99, 96)
+            }
+            99 => {
+                v100 = Kernel.offset_i8(v1_geo, 4u64)
+                v101 = Kernel.offset_i8(v1_geo, 8u64)
+                v102 = Kernel.offset_i8(v0_head, 8u64)
+                v103 = v4_level + 1u32
+                continue(104, 99)
+            }
+            104 => {
+                v105_node = Kernel.call_find_level(v0_head, v1_geo, v2_key, v4_level)
+                v106 = Kernel.read_i32_2(v100)
+                let v107: bool = v106.to_i32() > 0u32.to_i32()
+                if v107 { continue(108, 104) } else { continue(134, 104) }
+            }
+            108 => {
+                v109 = Kernel.read_i32_2(v1_geo)
+                v110 = Kernel.op_sext_i64(v109)
+                v111 = v109 == 0u32
+                v112 = v106.to_u64()
+                continue(113, 108)
+            }
+            113 => {
+                let t114: u64 = match prev { 108 => 0u64, 131 => v132, _ => 0 }
+                v114 = t114
+                v115 = v114.to_u32()
+                let v116: u32 = v109 * v115
+                let v117: u64 = Kernel.op_sext_i64(v116)
+                v118 = Kernel.offset_i64(v105_node, v117)
+                if v111 { continue(134, 113) } else { continue(122, 113) }
+            }
+            119 => {
+                v120 = v123 + 1u64
+                let v121: bool = v120 == v110
+                if v121 { continue(134, 119) } else { continue(122, 119) }
+            }
+            122 => {
+                let t123: u64 = match prev { 119 => v120, 113 => 0u64, _ => 0 }
+                v123 = t123
+                let v124: u64 = Kernel.offset_i64(v118, v123)
+                v125 = Kernel.read_i64(v124)
+                let v126: u64 = Kernel.offset_i64(v2_key, v123)
+                v127 = Kernel.read_i64(v126)
+                let v128: bool = v125 < v127
+                if v128 { continue(134, 122) } else { continue(129, 122) }
+            }
+            129 => {
+                let v130: bool = v125 > v127
+                if v130 { continue(131, 129) } else { continue(119, 129) }
+            }
+            131 => {
+                v132 = v114 + 1u64
+                let v133: bool = v132 == v112
+                if v133 { continue(176, 131) } else { continue(113, 131) }
+            }
+            134 => {
+                let t135: u32 = match prev { 104 => 0u32, 122 => v115, 119 => v115, 113 => v115, _ => 0 }
+                v135_pos = t135
+                let v136: bool = v135_pos.to_i32() < v106.to_i32()
+                if v136 { continue(137, 134) } else { continue(173, 134) }
+            }
+            137 => {
+                v138 = Kernel.read_i32_2(v101)
+                v139 = Kernel.op_sext_i64(v135_pos)
+                v140 = Kernel.op_sext_i64(v106)
+                continue(141, 137)
+            }
+            141 => {
+                let t142: u64 = match prev { 137 => v139, 149 => v150, _ => 0 }
+                v142 = t142
+                v143 = v142.to_u32()
+                let v144: u32 = v138 + v143
+                let v145: u64 = Kernel.op_sext_i64(v144)
+                let v146: u64 = Kernel.offset_i64(v105_node, v145)
+                let v147: u64 = Kernel.read_i64(v146)
+                let v148: bool = v147 == 0u64
+                if v148 { continue(152, 141) } else { continue(149, 141) }
+            }
+            149 => {
+                v150 = v142 + 1u64
+                let v151: bool = v150 == v140
+                if v151 { continue(152, 149) } else { continue(141, 149) }
+            }
+            152 => {
+                let t153: u32 = match prev { 141 => v143, 149 => v106, _ => 0 }
+                v153_fill = t153
+                let v154: bool = v135_pos.to_i32() < v153_fill.to_i32()
+                if v154 { continue(155, 152) } else { continue(173, 152) }
+            }
+            155 => {
+                let v156: u32 = Kernel.read_i32_2(v1_geo)
+                let v157: u32 = v156 * v135_pos
+                let v158: u64 = Kernel.op_sext_i64(v157)
+                v159 = Kernel.offset_i64(v105_node, v158)
+                v160 = Kernel.op_sext_i64(v156)
+                let v161: bool = v156 == 0u32
+                if v161 { continue(172, 155) } else { continue(165, 155) }
+            }
+            162 => {
+                v163 = v166 + 1u64
+                let v164: bool = v163 == v160
+                if v164 { continue(172, 162) } else { continue(165, 162) }
+            }
+            165 => {
+                let t166: u64 = match prev { 162 => v163, 155 => 0u64, _ => 0 }
+                v166 = t166
+                let v167: u64 = Kernel.offset_i64(v159, v166)
+                let v168: u64 = Kernel.read_i64(v167)
+                let v169: u64 = Kernel.offset_i64(v2_key, v166)
+                let v170: u64 = Kernel.read_i64(v169)
+                let v171: bool = v168 == v170
+                if v171 { continue(162, 165) } else { continue(173, 165) }
+            }
+            172 => {
+                Kernel.asm_1_ud2_pushsection_bug_table_(Kernel.addr_str(), Kernel.addr_str_1(), 462u32, 0u32, 16u64)
+                assert false; return 0
+            }
+            173 => {
+                let t174: u32 = match prev { 152 => v153_fill, 134 => v135_pos, 165 => v153_fill, _ => 0 }
+                v174_i = t174
+                let v175: bool = v174_i == v106
+                if v175 { continue(176, 173) } else { continue(395, 173) }
+            }
+            176 => {
+                let v177: u64 = Kernel.read_ptr(v102)
+                v178_new = Kernel.call_mempool_alloc_noprof(v177, v5_gfp)
+                let v179: bool = v178_new == Kernel.const_null()
+                if v179 { continue(513, 176) } else { continue(180, 176) }
+            }
+            180 => {
+                Kernel.call_llvm_memset_p0_i64_2(v178_new, 0u8, 128u64, false)
+                v181 = Kernel.op_sdiv_i32(v106, 2u32)
+                let v182: u32 = v181 + 4294967295u32
+                let v183: u32 = Kernel.read_i32_2(v1_geo)
+                let v184: u32 = v183 * v182
+                let v185: u64 = Kernel.op_sext_i64(v184)
+                let v186: u64 = Kernel.offset_i64(v105_node, v185)
+                v187_err = Kernel.call_btree_insert_level(v0_head, v1_geo, v186, v178_new, v103, v5_gfp)
+                let v188: bool = v187_err == 0u32
+                if v188 { continue(189, 180) } else { continue(191, 180) }
+            }
+            189 => {
+                let v190: bool = v106.to_i32() > 1u32.to_i32()
+                if v190 { continue(193, 189) } else { continue(318, 189) }
+            }
+            191 => {
+                let v192: u64 = Kernel.read_ptr(v102)
+                Kernel.call_mempool_free_2(v178_new, v192)
+                continue(513, 191)
+            }
+            193 => {
+                let t194: u32 = match prev { 311 => v316_i, 189 => 0u32, _ => 0 }
+                v194_i = t194
+                v195 = Kernel.read_i32_2(v1_geo)
+                let v196: u32 = v195 * v194_i
+                let v197: u64 = Kernel.op_sext_i64(v196)
+                v198 = Kernel.offset_i64(v105_node, v197)
+                v199 = Kernel.offset_i64(v178_new, v197)
+                v200 = Kernel.op_sext_i64(v195)
+                v201 = v195 == 0u32
+                if v201 { continue(241, 193) } else { continue(202, 193) }
+            }
+            202 => {
+                v203 = v200 & 3u64
+                let v204: bool = v195 < 4u32
+                if v204 { continue(228, 202) } else { continue(205, 202) }
+            }
+            205 => {
+                v206 = v200 & 18446744073709551612u64
+                continue(207, 205)
+            }
+            207 => {
+                let t208: u64 = match prev { 205 => 0u64, 207 => v225, _ => 0 }
+                let t209: u64 = match prev { 205 => 0u64, 207 => v226, _ => 0 }
+                let v208: u64 = t208
+                let v209: u64 = t209
+                let v210: u64 = Kernel.offset_i64(v198, v208)
+                let v211: u64 = Kernel.read_i64(v210)
+                let v212: u64 = Kernel.offset_i64(v199, v208)
+                Kernel.write_i64(v211, v212)
+                let v213: u64 = v208 | 1u64
+                let v214: u64 = Kernel.offset_i64(v198, v213)
+                let v215: u64 = Kernel.read_i64(v214)
+                let v216: u64 = Kernel.offset_i64(v199, v213)
+                Kernel.write_i64(v215, v216)
+                let v217: u64 = v208 | 2u64
+                let v218: u64 = Kernel.offset_i64(v198, v217)
+                let v219: u64 = Kernel.read_i64(v218)
+                let v220: u64 = Kernel.offset_i64(v199, v217)
+                Kernel.write_i64(v219, v220)
+                let v221: u64 = v208 | 3u64
+                let v222: u64 = Kernel.offset_i64(v198, v221)
+                let v223: u64 = Kernel.read_i64(v222)
+                let v224: u64 = Kernel.offset_i64(v199, v221)
+                Kernel.write_i64(v223, v224)
+                v225 = v208 + 4u64
+                v226 = v209 + 4u64
+                let v227: bool = v226 == v206
+                if v227 { continue(228, 207) } else { continue(207, 207) }
+            }
+            228 => {
+                let t229: u64 = match prev { 202 => 0u64, 207 => v225, _ => 0 }
+                v229 = t229
+                let v230: u32 = v195 & 3u32
+                let v231: bool = v230 == 0u32
+                if v231 { continue(241, 228) } else { continue(232, 228) }
+            }
+            232 => {
+                let t233: u64 = match prev { 232 => v238, 228 => v229, _ => 0 }
+                let t234: u64 = match prev { 232 => v239, 228 => 0u64, _ => 0 }
+                let v233: u64 = t233
+                let v234: u64 = t234
+                let v235: u64 = Kernel.offset_i64(v198, v233)
+                let v236: u64 = Kernel.read_i64(v235)
+                let v237: u64 = Kernel.offset_i64(v199, v233)
+                Kernel.write_i64(v236, v237)
+                v238 = v233 + 1u64
+                v239 = v234 + 1u64
+                let v240: bool = v239 == v203
+                if v240 { continue(241, 232) } else { continue(232, 232) }
+            }
+            241 => {
+                v242 = Kernel.read_i32_2(v101)
+                let v243: u32 = v242 + v194_i
+                v244 = Kernel.op_sext_i64(v243)
+                let v245: u64 = Kernel.offset_i64(v105_node, v244)
+                let v246: u64 = Kernel.read_i64(v245)
+                let v247: u64 = Kernel.offset_i64(v178_new, v244)
+                Kernel.write_i64(v246, v247)
+                v248 = v194_i + v181
+                let v249: u32 = v195 * v248
+                let v250: u64 = Kernel.op_sext_i64(v249)
+                v251 = Kernel.offset_i64(v105_node, v250)
+                if v201 { continue(295, 241) } else { continue(252, 241) }
+            }
+            252 => {
+                v253 = v200 & 3u64
+                let v254: bool = v195 < 4u32
+                if v254 { continue(278, 252) } else { continue(255, 252) }
+            }
+            255 => {
+                v256 = v200 & 18446744073709551612u64
+                continue(257, 255)
+            }
+            257 => {
+                let t258: u64 = match prev { 255 => 0u64, 257 => v275, _ => 0 }
+                let t259: u64 = match prev { 255 => 0u64, 257 => v276, _ => 0 }
+                let v258: u64 = t258
+                let v259: u64 = t259
+                let v260: u64 = Kernel.offset_i64(v251, v258)
+                let v261: u64 = Kernel.read_i64(v260)
+                let v262: u64 = Kernel.offset_i64(v198, v258)
+                Kernel.write_i64(v261, v262)
+                let v263: u64 = v258 | 1u64
+                let v264: u64 = Kernel.offset_i64(v251, v263)
+                let v265: u64 = Kernel.read_i64(v264)
+                let v266: u64 = Kernel.offset_i64(v198, v263)
+                Kernel.write_i64(v265, v266)
+                let v267: u64 = v258 | 2u64
+                let v268: u64 = Kernel.offset_i64(v251, v267)
+                let v269: u64 = Kernel.read_i64(v268)
+                let v270: u64 = Kernel.offset_i64(v198, v267)
+                Kernel.write_i64(v269, v270)
+                let v271: u64 = v258 | 3u64
+                let v272: u64 = Kernel.offset_i64(v251, v271)
+                let v273: u64 = Kernel.read_i64(v272)
+                let v274: u64 = Kernel.offset_i64(v198, v271)
+                Kernel.write_i64(v273, v274)
+                v275 = v258 + 4u64
+                v276 = v259 + 4u64
+                let v277: bool = v276 == v256
+                if v277 { continue(278, 257) } else { continue(257, 257) }
+            }
+            278 => {
+                let t279: u64 = match prev { 252 => 0u64, 257 => v275, _ => 0 }
+                v279 = t279
+                let v280: u32 = v195 & 3u32
+                let v281: bool = v280 == 0u32
+                if v281 { continue(291, 278) } else { continue(282, 278) }
+            }
+            282 => {
+                let t283: u64 = match prev { 282 => v288, 278 => v279, _ => 0 }
+                let t284: u64 = match prev { 282 => v289, 278 => 0u64, _ => 0 }
+                let v283: u64 = t283
+                let v284: u64 = t284
+                let v285: u64 = Kernel.offset_i64(v251, v283)
+                let v286: u64 = Kernel.read_i64(v285)
+                let v287: u64 = Kernel.offset_i64(v198, v283)
+                Kernel.write_i64(v286, v287)
+                v288 = v283 + 1u64
+                v289 = v284 + 1u64
+                let v290: bool = v289 == v253
+                if v290 { continue(291, 282) } else { continue(282, 282) }
+            }
+            291 => {
+                v292 = Kernel.read_i32_2(v101)
+                let v293: u32 = v292 + v194_i
+                v294 = Kernel.op_sext_i64(v293)
+                continue(295, 291)
+            }
+            295 => {
+                let t296: u64 = match prev { 291 => v294, 241 => v244, _ => 0 }
+                let t297: u32 = match prev { 291 => v292, 241 => v242, _ => 0 }
+                let v296: u64 = t296
+                let v297: u32 = t297
+                let v298: u32 = v297 + v248
+                let v299: u64 = Kernel.op_sext_i64(v298)
+                let v300: u64 = Kernel.offset_i64(v105_node, v299)
+                let v301: u64 = Kernel.read_i64(v300)
+                let v302: u64 = Kernel.offset_i64(v105_node, v296)
+                Kernel.write_i64(v301, v302)
+                v303 = Kernel.read_i32_2(v1_geo)
+                let v304: bool = v303 == 0u32
+                if v304 { continue(311, 295) } else { continue(305, 295) }
+            }
+            305 => {
+                let v306: u64 = Kernel.op_sext_i64(v303)
+                let v307: u32 = v303 * v248
+                let v308: u64 = Kernel.op_sext_i64(v307)
+                let v309: u64 = Kernel.offset_i64(v105_node, v308)
+                let v310: u64 = v306 << 3u64
+                Kernel.call_llvm_memset_p0_i64_3(v309, 0u8, v310, false)
+                continue(311, 305)
+            }
+            311 => {
+                let v312: u32 = Kernel.read_i32_2(v101)
+                let v313: u32 = v312 + v248
+                let v314: u64 = Kernel.op_sext_i64(v313)
+                let v315: u64 = Kernel.offset_i64(v105_node, v314)
+                Kernel.write_i64(0u64, v315)
+                v316_i = v194_i + 1u32
+                let v317: bool = v316_i == v181
+                if v317 { continue(318, 311) } else { continue(193, 311) }
+            }
+            318 => {
+                let t319: u32 = match prev { 189 => 0u32, 311 => v181, _ => 0 }
+                v319 = t319
+                let v320: u32 = v106 & 1u32
+                let v321: bool = v320 == 0u32
+                if v321 { continue(322, 318) } else { continue(323, 318) }
+            }
+            322 => {
+                continue(104, 322)
+            }
+            323 => {
+                v324 = v106 + 4294967295u32
+                v325 = Kernel.read_i32_2(v1_geo)
+                let v326: u32 = v325 * v324
+                let v327: u64 = Kernel.op_sext_i64(v326)
+                v328 = Kernel.offset_i64(v105_node, v327)
+                let v329: u32 = v325 * v319
+                let v330: u64 = Kernel.op_sext_i64(v329)
+                v331 = Kernel.offset_i64(v105_node, v330)
+                v332 = Kernel.op_sext_i64(v325)
+                let v333: bool = v325 == 0u32
+                if v333 { continue(373, 323) } else { continue(334, 323) }
+            }
+            334 => {
+                v335 = v332 & 3u64
+                let v336: bool = v325 < 4u32
+                if v336 { continue(360, 334) } else { continue(337, 334) }
+            }
+            337 => {
+                v338 = v332 & 18446744073709551612u64
+                continue(339, 337)
+            }
+            339 => {
+                let t340: u64 = match prev { 337 => 0u64, 339 => v357, _ => 0 }
+                let t341: u64 = match prev { 337 => 0u64, 339 => v358, _ => 0 }
+                let v340: u64 = t340
+                let v341: u64 = t341
+                let v342: u64 = Kernel.offset_i64(v328, v340)
+                let v343: u64 = Kernel.read_i64(v342)
+                let v344: u64 = Kernel.offset_i64(v331, v340)
+                Kernel.write_i64(v343, v344)
+                let v345: u64 = v340 | 1u64
+                let v346: u64 = Kernel.offset_i64(v328, v345)
+                let v347: u64 = Kernel.read_i64(v346)
+                let v348: u64 = Kernel.offset_i64(v331, v345)
+                Kernel.write_i64(v347, v348)
+                let v349: u64 = v340 | 2u64
+                let v350: u64 = Kernel.offset_i64(v328, v349)
+                let v351: u64 = Kernel.read_i64(v350)
+                let v352: u64 = Kernel.offset_i64(v331, v349)
+                Kernel.write_i64(v351, v352)
+                let v353: u64 = v340 | 3u64
+                let v354: u64 = Kernel.offset_i64(v328, v353)
+                let v355: u64 = Kernel.read_i64(v354)
+                let v356: u64 = Kernel.offset_i64(v331, v353)
+                Kernel.write_i64(v355, v356)
+                v357 = v340 + 4u64
+                v358 = v341 + 4u64
+                let v359: bool = v358 == v338
+                if v359 { continue(360, 339) } else { continue(339, 339) }
+            }
+            360 => {
+                let t361: u64 = match prev { 334 => 0u64, 339 => v357, _ => 0 }
+                v361 = t361
+                let v362: u32 = v325 & 3u32
+                let v363: bool = v362 == 0u32
+                if v363 { continue(373, 360) } else { continue(364, 360) }
+            }
+            364 => {
+                let t365: u64 = match prev { 364 => v370, 360 => v361, _ => 0 }
+                let t366: u64 = match prev { 364 => v371, 360 => 0u64, _ => 0 }
+                let v365: u64 = t365
+                let v366: u64 = t366
+                let v367: u64 = Kernel.offset_i64(v328, v365)
+                let v368: u64 = Kernel.read_i64(v367)
+                let v369: u64 = Kernel.offset_i64(v331, v365)
+                Kernel.write_i64(v368, v369)
+                v370 = v365 + 1u64
+                v371 = v366 + 1u64
+                let v372: bool = v371 == v335
+                if v372 { continue(373, 364) } else { continue(364, 364) }
+            }
+            373 => {
+                let v374: u32 = Kernel.read_i32_2(v101)
+                let v375: u32 = v374 + v324
+                let v376: u64 = Kernel.op_sext_i64(v375)
+                let v377: u64 = Kernel.offset_i64(v105_node, v376)
+                let v378: u64 = Kernel.read_i64(v377)
+                let v379: u32 = v374 + v319
+                let v380: u64 = Kernel.op_sext_i64(v379)
+                let v381: u64 = Kernel.offset_i64(v105_node, v380)
+                Kernel.write_i64(v378, v381)
+                v382 = Kernel.read_i32_2(v1_geo)
+                let v383: bool = v382 == 0u32
+                if v383 { continue(390, 373) } else { continue(384, 373) }
+            }
+            384 => {
+                let v385: u64 = Kernel.op_sext_i64(v382)
+                let v386: u32 = v382 * v324
+                let v387: u64 = Kernel.op_sext_i64(v386)
+                let v388: u64 = Kernel.offset_i64(v105_node, v387)
+                let v389: u64 = v385 << 3u64
+                Kernel.call_llvm_memset_p0_i64_3(v388, 0u8, v389, false)
+                continue(390, 384)
+            }
+            390 => {
+                let v391: u32 = Kernel.read_i32_2(v101)
+                let v392: u32 = v391 + v324
+                let v393: u64 = Kernel.op_sext_i64(v392)
+                let v394: u64 = Kernel.offset_i64(v105_node, v393)
+                Kernel.write_i64(0u64, v394)
+                continue(322, 390)
+            }
+            395 => {
+                let v396: bool = v174_i.to_i32() < v106.to_i32()
+                if v396 { continue(397, 395) } else { continue(399, 395) }
+            }
+            397 => {
+                let v398: bool = v174_i.to_i32() > v135_pos.to_i32()
+                if v398 { continue(400, 397) } else { continue(461, 397) }
+            }
+            399 => {
+                Kernel.asm_1_ud2_pushsection_bug_table_(Kernel.addr_str(), Kernel.addr_str_1(), 492u32, 0u32, 16u64)
+                assert false; return 0
+            }
+            400 => {
+                let t401: u32 = match prev { 451 => v402_i, 397 => v174_i, _ => 0 }
+                v401_i = t401
+                v402_i = v401_i + 4294967295u32
+                v403 = Kernel.read_i32_2(v1_geo)
+                let v404: u32 = v403 * v402_i
+                let v405: u64 = Kernel.op_sext_i64(v404)
+                v406 = Kernel.offset_i64(v105_node, v405)
+                let v407: u32 = v403 * v401_i
+                let v408: u64 = Kernel.op_sext_i64(v407)
+                v409 = Kernel.offset_i64(v105_node, v408)
+                v410 = Kernel.op_sext_i64(v403)
+                let v411: bool = v403 == 0u32
+                if v411 { continue(451, 400) } else { continue(412, 400) }
+            }
+            412 => {
+                v413 = v410 & 3u64
+                let v414: bool = v403 < 4u32
+                if v414 { continue(438, 412) } else { continue(415, 412) }
+            }
+            415 => {
+                v416 = v410 & 18446744073709551612u64
+                continue(417, 415)
+            }
+            417 => {
+                let t418: u64 = match prev { 415 => 0u64, 417 => v435, _ => 0 }
+                let t419: u64 = match prev { 415 => 0u64, 417 => v436, _ => 0 }
+                let v418: u64 = t418
+                let v419: u64 = t419
+                let v420: u64 = Kernel.offset_i64(v406, v418)
+                let v421: u64 = Kernel.read_i64(v420)
+                let v422: u64 = Kernel.offset_i64(v409, v418)
+                Kernel.write_i64(v421, v422)
+                let v423: u64 = v418 | 1u64
+                let v424: u64 = Kernel.offset_i64(v406, v423)
+                let v425: u64 = Kernel.read_i64(v424)
+                let v426: u64 = Kernel.offset_i64(v409, v423)
+                Kernel.write_i64(v425, v426)
+                let v427: u64 = v418 | 2u64
+                let v428: u64 = Kernel.offset_i64(v406, v427)
+                let v429: u64 = Kernel.read_i64(v428)
+                let v430: u64 = Kernel.offset_i64(v409, v427)
+                Kernel.write_i64(v429, v430)
+                let v431: u64 = v418 | 3u64
+                let v432: u64 = Kernel.offset_i64(v406, v431)
+                let v433: u64 = Kernel.read_i64(v432)
+                let v434: u64 = Kernel.offset_i64(v409, v431)
+                Kernel.write_i64(v433, v434)
+                v435 = v418 + 4u64
+                v436 = v419 + 4u64
+                let v437: bool = v436 == v416
+                if v437 { continue(438, 417) } else { continue(417, 417) }
+            }
+            438 => {
+                let t439: u64 = match prev { 412 => 0u64, 417 => v435, _ => 0 }
+                v439 = t439
+                let v440: u32 = v403 & 3u32
+                let v441: bool = v440 == 0u32
+                if v441 { continue(451, 438) } else { continue(442, 438) }
+            }
+            442 => {
+                let t443: u64 = match prev { 442 => v448, 438 => v439, _ => 0 }
+                let t444: u64 = match prev { 442 => v449, 438 => 0u64, _ => 0 }
+                let v443: u64 = t443
+                let v444: u64 = t444
+                let v445: u64 = Kernel.offset_i64(v406, v443)
+                let v446: u64 = Kernel.read_i64(v445)
+                let v447: u64 = Kernel.offset_i64(v409, v443)
+                Kernel.write_i64(v446, v447)
+                v448 = v443 + 1u64
+                v449 = v444 + 1u64
+                let v450: bool = v449 == v413
+                if v450 { continue(451, 442) } else { continue(442, 442) }
+            }
+            451 => {
+                let v452: u32 = Kernel.read_i32_2(v101)
+                let v453: u32 = v452 + v402_i
+                let v454: u64 = Kernel.op_sext_i64(v453)
+                let v455: u64 = Kernel.offset_i64(v105_node, v454)
+                let v456: u64 = Kernel.read_i64(v455)
+                let v457: u32 = v452 + v401_i
+                let v458: u64 = Kernel.op_sext_i64(v457)
+                let v459: u64 = Kernel.offset_i64(v105_node, v458)
+                Kernel.write_i64(v456, v459)
+                let v460: bool = v402_i.to_i32() > v135_pos.to_i32()
+                if v460 { continue(400, 451) } else { continue(461, 451) }
+            }
+            461 => {
+                v462 = Kernel.read_i32_2(v1_geo)
+                let v463: u32 = v462 * v135_pos
+                let v464: u64 = Kernel.op_sext_i64(v463)
+                v465 = Kernel.offset_i64(v105_node, v464)
+                v466 = Kernel.op_sext_i64(v462)
+                let v467: bool = v462 == 0u32
+                if v467 { continue(507, 461) } else { continue(468, 461) }
+            }
+            468 => {
+                v469 = v466 & 3u64
+                let v470: bool = v462 < 4u32
+                if v470 { continue(494, 468) } else { continue(471, 468) }
+            }
+            471 => {
+                v472 = v466 & 18446744073709551612u64
+                continue(473, 471)
+            }
+            473 => {
+                let t474: u64 = match prev { 471 => 0u64, 473 => v491, _ => 0 }
+                let t475: u64 = match prev { 471 => 0u64, 473 => v492, _ => 0 }
+                let v474: u64 = t474
+                let v475: u64 = t475
+                let v476: u64 = Kernel.offset_i64(v2_key, v474)
+                let v477: u64 = Kernel.read_i64(v476)
+                let v478: u64 = Kernel.offset_i64(v465, v474)
+                Kernel.write_i64(v477, v478)
+                let v479: u64 = v474 | 1u64
+                let v480: u64 = Kernel.offset_i64(v2_key, v479)
+                let v481: u64 = Kernel.read_i64(v480)
+                let v482: u64 = Kernel.offset_i64(v465, v479)
+                Kernel.write_i64(v481, v482)
+                let v483: u64 = v474 | 2u64
+                let v484: u64 = Kernel.offset_i64(v2_key, v483)
+                let v485: u64 = Kernel.read_i64(v484)
+                let v486: u64 = Kernel.offset_i64(v465, v483)
+                Kernel.write_i64(v485, v486)
+                let v487: u64 = v474 | 3u64
+                let v488: u64 = Kernel.offset_i64(v2_key, v487)
+                let v489: u64 = Kernel.read_i64(v488)
+                let v490: u64 = Kernel.offset_i64(v465, v487)
+                Kernel.write_i64(v489, v490)
+                v491 = v474 + 4u64
+                v492 = v475 + 4u64
+                let v493: bool = v492 == v472
+                if v493 { continue(494, 473) } else { continue(473, 473) }
+            }
+            494 => {
+                let t495: u64 = match prev { 468 => 0u64, 473 => v491, _ => 0 }
+                v495 = t495
+                let v496: u32 = v462 & 3u32
+                let v497: bool = v496 == 0u32
+                if v497 { continue(507, 494) } else { continue(498, 494) }
+            }
+            498 => {
+                let t499: u64 = match prev { 498 => v504, 494 => v495, _ => 0 }
+                let t500: u64 = match prev { 498 => v505, 494 => 0u64, _ => 0 }
+                let v499: u64 = t499
+                let v500: u64 = t500
+                let v501: u64 = Kernel.offset_i64(v2_key, v499)
+                let v502: u64 = Kernel.read_i64(v501)
+                let v503: u64 = Kernel.offset_i64(v465, v499)
+                Kernel.write_i64(v502, v503)
+                v504 = v499 + 1u64
+                v505 = v500 + 1u64
+                let v506: bool = v505 == v469
+                if v506 { continue(507, 498) } else { continue(498, 498) }
+            }
+            507 => {
+                let v508: u64 = Kernel.op_ptrtoint_i64(v3_val)
+                let v509: u32 = Kernel.read_i32_2(v101)
+                let v510: u32 = v509 + v135_pos
+                let v511: u64 = Kernel.op_sext_i64(v510)
+                let v512: u64 = Kernel.offset_i64(v105_node, v511)
+                Kernel.write_i64(v508, v512)
+                continue(513, 507)
+            }
+            513 => {
+                let t514: u32 = match prev { 507 => 0u32, 13 => 4294967284u32, 191 => v187_err, 176 => 4294967284u32, _ => 0 }
+                let v514: u32 = t514
+                return v514
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_btree_remove(v0_head: u64, v1_geo: u64, v2_key: u64) -> u64 needs { Kernel } {
+    let v8: u64 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                let v4: u64 = Kernel.offset_i8(v0_head, 16u64)
+                let v5: u32 = Kernel.read_i32(v4)
+                let v6: bool = v5 == 0u32
+                if v6 { continue(9, 3) } else { continue(7, 3) }
+            }
+            7 => {
+                v8 = Kernel.call_btree_remove_level(v0_head, v1_geo, v2_key, 1u32)
+                continue(9, 7)
+            }
+            9 => {
+                let t10: u64 = match prev { 7 => v8, 3 => Kernel.const_null(), _ => 0 }
+                let v10: u64 = t10
+                return v10
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_btree_remove_level(v0_head: u64, v1_geo: u64, v2_key: u64, v3_level: u32) -> u64 needs { Kernel } {
+    let v5: u64 = 0
+    let v10_node: u64 = 0
+    let v11: u64 = 0
+    let v12: u32 = 0
+    let v15: u32 = 0
+    let v16: u64 = 0
+    let v17: bool = false
+    let v18: u64 = 0
+    let v20: u64 = 0
+    let v21: u32 = 0
+    let v24: u64 = 0
+    let v26: u64 = 0
+    let v29: u64 = 0
+    let v31: u64 = 0
+    let v33: u64 = 0
+    let v38: u64 = 0
+    let v41_pos: u32 = 0
+    let v45: u32 = 0
+    let v46: u64 = 0
+    let v47: u64 = 0
+    let v49: u64 = 0
+    let v50: u32 = 0
+    let v57: u64 = 0
+    let v60_i: u32 = 0
+    let v61_fill: u32 = 0
+    let v67: u64 = 0
+    let v68: u64 = 0
+    let v71: u64 = 0
+    let v74: u64 = 0
+    let v81: u64 = 0
+    let v87_ret: u64 = 0
+    let v88: u32 = 0
+    let v91_i: u32 = 0
+    let v92_i: u32 = 0
+    let v93: u32 = 0
+    let v96: u64 = 0
+    let v99: u64 = 0
+    let v100: u64 = 0
+    let v103: u64 = 0
+    let v106: u64 = 0
+    let v125: u64 = 0
+    let v126: u64 = 0
+    let v129: u64 = 0
+    let v138: u64 = 0
+    let v139: u64 = 0
+    let v152: u32 = 0
+    let v165: u32 = 0
+    let v169: u32 = 0
+    let v173: u32 = 0
+    let v181: u64 = 0
+    let v182: u32 = 0
+    let v183: bool = false
+    let v185: u32 = 0
+    let v186: u64 = 0
+    let v187: bool = false
+    let v188: u64 = 0
+    let v190: u64 = 0
+    let v191: u32 = 0
+    let v194: u64 = 0
+    let v196: u64 = 0
+    let v199: u64 = 0
+    let v201: u64 = 0
+    let v203: u64 = 0
+    let v208: u64 = 0
+    let v211: u32 = 0
+    let v212: u32 = 0
+    let v220: u32 = 0
+    let v230: u32 = 0
+    let v235: u64 = 0
+    let v237: u64 = 0
+    let v238: u32 = 0
+    let v245: u64 = 0
+    let v248: u32 = 0
+    let v253: u32 = 0
+    let v254: u32 = 0
+    let v255: u32 = 0
+    let v258: u64 = 0
+    let v259: u64 = 0
+    let v261: u64 = 0
+    let v262: u32 = 0
+    let v269: u64 = 0
+    let v279: u64 = 0
+    let v281: u64 = 0
+    let v283: u64 = 0
+    let v284: u32 = 0
+    let v291: u64 = 0
+    let v294: u32 = 0
+    let v303: u64 = 0
+    let v305: u32 = 0
+    let v307: u64 = 0
+    let v309: u64 = 0
+    let v310: u32 = 0
+    let v317: u64 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                v5 = Kernel.offset_i8(v0_head, 16u64)
+                let v6: u32 = Kernel.read_i32(v5)
+                let v7: bool = v3_level.to_i32() > v6.to_i32()
+                if v7 { continue(8, 4) } else { continue(9, 4) }
+            }
+            8 => {
+                Kernel.write_i32(0u32, v5)
+                Kernel.write_ptr(Kernel.const_null(), v0_head)
+                continue(174, 8)
+            }
+            9 => {
+                v10_node = Kernel.call_find_level(v0_head, v1_geo, v2_key, v3_level)
+                v11 = Kernel.offset_i8(v1_geo, 4u64)
+                v12 = Kernel.read_i32_2(v11)
+                let v13: bool = v12.to_i32() > 0u32.to_i32()
+                if v13 { continue(14, 9) } else { continue(40, 9) }
+            }
+            14 => {
+                v15 = Kernel.read_i32_2(v1_geo)
+                v16 = Kernel.op_sext_i64(v15)
+                v17 = v15 == 0u32
+                v18 = v12.to_u64()
+                continue(19, 14)
+            }
+            19 => {
+                let t20: u64 = match prev { 14 => 0u64, 37 => v38, _ => 0 }
+                v20 = t20
+                v21 = v20.to_u32()
+                let v22: u32 = v15 * v21
+                let v23: u64 = Kernel.op_sext_i64(v22)
+                v24 = Kernel.offset_i64(v10_node, v23)
+                if v17 { continue(40, 19) } else { continue(28, 19) }
+            }
+            25 => {
+                v26 = v29 + 1u64
+                let v27: bool = v26 == v16
+                if v27 { continue(40, 25) } else { continue(28, 25) }
+            }
+            28 => {
+                let t29: u64 = match prev { 25 => v26, 19 => 0u64, _ => 0 }
+                v29 = t29
+                let v30: u64 = Kernel.offset_i64(v24, v29)
+                v31 = Kernel.read_i64(v30)
+                let v32: u64 = Kernel.offset_i64(v2_key, v29)
+                v33 = Kernel.read_i64(v32)
+                let v34: bool = v31 < v33
+                if v34 { continue(40, 28) } else { continue(35, 28) }
+            }
+            35 => {
+                let v36: bool = v31 > v33
+                if v36 { continue(37, 35) } else { continue(25, 35) }
+            }
+            37 => {
+                v38 = v20 + 1u64
+                let v39: bool = v38 == v18
+                if v39 { continue(59, 37) } else { continue(19, 37) }
+            }
+            40 => {
+                let t41: u32 = match prev { 9 => 0u32, 28 => v21, 25 => v21, 19 => v21, _ => 0 }
+                v41_pos = t41
+                let v42: bool = v41_pos.to_i32() < v12.to_i32()
+                if v42 { continue(43, 40) } else { continue(59, 40) }
+            }
+            43 => {
+                let v44: u64 = Kernel.offset_i8(v1_geo, 8u64)
+                v45 = Kernel.read_i32_2(v44)
+                v46 = Kernel.op_sext_i64(v41_pos)
+                v47 = Kernel.op_sext_i64(v12)
+                continue(48, 43)
+            }
+            48 => {
+                let t49: u64 = match prev { 43 => v46, 56 => v57, _ => 0 }
+                v49 = t49
+                v50 = v49.to_u32()
+                let v51: u32 = v45 + v50
+                let v52: u64 = Kernel.op_sext_i64(v51)
+                let v53: u64 = Kernel.offset_i64(v10_node, v52)
+                let v54: u64 = Kernel.read_i64(v53)
+                let v55: bool = v54 == 0u64
+                if v55 { continue(59, 48) } else { continue(56, 48) }
+            }
+            56 => {
+                v57 = v49 + 1u64
+                let v58: bool = v57 == v47
+                if v58 { continue(59, 56) } else { continue(48, 56) }
+            }
+            59 => {
+                let t60: u32 = match prev { 40 => v41_pos, 56 => v41_pos, 48 => v41_pos, 37 => v12, _ => 0 }
+                let t61: u32 = match prev { 40 => v41_pos, 48 => v50, 56 => v12, 37 => v12, _ => 0 }
+                v60_i = t60
+                v61_fill = t61
+                let v62: bool = v3_level == 1u32
+                if v62 { continue(63, 59) } else { continue(80, 59) }
+            }
+            63 => {
+                let v64: u32 = Kernel.read_i32_2(v1_geo)
+                let v65: u32 = v64 * v60_i
+                let v66: u64 = Kernel.op_sext_i64(v65)
+                v67 = Kernel.offset_i64(v10_node, v66)
+                v68 = Kernel.op_sext_i64(v64)
+                let v69: bool = v64 == 0u32
+                if v69 { continue(80, 63) } else { continue(73, 63) }
+            }
+            70 => {
+                v71 = v74 + 1u64
+                let v72: bool = v71 == v68
+                if v72 { continue(80, 70) } else { continue(73, 70) }
+            }
+            73 => {
+                let t74: u64 = match prev { 70 => v71, 63 => 0u64, _ => 0 }
+                v74 = t74
+                let v75: u64 = Kernel.offset_i64(v67, v74)
+                let v76: u64 = Kernel.read_i64(v75)
+                let v77: u64 = Kernel.offset_i64(v2_key, v74)
+                let v78: u64 = Kernel.read_i64(v77)
+                let v79: bool = v76 == v78
+                if v79 { continue(70, 73) } else { continue(174, 73) }
+            }
+            80 => {
+                v81 = Kernel.offset_i8(v1_geo, 8u64)
+                let v82: u32 = Kernel.read_i32_2(v81)
+                let v83: u32 = v82 + v60_i
+                let v84: u64 = Kernel.op_sext_i64(v83)
+                let v85: u64 = Kernel.offset_i64(v10_node, v84)
+                let v86: u64 = Kernel.read_i64(v85)
+                v87_ret = Kernel.op_inttoptr_ptr(v86)
+                v88 = v61_fill + 4294967295u32
+                let v89: bool = v60_i.to_i32() < v88.to_i32()
+                if v89 { continue(90, 80) } else { continue(151, 80) }
+            }
+            90 => {
+                let t91: u32 = match prev { 141 => v92_i, 80 => v60_i, _ => 0 }
+                v91_i = t91
+                v92_i = v91_i + 1u32
+                v93 = Kernel.read_i32_2(v1_geo)
+                let v94: u32 = v93 * v92_i
+                let v95: u64 = Kernel.op_sext_i64(v94)
+                v96 = Kernel.offset_i64(v10_node, v95)
+                let v97: u32 = v93 * v91_i
+                let v98: u64 = Kernel.op_sext_i64(v97)
+                v99 = Kernel.offset_i64(v10_node, v98)
+                v100 = Kernel.op_sext_i64(v93)
+                let v101: bool = v93 == 0u32
+                if v101 { continue(141, 90) } else { continue(102, 90) }
+            }
+            102 => {
+                v103 = v100 & 3u64
+                let v104: bool = v93 < 4u32
+                if v104 { continue(128, 102) } else { continue(105, 102) }
+            }
+            105 => {
+                v106 = v100 & 18446744073709551612u64
+                continue(107, 105)
+            }
+            107 => {
+                let t108: u64 = match prev { 105 => 0u64, 107 => v125, _ => 0 }
+                let t109: u64 = match prev { 105 => 0u64, 107 => v126, _ => 0 }
+                let v108: u64 = t108
+                let v109: u64 = t109
+                let v110: u64 = Kernel.offset_i64(v96, v108)
+                let v111: u64 = Kernel.read_i64(v110)
+                let v112: u64 = Kernel.offset_i64(v99, v108)
+                Kernel.write_i64(v111, v112)
+                let v113: u64 = v108 | 1u64
+                let v114: u64 = Kernel.offset_i64(v96, v113)
+                let v115: u64 = Kernel.read_i64(v114)
+                let v116: u64 = Kernel.offset_i64(v99, v113)
+                Kernel.write_i64(v115, v116)
+                let v117: u64 = v108 | 2u64
+                let v118: u64 = Kernel.offset_i64(v96, v117)
+                let v119: u64 = Kernel.read_i64(v118)
+                let v120: u64 = Kernel.offset_i64(v99, v117)
+                Kernel.write_i64(v119, v120)
+                let v121: u64 = v108 | 3u64
+                let v122: u64 = Kernel.offset_i64(v96, v121)
+                let v123: u64 = Kernel.read_i64(v122)
+                let v124: u64 = Kernel.offset_i64(v99, v121)
+                Kernel.write_i64(v123, v124)
+                v125 = v108 + 4u64
+                v126 = v109 + 4u64
+                let v127: bool = v126 == v106
+                if v127 { continue(128, 107) } else { continue(107, 107) }
+            }
+            128 => {
+                let t129: u64 = match prev { 102 => 0u64, 107 => v125, _ => 0 }
+                v129 = t129
+                let v130: u32 = v93 & 3u32
+                let v131: bool = v130 == 0u32
+                if v131 { continue(141, 128) } else { continue(132, 128) }
+            }
+            132 => {
+                let t133: u64 = match prev { 132 => v138, 128 => v129, _ => 0 }
+                let t134: u64 = match prev { 132 => v139, 128 => 0u64, _ => 0 }
+                let v133: u64 = t133
+                let v134: u64 = t134
+                let v135: u64 = Kernel.offset_i64(v96, v133)
+                let v136: u64 = Kernel.read_i64(v135)
+                let v137: u64 = Kernel.offset_i64(v99, v133)
+                Kernel.write_i64(v136, v137)
+                v138 = v133 + 1u64
+                v139 = v134 + 1u64
+                let v140: bool = v139 == v103
+                if v140 { continue(141, 132) } else { continue(132, 132) }
+            }
+            141 => {
+                let v142: u32 = Kernel.read_i32_2(v81)
+                let v143: u32 = v142 + v92_i
+                let v144: u64 = Kernel.op_sext_i64(v143)
+                let v145: u64 = Kernel.offset_i64(v10_node, v144)
+                let v146: u64 = Kernel.read_i64(v145)
+                let v147: u32 = v142 + v91_i
+                let v148: u64 = Kernel.op_sext_i64(v147)
+                let v149: u64 = Kernel.offset_i64(v10_node, v148)
+                Kernel.write_i64(v146, v149)
+                let v150: bool = v92_i == v88
+                if v150 { continue(151, 141) } else { continue(90, 141) }
+            }
+            151 => {
+                v152 = Kernel.read_i32_2(v1_geo)
+                let v153: bool = v152 == 0u32
+                if v153 { continue(160, 151) } else { continue(154, 151) }
+            }
+            154 => {
+                let v155: u64 = Kernel.op_sext_i64(v152)
+                let v156: u32 = v152 * v88
+                let v157: u64 = Kernel.op_sext_i64(v156)
+                let v158: u64 = Kernel.offset_i64(v10_node, v157)
+                let v159: u64 = v155 << 3u64
+                Kernel.call_llvm_memset_p0_i64_3(v158, 0u8, v159, false)
+                continue(160, 154)
+            }
+            160 => {
+                let v161: u32 = Kernel.read_i32_2(v81)
+                let v162: u32 = v161 + v88
+                let v163: u64 = Kernel.op_sext_i64(v162)
+                let v164: u64 = Kernel.offset_i64(v10_node, v163)
+                Kernel.write_i64(0u64, v164)
+                v165 = Kernel.read_i32_2(v11)
+                let v166: u32 = Kernel.op_sdiv_i32(v165, 2u32)
+                let v167: bool = v88.to_i32() < v166.to_i32()
+                if v167 { continue(168, 160) } else { continue(174, 160) }
+            }
+            168 => {
+                v169 = Kernel.read_i32(v5)
+                let v170: bool = v3_level.to_i32() < v169.to_i32()
+                if v170 { continue(171, 168) } else { continue(298, 168) }
+            }
+            171 => {
+                let v172: bool = v88 == 0u32
+                v173 = v3_level + 1u32
+                if v172 { continue(176, 171) } else { continue(180, 171) }
+            }
+            174 => {
+                let t175: u64 = match prev { 176 => v87_ret, 8 => Kernel.const_null(), 298 => v87_ret, 160 => v87_ret, 251 => v87_ret, 271 => v87_ret, 293 => v87_ret, 297 => v87_ret, 323 => v87_ret, 73 => Kernel.const_null(), _ => 0 }
+                let v175: u64 = t175
+                return v175
+            }
+            176 => {
+                let v177: u64 = Kernel.call_btree_remove_level(v0_head, v1_geo, v2_key, v173)
+                let v178: u64 = Kernel.offset_i8(v0_head, 8u64)
+                let v179: u64 = Kernel.read_ptr(v178)
+                Kernel.call_mempool_free(v10_node, v179)
+                continue(174, 176)
+            }
+            180 => {
+                v181 = Kernel.call_find_level(v0_head, v1_geo, v2_key, v173)
+                v182 = Kernel.read_i32_2(v11)
+                v183 = v182.to_i32() > 0u32.to_i32()
+                if v183 { continue(184, 180) } else { continue(219, 180) }
+            }
+            184 => {
+                v185 = Kernel.read_i32_2(v1_geo)
+                v186 = Kernel.op_sext_i64(v185)
+                v187 = v185 == 0u32
+                v188 = v182.to_u64()
+                continue(189, 184)
+            }
+            189 => {
+                let t190: u64 = match prev { 184 => 0u64, 207 => v208, _ => 0 }
+                v190 = t190
+                v191 = v190.to_u32()
+                let v192: u32 = v185 * v191
+                let v193: u64 = Kernel.op_sext_i64(v192)
+                v194 = Kernel.offset_i64(v181, v193)
+                if v187 { continue(210, 189) } else { continue(198, 189) }
+            }
+            195 => {
+                v196 = v199 + 1u64
+                let v197: bool = v196 == v186
+                if v197 { continue(210, 195) } else { continue(198, 195) }
+            }
+            198 => {
+                let t199: u64 = match prev { 195 => v196, 189 => 0u64, _ => 0 }
+                v199 = t199
+                let v200: u64 = Kernel.offset_i64(v194, v199)
+                v201 = Kernel.read_i64(v200)
+                let v202: u64 = Kernel.offset_i64(v2_key, v199)
+                v203 = Kernel.read_i64(v202)
+                let v204: bool = v201 < v203
+                if v204 { continue(210, 198) } else { continue(205, 198) }
+            }
+            205 => {
+                let v206: bool = v201 > v203
+                if v206 { continue(207, 205) } else { continue(195, 205) }
+            }
+            207 => {
+                v208 = v190 + 1u64
+                let v209: bool = v208 == v188
+                if v209 { continue(210, 207) } else { continue(189, 207) }
+            }
+            210 => {
+                let t211: u32 = match prev { 198 => v191, 195 => v191, 189 => v191, 207 => v182, _ => 0 }
+                v211 = t211
+                v212 = Kernel.read_i32_2(v81)
+                let v213: u32 = v212 + v211
+                let v214: u64 = Kernel.op_sext_i64(v213)
+                let v215: u64 = Kernel.offset_i64(v181, v214)
+                let v216: u64 = Kernel.read_i64(v215)
+                let v217: u64 = Kernel.op_inttoptr_ptr(v216)
+                let v218: bool = v10_node == v217
+                if v218 { continue(227, 210) } else { continue(226, 210) }
+            }
+            219 => {
+                v220 = Kernel.read_i32_2(v81)
+                let v221: u64 = Kernel.op_sext_i64(v220)
+                let v222: u64 = Kernel.offset_i64(v181, v221)
+                let v223: u64 = Kernel.read_i64(v222)
+                let v224: u64 = Kernel.op_inttoptr_ptr(v223)
+                let v225: bool = v10_node == v224
+                if v225 { continue(252, 219) } else { continue(226, 219) }
+            }
+            226 => {
+                Kernel.asm_1_ud2_pushsection_bug_table_(Kernel.addr_str(), Kernel.addr_str_1(), 553u32, 0u32, 16u64)
+                assert false; return 0
+            }
+            227 => {
+                let v228: bool = v211.to_i32() > 0u32.to_i32()
+                if v228 { continue(229, 227) } else { continue(252, 227) }
+            }
+            229 => {
+                v230 = v211 + 4294967295u32
+                let v231: u32 = v212 + v230
+                let v232: u64 = Kernel.op_sext_i64(v231)
+                let v233: u64 = Kernel.offset_i64(v181, v232)
+                let v234: u64 = Kernel.read_i64(v233)
+                v235 = Kernel.op_inttoptr_ptr(v234)
+                continue(236, 229)
+            }
+            236 => {
+                let t237: u64 = match prev { 229 => 0u64, 244 => v245, _ => 0 }
+                v237 = t237
+                v238 = v237.to_u32()
+                let v239: u32 = v212 + v238
+                let v240: u64 = Kernel.op_sext_i64(v239)
+                let v241: u64 = Kernel.offset_i64(v235, v240)
+                let v242: u64 = Kernel.read_i64(v241)
+                let v243: bool = v242 == 0u64
+                if v243 { continue(247, 236) } else { continue(244, 236) }
+            }
+            244 => {
+                v245 = v237 + 1u64
+                let v246: bool = v245 == v188
+                if v246 { continue(247, 244) } else { continue(236, 244) }
+            }
+            247 => {
+                let t248: u32 = match prev { 236 => v238, 244 => v182, _ => 0 }
+                v248 = t248
+                let v249: u32 = v248 + v88
+                let v250: bool = v249.to_i32() > v182.to_i32()
+                if v250 { continue(252, 247) } else { continue(251, 247) }
+            }
+            251 => {
+                Kernel.call_merge(v0_head, v1_geo, v3_level, v235, v248, v10_node, v88, v181, v230)
+                continue(174, 251)
+            }
+            252 => {
+                let t253: u32 = match prev { 247 => v211, 227 => v211, 219 => 0u32, _ => 0 }
+                let t254: u32 = match prev { 247 => v212, 227 => v212, 219 => v220, _ => 0 }
+                v253 = t253
+                v254 = t254
+                v255 = v253 + 1u32
+                let v256: bool = v253.to_i32() < v182.to_i32()
+                if v256 { continue(257, 252) } else { continue(271, 252) }
+            }
+            257 => {
+                v258 = Kernel.op_sext_i64(v253)
+                v259 = Kernel.op_sext_i64(v182)
+                continue(260, 257)
+            }
+            260 => {
+                let t261: u64 = match prev { 257 => v258, 268 => v269, _ => 0 }
+                v261 = t261
+                v262 = v261.to_u32()
+                let v263: u32 = v254 + v262
+                let v264: u64 = Kernel.op_sext_i64(v263)
+                let v265: u64 = Kernel.offset_i64(v181, v264)
+                let v266: u64 = Kernel.read_i64(v265)
+                let v267: bool = v266 == 0u64
+                if v267 { continue(271, 260) } else { continue(268, 260) }
+            }
+            268 => {
+                v269 = v261 + 1u64
+                let v270: bool = v269 == v259
+                if v270 { continue(271, 268) } else { continue(260, 268) }
+            }
+            271 => {
+                let t272: u32 = match prev { 252 => v253, 268 => v182, 260 => v262, _ => 0 }
+                let v272: u32 = t272
+                let v273: bool = v255.to_i32() < v272.to_i32()
+                if v273 { continue(274, 271) } else { continue(174, 271) }
+            }
+            274 => {
+                let v275: u32 = v254 + v255
+                let v276: u64 = Kernel.op_sext_i64(v275)
+                let v277: u64 = Kernel.offset_i64(v181, v276)
+                let v278: u64 = Kernel.read_i64(v277)
+                v279 = Kernel.op_inttoptr_ptr(v278)
+                if v183 { continue(280, 274) } else { continue(293, 274) }
+            }
+            280 => {
+                v281 = v182.to_u64()
+                continue(282, 280)
+            }
+            282 => {
+                let t283: u64 = match prev { 280 => 0u64, 290 => v291, _ => 0 }
+                v283 = t283
+                v284 = v283.to_u32()
+                let v285: u32 = v254 + v284
+                let v286: u64 = Kernel.op_sext_i64(v285)
+                let v287: u64 = Kernel.offset_i64(v279, v286)
+                let v288: u64 = Kernel.read_i64(v287)
+                let v289: bool = v288 == 0u64
+                if v289 { continue(293, 282) } else { continue(290, 282) }
+            }
+            290 => {
+                v291 = v283 + 1u64
+                let v292: bool = v291 == v281
+                if v292 { continue(293, 290) } else { continue(282, 290) }
+            }
+            293 => {
+                let t294: u32 = match prev { 274 => 0u32, 290 => v182, 282 => v284, _ => 0 }
+                v294 = t294
+                let v295: u32 = v294 + v88
+                let v296: bool = v295.to_i32() > v182.to_i32()
+                if v296 { continue(174, 293) } else { continue(297, 293) }
+            }
+            297 => {
+                Kernel.call_merge_2(v0_head, v1_geo, v3_level, v10_node, v88, v279, v294, v181, v253)
+                continue(174, 297)
+            }
+            298 => {
+                let v299: bool = v88 != 1u32
+                let v300: bool = v169.to_i32() < 2u32.to_i32()
+                let v301: bool = v299 || v300
+                if v301 { continue(174, 298) } else { continue(302, 298) }
+            }
+            302 => {
+                v303 = Kernel.read_ptr(v0_head)
+                let v304: bool = v165.to_i32() > 0u32.to_i32()
+                v305 = Kernel.read_i32_2(v81)
+                if v304 { continue(306, 302) } else { continue(323, 302) }
+            }
+            306 => {
+                v307 = v165.to_u64()
+                continue(308, 306)
+            }
+            308 => {
+                let t309: u64 = match prev { 306 => 0u64, 316 => v317, _ => 0 }
+                v309 = t309
+                v310 = v309.to_u32()
+                let v311: u32 = v305 + v310
+                let v312: u64 = Kernel.op_sext_i64(v311)
+                let v313: u64 = Kernel.offset_i64(v303, v312)
+                let v314: u64 = Kernel.read_i64(v313)
+                let v315: bool = v314 == 0u64
+                if v315 { continue(319, 308) } else { continue(316, 308) }
+            }
+            316 => {
+                v317 = v309 + 1u64
+                let v318: bool = v317 == v307
+                if v318 { continue(319, 316) } else { continue(308, 316) }
+            }
+            319 => {
+                let t320: u32 = match prev { 308 => v310, 316 => v165, _ => 0 }
+                let v320: u32 = t320
+                let v321: bool = v320.to_i32() > 1u32.to_i32()
+                if v321 { continue(322, 319) } else { continue(323, 319) }
+            }
+            322 => {
+                Kernel.asm_1_ud2_pushsection_bug_table_(Kernel.addr_str(), Kernel.addr_str_1(), 437u32, 0u32, 16u64)
+                assert false; return 0
+            }
+            323 => {
+                let v324: u64 = Kernel.op_sext_i64(v305)
+                let v325: u64 = Kernel.offset_i64(v303, v324)
+                let v326: u64 = Kernel.read_i64(v325)
+                let v327: u64 = Kernel.op_inttoptr_ptr(v326)
+                Kernel.write_ptr(v327, v0_head)
+                let v328: u32 = v169 + 4294967295u32
+                Kernel.write_i32(v328, v5)
+                let v329: u64 = Kernel.offset_i8(v0_head, 8u64)
+                let v330: u64 = Kernel.read_ptr(v329)
+                Kernel.call_mempool_free(v303, v330)
+                continue(174, 323)
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_btree_merge(v0_target: u64, v1_victim: u64, v2_geo: u64, v3_gfp: u32) -> u32 needs { Kernel } {
+    let v5: u64 = 0
+    let v6: u64 = 0
+    let v13: u64 = 0
+    let v14: u32 = 0
+    let v17: u64 = 0
+    let v24: u32 = 0
+    let v25: u64 = 0
+    let v29: u64 = 0
+    let v31: u32 = 0
+    let v32: u32 = 0
+    let v41: u64 = 0
+    let v42: u32 = 0
+    let v43: u32 = 0
+    let v46: u64 = 0
+    let v47: u32 = 0
+    let v48: u64 = 0
+    let v76: u64 = 0
+    let v77: u32 = 0
+    let v81: u64 = 0
+    let v82: u32 = 0
+    let v83: u64 = 0
+    let v86: u64 = 0
+    let v89: u64 = 0
+    let v108: u64 = 0
+    let v109: u64 = 0
+    let v112: u64 = 0
+    let v121: u64 = 0
+    let v122: u64 = 0
+    let v128_val: u64 = 0
+    let v132_err: u32 = 0
+    let v135: u32 = 0
+    let v145: u32 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                v5 = Kernel.stack_2_x_i64(1u32)
+                v6 = Kernel.stack_2_x_i64(1u32)
+                Kernel.call_llvm_lifetime_start_p0(16u64, v5)
+                Kernel.call_llvm_memset_p0_i64(v5, 0u8, 16u64, false)
+                Kernel.call_llvm_lifetime_start_p0(16u64, v6)
+                Kernel.call_llvm_memset_p0_i64(v6, 0u8, 16u64, false)
+                let v7: bool = v0_target == v1_victim
+                if v7 { continue(8, 4) } else { continue(9, 4) }
+            }
+            8 => {
+                Kernel.asm_1_ud2_pushsection_bug_table_(Kernel.addr_str(), Kernel.addr_str_1(), 642u32, 0u32, 16u64)
+                assert false; return 0
+            }
+            9 => {
+                let v10: u64 = Kernel.read_ptr(v0_target)
+                let v11: bool = v10 == Kernel.const_null()
+                if v11 { continue(18, 9) } else { continue(12, 9) }
+            }
+            12 => {
+                v13 = Kernel.offset_i8(v1_victim, 16u64)
+                v14 = Kernel.read_i32(v13)
+                let v15: bool = v14 == 0u32
+                if v15 { continue(147, 12) } else { continue(16, 12) }
+            }
+            16 => {
+                v17 = Kernel.offset_i8(v2_geo, 8u64)
+                continue(23, 16)
+            }
+            18 => {
+                let v19: u64 = Kernel.read_ptr(v1_victim)
+                Kernel.write_ptr(v19, v0_target)
+                let v20: u64 = Kernel.offset_i8(v1_victim, 16u64)
+                let v21: u32 = Kernel.read_i32(v20)
+                let v22: u64 = Kernel.offset_i8(v0_target, 16u64)
+                Kernel.write_i32(v21, v22)
+                Kernel.write_ptr(Kernel.const_null(), v1_victim)
+                Kernel.write_i32(0u32, v20)
+                continue(147, 18)
+            }
+            23 => {
+                let t24: u32 = match prev { 16 => v14, 143 => v145, _ => 0 }
+                v24 = t24
+                v25 = Kernel.read_ptr(v1_victim)
+                let v26: bool = v24.to_i32() > 1u32.to_i32()
+                if v26 { continue(27, 23) } else { continue(80, 23) }
+            }
+            27 => {
+                let v28: u32 = Kernel.read_i32_2(v17)
+                v29 = Kernel.op_sext_i64(v28)
+                let v30: u32 = v24 + 7u32
+                v31 = v24 + 4294967294u32
+                v32 = v30 & 7u32
+                let v33: u32 = v24 & 7u32
+                let v34: bool = v33 == 1u32
+                if v34 { continue(45, 27) } else { continue(35, 27) }
+            }
+            35 => {
+                let t36: u64 = match prev { 35 => v41, 27 => v25, _ => 0 }
+                let t37: u32 = match prev { 35 => v42, 27 => v24, _ => 0 }
+                let t38: u32 = match prev { 35 => v43, 27 => 0u32, _ => 0 }
+                let v36: u64 = t36
+                let v37: u32 = t37
+                let v38: u32 = t38
+                let v39: u64 = Kernel.offset_i64(v36, v29)
+                let v40: u64 = Kernel.read_i64(v39)
+                v41 = Kernel.op_inttoptr_ptr(v40)
+                v42 = v37 + 4294967295u32
+                v43 = v38 + 1u32
+                let v44: bool = v43 == v32
+                if v44 { continue(45, 35) } else { continue(35, 35) }
+            }
+            45 => {
+                let t46: u64 = match prev { 27 => v25, 35 => v41, _ => 0 }
+                let t47: u32 = match prev { 27 => v24, 35 => v42, _ => 0 }
+                let t48: u64 = match prev { 27 => Kernel.const_poison(), 35 => v41, _ => 0 }
+                v46 = t46
+                v47 = t47
+                v48 = t48
+                let v49: bool = v31 < 7u32
+                if v49 { continue(80, 45) } else { continue(50, 45) }
+            }
+            50 => {
+                let t51: u64 = match prev { 50 => v76, 45 => v46, _ => 0 }
+                let t52: u32 = match prev { 50 => v77, 45 => v47, _ => 0 }
+                let v51: u64 = t51
+                let v52: u32 = t52
+                let v53: u64 = Kernel.offset_i64(v51, v29)
+                let v54: u64 = Kernel.read_i64(v53)
+                let v55: u64 = Kernel.op_inttoptr_ptr(v54)
+                let v56: u64 = Kernel.offset_i64(v55, v29)
+                let v57: u64 = Kernel.read_i64(v56)
+                let v58: u64 = Kernel.op_inttoptr_ptr(v57)
+                let v59: u64 = Kernel.offset_i64(v58, v29)
+                let v60: u64 = Kernel.read_i64(v59)
+                let v61: u64 = Kernel.op_inttoptr_ptr(v60)
+                let v62: u64 = Kernel.offset_i64(v61, v29)
+                let v63: u64 = Kernel.read_i64(v62)
+                let v64: u64 = Kernel.op_inttoptr_ptr(v63)
+                let v65: u64 = Kernel.offset_i64(v64, v29)
+                let v66: u64 = Kernel.read_i64(v65)
+                let v67: u64 = Kernel.op_inttoptr_ptr(v66)
+                let v68: u64 = Kernel.offset_i64(v67, v29)
+                let v69: u64 = Kernel.read_i64(v68)
+                let v70: u64 = Kernel.op_inttoptr_ptr(v69)
+                let v71: u64 = Kernel.offset_i64(v70, v29)
+                let v72: u64 = Kernel.read_i64(v71)
+                let v73: u64 = Kernel.op_inttoptr_ptr(v72)
+                let v74: u64 = Kernel.offset_i64(v73, v29)
+                let v75: u64 = Kernel.read_i64(v74)
+                v76 = Kernel.op_inttoptr_ptr(v75)
+                v77 = v52 + 4294967288u32
+                let v78: u32 = v52 + 4294967286u32
+                let v79: bool = v78 < 4294967293u32
+                if v79 { continue(50, 50) } else { continue(80, 50) }
+            }
+            80 => {
+                let t81: u64 = match prev { 23 => v25, 45 => v48, 50 => v76, _ => 0 }
+                v81 = t81
+                v82 = Kernel.read_i32_2(v2_geo)
+                v83 = Kernel.op_sext_i64(v82)
+                let v84: bool = v82 == 0u32
+                if v84 { continue(124, 80) } else { continue(85, 80) }
+            }
+            85 => {
+                v86 = v83 & 3u64
+                let v87: bool = v82 < 4u32
+                if v87 { continue(111, 85) } else { continue(88, 85) }
+            }
+            88 => {
+                v89 = v83 & 18446744073709551612u64
+                continue(90, 88)
+            }
+            90 => {
+                let t91: u64 = match prev { 88 => 0u64, 90 => v108, _ => 0 }
+                let t92: u64 = match prev { 88 => 0u64, 90 => v109, _ => 0 }
+                let v91: u64 = t91
+                let v92: u64 = t92
+                let v93: u64 = Kernel.offset_i64(v81, v91)
+                let v94: u64 = Kernel.read_i64(v93)
+                let v95: u64 = Kernel.offset_i64(v5, v91)
+                Kernel.write_i64_2(v94, v95)
+                let v96: u64 = v91 | 1u64
+                let v97: u64 = Kernel.offset_i64(v81, v96)
+                let v98: u64 = Kernel.read_i64(v97)
+                let v99: u64 = Kernel.offset_i64(v5, v96)
+                Kernel.write_i64(v98, v99)
+                let v100: u64 = v91 | 2u64
+                let v101: u64 = Kernel.offset_i64(v81, v100)
+                let v102: u64 = Kernel.read_i64(v101)
+                let v103: u64 = Kernel.offset_i64(v5, v100)
+                Kernel.write_i64_2(v102, v103)
+                let v104: u64 = v91 | 3u64
+                let v105: u64 = Kernel.offset_i64(v81, v104)
+                let v106: u64 = Kernel.read_i64(v105)
+                let v107: u64 = Kernel.offset_i64(v5, v104)
+                Kernel.write_i64(v106, v107)
+                v108 = v91 + 4u64
+                v109 = v92 + 4u64
+                let v110: bool = v109 == v89
+                if v110 { continue(111, 90) } else { continue(90, 90) }
+            }
+            111 => {
+                let t112: u64 = match prev { 85 => 0u64, 90 => v108, _ => 0 }
+                v112 = t112
+                let v113: u32 = v82 & 3u32
+                let v114: bool = v113 == 0u32
+                if v114 { continue(124, 111) } else { continue(115, 111) }
+            }
+            115 => {
+                let t116: u64 = match prev { 115 => v121, 111 => v112, _ => 0 }
+                let t117: u64 = match prev { 115 => v122, 111 => 0u64, _ => 0 }
+                let v116: u64 = t116
+                let v117: u64 = t117
+                let v118: u64 = Kernel.offset_i64(v81, v116)
+                let v119: u64 = Kernel.read_i64(v118)
+                let v120: u64 = Kernel.offset_i64(v5, v116)
+                Kernel.write_i64(v119, v120)
+                v121 = v116 + 1u64
+                v122 = v117 + 1u64
+                let v123: bool = v122 == v86
+                if v123 { continue(124, 115) } else { continue(115, 115) }
+            }
+            124 => {
+                let v125: u32 = Kernel.read_i32_2(v17)
+                let v126: u64 = Kernel.op_sext_i64(v125)
+                let v127: u64 = Kernel.offset_i64(v81, v126)
+                v128_val = Kernel.read_i64(v127)
+                let v129: bool = v128_val == 0u64
+                if v129 { continue(147, 124) } else { continue(130, 124) }
+            }
+            130 => {
+                let v131_val: u64 = Kernel.op_inttoptr_ptr(v128_val)
+                v132_err = Kernel.call_btree_insert_level_2(v0_target, v2_geo, v5, v131_val, 1u32, v3_gfp)
+                let v133: bool = v132_err == 0u32
+                if v133 { continue(134, 130) } else { continue(147, 130) }
+            }
+            134 => {
+                v135 = Kernel.read_i32_2(v2_geo)
+                let v136: bool = v135 == 0u32
+                if v136 { continue(140, 134) } else { continue(137, 134) }
+            }
+            137 => {
+                let v138: u64 = Kernel.op_sext_i64(v135)
+                let v139: u64 = v138 << 3u64
+                Kernel.call_llvm_memcpy_p0_p0_i64_2(v6, v5, v139, false)
+                continue(140, 137)
+            }
+            140 => {
+                let v141: u32 = Kernel.read_i32(v13)
+                let v142: bool = v141 == 0u32
+                if v142 { continue(147, 140) } else { continue(143, 140) }
+            }
+            143 => {
+                let v144: u64 = Kernel.call_btree_remove_level_2(v1_victim, v2_geo, v6, 1u32)
+                v145 = Kernel.read_i32(v13)
+                let v146: bool = v145 == 0u32
+                if v146 { continue(147, 143) } else { continue(23, 143) }
+            }
+            147 => {
+                let t148: u32 = match prev { 18 => 0u32, 12 => 0u32, 140 => 0u32, 130 => v132_err, 124 => 0u32, 143 => 0u32, _ => 0 }
+                let v148: u32 = t148
+                Kernel.call_llvm_lifetime_end_p0(16u64, v6)
+                Kernel.call_llvm_lifetime_end_p0(16u64, v5)
+                return v148
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_visitorl(v0_elem: u64, v1_opaque: u64, v2_key: u64, v3_index: u64, v4_func: u64) needs { Kernel } {
+    let v6: u64 = Kernel.read_i64(v2_key)
+    Kernel.call_indirect(v4_func, v0_elem, v1_opaque, v6, v3_index)
+    return
+}
+
+@overflow(wrap)
+pub fn k_visitor32(v0_elem: u64, v1_opaque: u64, v2_key: u64, v3_index: u64, v4_func: u64) needs { Kernel } {
+    let v6: u32 = Kernel.read_i32_2(v2_key)
+    Kernel.call_indirect_2(v4_func, v0_elem, v1_opaque, v6, v3_index)
+    return
+}
+
+@overflow(wrap)
+pub fn k_visitor64(v0_elem: u64, v1_opaque: u64, v2_key: u64, v3_index: u64, v4_func: u64) needs { Kernel } {
+    let v6: u64 = Kernel.read_i64(v2_key)
+    Kernel.call_indirect(v4_func, v0_elem, v1_opaque, v6, v3_index)
+    return
+}
+
+@overflow(wrap)
+pub fn k_visitor128(v0_elem: u64, v1_opaque: u64, v2_key: u64, v3_index: u64, v4_func: u64) needs { Kernel } {
+    let v6: u64 = Kernel.read_i64(v2_key)
+    let v7: u64 = Kernel.offset_i8(v2_key, 8u64)
+    let v8: u64 = Kernel.read_i64(v7)
+    Kernel.call_indirect_3(v4_func, v0_elem, v1_opaque, v6, v8, v3_index)
+    return
+}
+
+@overflow(wrap)
+pub fn k_btree_visitor(v0_head: u64, v1_geo: u64, v2_opaque: u64, v3_func: u64, v4_func2: u64) -> u64 needs { Kernel } {
+    let v6: u64 = 0
+    let v13_count: u64 = 0
+    loop (pc: u32 = 5, prev: u32 = 5) {
+        match pc {
+            5 => {
+                v6 = Kernel.read_ptr(v0_head)
+                let v7: bool = v6 == Kernel.const_null()
+                if v7 { continue(14, 5) } else { continue(8, 5) }
+            }
+            8 => {
+                let v9: bool = v4_func2 == Kernel.const_null()
+                let v10_func: u64 = if v9 { Kernel.addr_empty() } else { v3_func }
+                let v11: u64 = Kernel.offset_i8(v0_head, 16u64)
+                let v12: u32 = Kernel.read_i32(v11)
+                v13_count = Kernel.call_btree_for_each(v0_head, v1_geo, v6, v2_opaque, v10_func, v4_func2, 0u32, v12, 0u64)
+                continue(14, 8)
+            }
+            14 => {
+                let t15: u64 = match prev { 8 => v13_count, 5 => 0u64, _ => 0 }
+                let v15_count: u64 = t15
+                return v15_count
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_empty(v0: u64, v1: u64, v2: u64, v3: u64, v4: u64) {
+    return
+}
+
+@overflow(wrap)
+pub fn k_btree_for_each(v0_head: u64, v1_geo: u64, v2_node: u64, v3_opaque: u64, v4_func: u64, v5_func2: u64, v6_reap: u32, v7_height: u32, v8_count: u64) -> u64 needs { Kernel } {
+    let v10: u64 = 0
+    let v11: u64 = 0
+    let v15: bool = false
+    let v16: u32 = 0
+    let v18_i: u32 = 0
+    let v19_count: u64 = 0
+    let v25_child: u64 = 0
+    let v29_count: u64 = 0
+    let v35_count: u64 = 0
+    let v37_count: u64 = 0
+    let v38_i: u32 = 0
+    let v42: u64 = 0
+    loop (pc: u32 = 9, prev: u32 = 9) {
+        match pc {
+            9 => {
+                v10 = Kernel.offset_i8(v1_geo, 8u64)
+                v11 = Kernel.offset_i8(v1_geo, 4u64)
+                let v12: u32 = Kernel.read_i32_2(v11)
+                let v13: bool = v12.to_i32() > 0u32.to_i32()
+                if v13 { continue(14, 9) } else { continue(41, 9) }
+            }
+            14 => {
+                v15 = v7_height.to_i32() > 1u32.to_i32()
+                v16 = v7_height + 4294967295u32
+                continue(17, 14)
+            }
+            17 => {
+                let t18: u32 = match prev { 14 => 0u32, 36 => v38_i, _ => 0 }
+                let t19: u64 = match prev { 14 => v8_count, 36 => v37_count, _ => 0 }
+                v18_i = t18
+                v19_count = t19
+                let v20: u32 = Kernel.read_i32_2(v10)
+                let v21: u32 = v20 + v18_i
+                let v22: u64 = Kernel.op_sext_i64(v21)
+                let v23: u64 = Kernel.offset_i64(v2_node, v22)
+                let v24: u64 = Kernel.read_i64(v23)
+                v25_child = Kernel.op_inttoptr_ptr(v24)
+                let v26: bool = v24 == 0u64
+                if v26 { continue(41, 17) } else { continue(27, 17) }
+            }
+            27 => {
+                if v15 { continue(28, 27) } else { continue(30, 27) }
+            }
+            28 => {
+                v29_count = Kernel.call_btree_for_each(v0_head, v1_geo, v25_child, v3_opaque, v4_func, v5_func2, v6_reap, v16, v19_count)
+                continue(36, 28)
+            }
+            30 => {
+                let v31: u32 = Kernel.read_i32_2(v1_geo)
+                let v32: u32 = v31 * v18_i
+                let v33: u64 = Kernel.op_sext_i64(v32)
+                let v34: u64 = Kernel.offset_i64(v2_node, v33)
+                v35_count = v19_count + 1u64
+                Kernel.call_indirect_4(v4_func, v25_child, v3_opaque, v34, v19_count, v5_func2)
+                continue(36, 30)
+            }
+            36 => {
+                let t37: u64 = match prev { 28 => v29_count, 30 => v35_count, _ => 0 }
+                v37_count = t37
+                v38_i = v18_i + 1u32
+                let v39: u32 = Kernel.read_i32_2(v11)
+                let v40: bool = v38_i.to_i32() < v39.to_i32()
+                if v40 { continue(17, 36) } else { continue(41, 36) }
+            }
+            41 => {
+                let t42: u64 = match prev { 9 => v8_count, 17 => v19_count, 36 => v37_count, _ => 0 }
+                v42 = t42
+                let v43: bool = v6_reap == 0u32
+                if v43 { continue(47, 41) } else { continue(44, 41) }
+            }
+            44 => {
+                let v45: u64 = Kernel.offset_i8(v0_head, 8u64)
+                let v46: u64 = Kernel.read_ptr(v45)
+                Kernel.call_mempool_free_2(v2_node, v46)
+                continue(47, 44)
+            }
+            47 => {
+                return v42
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_btree_grim_visitor(v0_head: u64, v1_geo: u64, v2_opaque: u64, v3_func: u64, v4_func2: u64) -> u64 needs { Kernel } {
+    let v6: u64 = 0
+    let v13_count: u64 = 0
+    loop (pc: u32 = 5, prev: u32 = 5) {
+        match pc {
+            5 => {
+                v6 = Kernel.read_ptr(v0_head)
+                let v7: bool = v6 == Kernel.const_null()
+                if v7 { continue(14, 5) } else { continue(8, 5) }
+            }
+            8 => {
+                let v9: bool = v4_func2 == Kernel.const_null()
+                let v10_func: u64 = if v9 { Kernel.addr_empty() } else { v3_func }
+                let v11: u64 = Kernel.offset_i8(v0_head, 16u64)
+                let v12: u32 = Kernel.read_i32(v11)
+                v13_count = Kernel.call_btree_for_each(v0_head, v1_geo, v6, v2_opaque, v10_func, v4_func2, 1u32, v12, 0u64)
+                continue(14, 8)
+            }
+            14 => {
+                let t15: u64 = match prev { 8 => v13_count, 5 => 0u64, _ => 0 }
+                let v15_count: u64 = t15
+                Kernel.write_ptr(Kernel.const_null(), v0_head)
+                let v16: u64 = Kernel.offset_i8(v0_head, 16u64)
+                Kernel.write_i32(0u32, v16)
+                return v15_count
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_btree_module_exit() needs { Kernel } {
+    let v1: u64 = Kernel.read_ptr(Kernel.addr_btree_cachep())
+    Kernel.call_kmem_cache_destroy(v1)
+    return
+}
+
+@overflow(wrap)
+pub fn k_btree_module_init() -> u32 needs { Kernel } {
+    let v1: u64 = Kernel.stack_struct_kmem_cache_args(1u32)
+    Kernel.call_llvm_lifetime_start_p0(40u64, v1)
+    Kernel.call_llvm_memset_p0_i64_4(v1, 0u8, 40u64, false)
+    let v2: u64 = Kernel.call_kmem_cache_create_args(Kernel.addr_str_2(), 128u32, v1, 16u32)
+    Kernel.call_llvm_lifetime_end_p0(40u64, v1)
+    Kernel.write_ptr(v2, Kernel.addr_btree_cachep())
+    return 0u32
+}
+
+@overflow(wrap)
+pub fn k_find_level(v0_head: u64, v1_geo: u64, v2_key: u64, v3_level: u32) -> u64 needs { Kernel } {
+    let v5_node: u64 = 0
+    let v7_height: u32 = 0
+    let v10: u64 = 0
+    let v11: u64 = 0
+    let v13_height: u32 = 0
+    let v14_node: u64 = 0
+    let v15: u32 = 0
+    let v18: u32 = 0
+    let v19: u64 = 0
+    let v20: bool = false
+    let v21: u64 = 0
+    let v23_i: u64 = 0
+    let v24: u32 = 0
+    let v27: u64 = 0
+    let v29: u64 = 0
+    let v32: u64 = 0
+    let v34: u64 = 0
+    let v36: u64 = 0
+    let v41_i: u64 = 0
+    let v44: u32 = 0
+    let v55_i: u32 = 0
+    let v56: u32 = 0
+    let v59: u64 = 0
+    let v60: u64 = 0
+    let v63: u64 = 0
+    let v66: u64 = 0
+    let v85: u64 = 0
+    let v86: u64 = 0
+    let v89: u64 = 0
+    let v98: u64 = 0
+    let v99: u64 = 0
+    let v102_i: u32 = 0
+    let v111_node: u64 = 0
+    let v112_height: u32 = 0
+    let v115: u64 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                v5_node = Kernel.read_ptr(v0_head)
+                let v6: u64 = Kernel.offset_i8(v0_head, 16u64)
+                v7_height = Kernel.read_i32(v6)
+                let v8: bool = v7_height.to_i32() > v3_level.to_i32()
+                if v8 { continue(9, 4) } else { continue(114, 4) }
+            }
+            9 => {
+                v10 = Kernel.offset_i8(v1_geo, 4u64)
+                v11 = Kernel.offset_i8(v1_geo, 8u64)
+                continue(12, 9)
+            }
+            12 => {
+                let t13: u32 = match prev { 9 => v7_height, 105 => v112_height, _ => 0 }
+                let t14: u64 = match prev { 9 => v5_node, 105 => v111_node, _ => 0 }
+                v13_height = t13
+                v14_node = t14
+                v15 = Kernel.read_i32_2(v10)
+                let v16: bool = v15.to_i32() > 0u32.to_i32()
+                if v16 { continue(17, 12) } else { continue(43, 12) }
+            }
+            17 => {
+                v18 = Kernel.read_i32_2(v1_geo)
+                v19 = Kernel.op_sext_i64(v18)
+                v20 = v18 == 0u32
+                v21 = v15.to_u64()
+                continue(22, 17)
+            }
+            22 => {
+                let t23: u64 = match prev { 17 => 0u64, 40 => v41_i, _ => 0 }
+                v23_i = t23
+                v24 = v23_i.to_u32()
+                let v25: u32 = v18 * v24
+                let v26: u64 = Kernel.op_sext_i64(v25)
+                v27 = Kernel.offset_i64(v14_node, v26)
+                if v20 { continue(43, 22) } else { continue(31, 22) }
+            }
+            28 => {
+                v29 = v32 + 1u64
+                let v30: bool = v29 == v19
+                if v30 { continue(43, 28) } else { continue(31, 28) }
+            }
+            31 => {
+                let t32: u64 = match prev { 28 => v29, 22 => 0u64, _ => 0 }
+                v32 = t32
+                let v33: u64 = Kernel.offset_i64(v27, v32)
+                v34 = Kernel.read_i64(v33)
+                let v35: u64 = Kernel.offset_i64(v2_key, v32)
+                v36 = Kernel.read_i64(v35)
+                let v37: bool = v34 < v36
+                if v37 { continue(43, 31) } else { continue(38, 31) }
+            }
+            38 => {
+                let v39: bool = v34 > v36
+                if v39 { continue(40, 38) } else { continue(28, 38) }
+            }
+            40 => {
+                v41_i = v23_i + 1u64
+                let v42: bool = v41_i == v21
+                if v42 { continue(53, 40) } else { continue(22, 40) }
+            }
+            43 => {
+                let t44: u32 = match prev { 12 => 0u32, 31 => v24, 28 => v24, 22 => v24, _ => 0 }
+                v44 = t44
+                let v45: bool = v44 == v15
+                if v45 { continue(53, 43) } else { continue(46, 43) }
+            }
+            46 => {
+                let v47: u32 = Kernel.read_i32_2(v11)
+                let v48: u32 = v47 + v44
+                let v49: u64 = Kernel.op_sext_i64(v48)
+                let v50: u64 = Kernel.offset_i64(v14_node, v49)
+                let v51: u64 = Kernel.read_i64(v50)
+                let v52: bool = v51 == 0u64
+                if v52 { continue(53, 46) } else { continue(101, 46) }
+            }
+            53 => {
+                let t54: u32 = match prev { 46 => v44, 43 => v44, 40 => v15, _ => 0 }
+                let v54: u32 = t54
+                v55_i = v54 + 4294967295u32
+                v56 = Kernel.read_i32_2(v1_geo)
+                let v57: u32 = v56 * v55_i
+                let v58: u64 = Kernel.op_sext_i64(v57)
+                v59 = Kernel.offset_i64(v14_node, v58)
+                v60 = Kernel.op_sext_i64(v56)
+                let v61: bool = v56 == 0u32
+                if v61 { continue(101, 53) } else { continue(62, 53) }
+            }
+            62 => {
+                v63 = v60 & 3u64
+                let v64: bool = v56 < 4u32
+                if v64 { continue(88, 62) } else { continue(65, 62) }
+            }
+            65 => {
+                v66 = v60 & 18446744073709551612u64
+                continue(67, 65)
+            }
+            67 => {
+                let t68: u64 = match prev { 65 => 0u64, 67 => v85, _ => 0 }
+                let t69: u64 = match prev { 65 => 0u64, 67 => v86, _ => 0 }
+                let v68: u64 = t68
+                let v69: u64 = t69
+                let v70: u64 = Kernel.offset_i64(v2_key, v68)
+                let v71: u64 = Kernel.read_i64(v70)
+                let v72: u64 = Kernel.offset_i64(v59, v68)
+                Kernel.write_i64(v71, v72)
+                let v73: u64 = v68 | 1u64
+                let v74: u64 = Kernel.offset_i64(v2_key, v73)
+                let v75: u64 = Kernel.read_i64(v74)
+                let v76: u64 = Kernel.offset_i64(v59, v73)
+                Kernel.write_i64(v75, v76)
+                let v77: u64 = v68 | 2u64
+                let v78: u64 = Kernel.offset_i64(v2_key, v77)
+                let v79: u64 = Kernel.read_i64(v78)
+                let v80: u64 = Kernel.offset_i64(v59, v77)
+                Kernel.write_i64(v79, v80)
+                let v81: u64 = v68 | 3u64
+                let v82: u64 = Kernel.offset_i64(v2_key, v81)
+                let v83: u64 = Kernel.read_i64(v82)
+                let v84: u64 = Kernel.offset_i64(v59, v81)
+                Kernel.write_i64(v83, v84)
+                v85 = v68 + 4u64
+                v86 = v69 + 4u64
+                let v87: bool = v86 == v66
+                if v87 { continue(88, 67) } else { continue(67, 67) }
+            }
+            88 => {
+                let t89: u64 = match prev { 62 => 0u64, 67 => v85, _ => 0 }
+                v89 = t89
+                let v90: u32 = v56 & 3u32
+                let v91: bool = v90 == 0u32
+                if v91 { continue(101, 88) } else { continue(92, 88) }
+            }
+            92 => {
+                let t93: u64 = match prev { 92 => v98, 88 => v89, _ => 0 }
+                let t94: u64 = match prev { 92 => v99, 88 => 0u64, _ => 0 }
+                let v93: u64 = t93
+                let v94: u64 = t94
+                let v95: u64 = Kernel.offset_i64(v2_key, v93)
+                let v96: u64 = Kernel.read_i64(v95)
+                let v97: u64 = Kernel.offset_i64(v59, v93)
+                Kernel.write_i64(v96, v97)
+                v98 = v93 + 1u64
+                v99 = v94 + 1u64
+                let v100: bool = v99 == v63
+                if v100 { continue(101, 92) } else { continue(92, 92) }
+            }
+            101 => {
+                let t102: u32 = match prev { 46 => v44, 53 => v55_i, 92 => v55_i, 88 => v55_i, _ => 0 }
+                v102_i = t102
+                let v103: bool = v102_i.to_i32() < 0u32.to_i32()
+                if v103 { continue(104, 101) } else { continue(105, 101) }
+            }
+            104 => {
+                Kernel.asm_1_ud2_pushsection_bug_table_(Kernel.addr_str(), Kernel.addr_str_1(), 401u32, 0u32, 16u64)
+                assert false; return 0
+            }
+            105 => {
+                let v106: u32 = Kernel.read_i32_2(v11)
+                let v107: u32 = v106 + v102_i
+                let v108: u64 = Kernel.op_sext_i64(v107)
+                let v109: u64 = Kernel.offset_i64(v14_node, v108)
+                let v110: u64 = Kernel.read_i64(v109)
+                v111_node = Kernel.op_inttoptr_ptr(v110)
+                v112_height = v13_height + 4294967295u32
+                let v113: bool = v112_height.to_i32() > v3_level.to_i32()
+                if v113 { continue(12, 105) } else { continue(114, 105) }
+            }
+            114 => {
+                let t115: u64 = match prev { 4 => v5_node, 105 => v111_node, _ => 0 }
+                v115 = t115
+                let v116: bool = v115 == Kernel.const_null()
+                if v116 { continue(117, 114) } else { continue(118, 114) }
+            }
+            117 => {
+                Kernel.asm_1_ud2_pushsection_bug_table_(Kernel.addr_str(), Kernel.addr_str_1(), 404u32, 0u32, 16u64)
+                assert false; return 0
+            }
+            118 => {
+                return v115
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_merge(v0_head: u64, v1_geo: u64, v2_level: u32, v3_left: u64, v4_lfill: u32, v5_right: u64, v6_rfill: u32, v7_parent: u64, v8_lpos: u32) needs { Kernel } {
+    let v12: u64 = 0
+    let v14_i: u32 = 0
+    let v15: u32 = 0
+    let v16: u32 = 0
+    let v19: u64 = 0
+    let v22: u64 = 0
+    let v23: u64 = 0
+    let v26: u64 = 0
+    let v29: u64 = 0
+    let v48: u64 = 0
+    let v49: u64 = 0
+    let v52: u64 = 0
+    let v61: u64 = 0
+    let v62: u64 = 0
+    let v73_i: u32 = 0
+    loop (pc: u32 = 9, prev: u32 = 9) {
+        match pc {
+            9 => {
+                let v10: bool = v6_rfill.to_i32() > 0u32.to_i32()
+                if v10 { continue(11, 9) } else { continue(75, 9) }
+            }
+            11 => {
+                v12 = Kernel.offset_i8(v1_geo, 8u64)
+                continue(13, 11)
+            }
+            13 => {
+                let t14: u32 = match prev { 11 => 0u32, 64 => v73_i, _ => 0 }
+                v14_i = t14
+                v15 = v14_i + v4_lfill
+                v16 = Kernel.read_i32_2(v1_geo)
+                let v17: u32 = v16 * v14_i
+                let v18: u64 = Kernel.op_sext_i64(v17)
+                v19 = Kernel.offset_i64(v5_right, v18)
+                let v20: u32 = v16 * v15
+                let v21: u64 = Kernel.op_sext_i64(v20)
+                v22 = Kernel.offset_i64(v3_left, v21)
+                v23 = Kernel.op_sext_i64(v16)
+                let v24: bool = v16 == 0u32
+                if v24 { continue(64, 13) } else { continue(25, 13) }
+            }
+            25 => {
+                v26 = v23 & 3u64
+                let v27: bool = v16 < 4u32
+                if v27 { continue(51, 25) } else { continue(28, 25) }
+            }
+            28 => {
+                v29 = v23 & 18446744073709551612u64
+                continue(30, 28)
+            }
+            30 => {
+                let t31: u64 = match prev { 28 => 0u64, 30 => v48, _ => 0 }
+                let t32: u64 = match prev { 28 => 0u64, 30 => v49, _ => 0 }
+                let v31: u64 = t31
+                let v32: u64 = t32
+                let v33: u64 = Kernel.offset_i64(v19, v31)
+                let v34: u64 = Kernel.read_i64(v33)
+                let v35: u64 = Kernel.offset_i64(v22, v31)
+                Kernel.write_i64(v34, v35)
+                let v36: u64 = v31 | 1u64
+                let v37: u64 = Kernel.offset_i64(v19, v36)
+                let v38: u64 = Kernel.read_i64(v37)
+                let v39: u64 = Kernel.offset_i64(v22, v36)
+                Kernel.write_i64(v38, v39)
+                let v40: u64 = v31 | 2u64
+                let v41: u64 = Kernel.offset_i64(v19, v40)
+                let v42: u64 = Kernel.read_i64(v41)
+                let v43: u64 = Kernel.offset_i64(v22, v40)
+                Kernel.write_i64(v42, v43)
+                let v44: u64 = v31 | 3u64
+                let v45: u64 = Kernel.offset_i64(v19, v44)
+                let v46: u64 = Kernel.read_i64(v45)
+                let v47: u64 = Kernel.offset_i64(v22, v44)
+                Kernel.write_i64(v46, v47)
+                v48 = v31 + 4u64
+                v49 = v32 + 4u64
+                let v50: bool = v49 == v29
+                if v50 { continue(51, 30) } else { continue(30, 30) }
+            }
+            51 => {
+                let t52: u64 = match prev { 25 => 0u64, 30 => v48, _ => 0 }
+                v52 = t52
+                let v53: u32 = v16 & 3u32
+                let v54: bool = v53 == 0u32
+                if v54 { continue(64, 51) } else { continue(55, 51) }
+            }
+            55 => {
+                let t56: u64 = match prev { 55 => v61, 51 => v52, _ => 0 }
+                let t57: u64 = match prev { 55 => v62, 51 => 0u64, _ => 0 }
+                let v56: u64 = t56
+                let v57: u64 = t57
+                let v58: u64 = Kernel.offset_i64(v19, v56)
+                let v59: u64 = Kernel.read_i64(v58)
+                let v60: u64 = Kernel.offset_i64(v22, v56)
+                Kernel.write_i64(v59, v60)
+                v61 = v56 + 1u64
+                v62 = v57 + 1u64
+                let v63: bool = v62 == v26
+                if v63 { continue(64, 55) } else { continue(55, 55) }
+            }
+            64 => {
+                let v65: u32 = Kernel.read_i32_2(v12)
+                let v66: u32 = v65 + v14_i
+                let v67: u64 = Kernel.op_sext_i64(v66)
+                let v68: u64 = Kernel.offset_i64(v5_right, v67)
+                let v69: u64 = Kernel.read_i64(v68)
+                let v70: u32 = v65 + v15
+                let v71: u64 = Kernel.op_sext_i64(v70)
+                let v72: u64 = Kernel.offset_i64(v3_left, v71)
+                Kernel.write_i64(v69, v72)
+                v73_i = v14_i + 1u32
+                let v74: bool = v73_i == v6_rfill
+                if v74 { continue(75, 64) } else { continue(13, 64) }
+            }
+            75 => {
+                let v76: u64 = Kernel.op_ptrtoint_i64(v5_right)
+                let v77: u64 = Kernel.offset_i8(v1_geo, 8u64)
+                let v78: u32 = Kernel.read_i32_2(v77)
+                let v79: u32 = v78 + v8_lpos
+                let v80: u64 = Kernel.op_sext_i64(v79)
+                let v81: u64 = Kernel.offset_i64(v7_parent, v80)
+                Kernel.write_i64(v76, v81)
+                let v82: u32 = v8_lpos + 1u32
+                let v83: u64 = Kernel.op_ptrtoint_i64(v3_left)
+                let v84: u32 = Kernel.read_i32_2(v77)
+                let v85: u32 = v82 + v84
+                let v86: u64 = Kernel.op_sext_i64(v85)
+                let v87: u64 = Kernel.offset_i64(v7_parent, v86)
+                Kernel.write_i64(v83, v87)
+                let v88: u32 = Kernel.read_i32_2(v1_geo)
+                let v89: u32 = v88 * v8_lpos
+                let v90: u64 = Kernel.op_sext_i64(v89)
+                let v91: u64 = Kernel.offset_i64(v7_parent, v90)
+                let v92: u32 = v2_level + 1u32
+                let v93: u64 = Kernel.call_btree_remove_level(v0_head, v1_geo, v91, v92)
+                let v94: u64 = Kernel.offset_i8(v0_head, 8u64)
+                let v95: u64 = Kernel.read_ptr(v94)
+                Kernel.call_mempool_free(v5_right, v95)
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+

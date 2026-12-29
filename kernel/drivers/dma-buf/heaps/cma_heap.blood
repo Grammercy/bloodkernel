@@ -1,0 +1,1020 @@
+// SPDX-License-Identifier: GPL-2.0
+// DMABUF CMA heap exporter
+//
+// Copyright (C) 2012, 2019, 2020 Linaro Ltd.
+// Author: <benjamin.gaignard@linaro.org> for ST-Ericsson.
+//
+// Also utilizing parts of Andrew Davis' SRAM heap:
+// Copyright (C) 2019 Texas Instruments Incorporated - http://www.ti.com/
+// 	Andrew F. Davis <afd@ti.com>
+// drivers/dma-buf/heaps/cma_heap.c
+
+namespace unit_12ae1e39e19bfae9
+
+pub const text_asm_bsrq_1_0_q: str = "bsrq $$1,$${0:q}"
+pub const text_asm_alt_oldinstr_771_alt_oldinst: str = "# ALT: oldinstr\n771:\n\t# ALT: oldinstr\n771:\n\tcall __clear_pages_unrolled\n772:\n# ALT: padding\n.skip -(((775f-774f)-(772b-771b)) > 0) * ((775f-774f)-(772b-771b)),0x90\n773:\n.pushsection .altinstructions, \x22aM\x22, @progbits, 14\n .long 771b - .\n .long 774f - .\n .4byte ( 3*32+16)\n .byte 773b-771b\n .byte 775f-774f\n.popsection\n.pushsection .altinstr_replacement, \x22ax\x22\n912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n# ALT: replacement\n774:\n\tshrq $$$$3, %rcx; rep stosq\n775:\n.popsection\n\n772:\n# ALT: padding\n.skip -(((775f-774f)-(772b-771b)) > 0) * ((775f-774f)-(772b-771b)),0x90\n773:\n.pushsection .altinstructions, \x22aM\x22, @progbits, 14\n .long 771b - .\n .long 774f - .\n .4byte ( 9*32+ 9)\n .byte 773b-771b\n .byte 775f-774f\n.popsection\n.pushsection .altinstr_replacement, \x22ax\x22\n912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n# ALT: replacement\n774:\n\trep stosb\n775:\n.popsection\n"
+pub const text_asm_lea_2f_rip_0_1_pushsection_b: str = "lea (2f)(%rip), $$0\n1:\n.pushsection __bug_table,\x22aw\x22\n\t912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n\t2:\n\t\t.long 1b - .\t# bug_entry::bug_addr\n\t.long $${1:c} - .\t# bug_entry::format\n\t.long $${2:c} - .\t# bug_entry::file\n\t.word $${3:c}\t# bug_entry::line\n\t.word $${4:c}\t# bug_entry::flags\n\t.org 2b + $${5:c}\n.popsection\n"
+pub const text_asm_anon: str = ""
+pub const text_asm_1_ud2_pushsection_bug_table_: str = "1:\t ud2 \n.pushsection __bug_table,\x22aw\x22\n\t912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n\t2:\n\t\t.long 1b - .\t# bug_entry::bug_addr\n\t.long $${0:c} - .\t# bug_entry::format\n\t.long $${1:c} - .\t# bug_entry::file\n\t.word $${2:c}\t# bug_entry::line\n\t.word $${3:c}\t# bug_entry::flags\n\t.org 2b + $${4:c}\n.popsection\n.pushsection .discard.annotate_insn, \x22M\x22, @progbits, 8; .long 1b - ., 8; .popsection"
+
+extern service Kernel {
+    fn const_null() -> u64 = "bk_const_null"
+    fn call_dev_get_cma_area(a0: u64) -> u64 = "bk_call_dev_get_cma_area"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn call_add_cma_heap(a0: u64, a1: u64) -> u32 = "bk_call_add_cma_heap"
+    fn call_dma_contiguous_get_area_by_idx(a0: u32) -> u64 = "bk_call_dma_contiguous_get_area_by_idx"
+    fn call_cma_get_name(a0: u64) -> u64 = "bk_call_cma_get_name"
+    fn call_add_cma_heap_2(a0: u64, a1: u64) -> u32 = "bk_call_add_cma_heap_2"
+    fn addr_str_1() -> u64 = "bk_addr_str_1"
+    fn call_printk(a0: u64, a1: u64) -> u32 = "bk_call_printk"
+    fn stack_struct_dma_heap_export_info(a0: u32) -> u64 = "bk_stack_struct_dma_heap_export_info"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_kmallo() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_kmallo"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn call_kmalloc_cache_noprof(a0: u64, a1: u32, a2: u64) -> u64 = "bk_call_kmalloc_cache_noprof"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn offset_i8_2(a0: u64, a1: u64) -> u64 = "bk_offset_i8_2"
+    fn addr_cma_heap_ops() -> u64 = "bk_addr_cma_heap_ops"
+    fn call_dma_heap_add(a0: u64) -> u64 = "bk_call_dma_heap_add"
+    fn const_inttoptr_i64_4096_to_ptr() -> u64 = "bk_const_inttoptr_i64_4096_to_ptr"
+    fn op_icmp_i1(a0: u64, a1: u64) -> bool = "bk_op_icmp_i1"
+    fn op_ptrtoint_i64(a0: u64) -> u64 = "bk_op_ptrtoint_i64"
+    fn call_kfree(a0: u64) = "bk_call_kfree"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+    fn stack_struct_dma_buf_export_info(a0: u32) -> u64 = "bk_stack_struct_dma_buf_export_info"
+    fn call_dma_heap_get_drvdata(a0: u64) -> u64 = "bk_call_dma_heap_get_drvdata"
+    fn addr_const_cma_heap_allocate_exp_info() -> u64 = "bk_addr_const_cma_heap_allocate_exp_info"
+    fn call_llvm_memcpy_p0_p0_i64(a0: u64, a1: u64, a2: u64, a3: bool) = "bk_call_llvm_memcpy_p0_p0_i64"
+    fn asm_bsrq_1_0_q(a0: u64, a1: u32) -> u32 = "bk_asm_bsrq_1_0_q"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_kmallo_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_kmallo_2"
+    fn read_ptr_2(a0: u64) -> u64 = "bk_read_ptr_2"
+    fn call_kmalloc_cache_noprof_2(a0: u64, a1: u32, a2: u64) -> u64 = "bk_call_kmalloc_cache_noprof_2"
+    fn write_volatile_ptr(a0: u64, a1: u64) = "bk_write_volatile_ptr"
+    fn call_mutex_init_generic(a0: u64) = "bk_call_mutex_init_generic"
+    fn write_i64(a0: u64, a1: u64) = "bk_write_i64"
+    fn call_llvm_umin_i32(a0: u32, a1: u32) -> u32 = "bk_call_llvm_umin_i32"
+    fn call_cma_alloc(a0: u64, a1: u64, a2: u32, a3: bool) -> u64 = "bk_call_cma_alloc"
+    fn addr_vmemmap_base() -> u64 = "bk_addr_vmemmap_base"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn addr_page_offset_base() -> u64 = "bk_addr_page_offset_base"
+    fn op_inttoptr_ptr(a0: u64) -> u64 = "bk_op_inttoptr_ptr"
+    fn call_llvm_read_register_i64() -> u64 = "bk_call_llvm_read_register_i64"
+    fn asm_alt_oldinstr_771_alt_oldinst(a0: u32, a1: u64, a2: u64, a3: u64) -> u64 = "bk_asm_alt_oldinstr_771_alt_oldinst"
+    fn op_extractvalue_i64(a0: u64) -> u64 = "bk_op_extractvalue_i64"
+    fn call_llvm_write_register_i64(a0: u64) = "bk_call_llvm_write_register_i64"
+    fn call_kmalloc_noprof(a0: u64, a1: u32) -> u64 = "bk_call_kmalloc_noprof"
+    fn offset_struct_page(a0: u64, a1: u64) -> u64 = "bk_offset_struct_page"
+    fn offset_ptr(a0: u64, a1: u64) -> u64 = "bk_offset_ptr"
+    fn call_dma_heap_get_name(a0: u64) -> u64 = "bk_call_dma_heap_get_name"
+    fn addr_cma_heap_buf_ops() -> u64 = "bk_addr_cma_heap_buf_ops"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn call_dma_buf_export(a0: u64) -> u64 = "bk_call_dma_buf_export"
+    fn call_kfree_2(a0: u64) = "bk_call_kfree_2"
+    fn op_ashr_i64(a0: u64, a1: u64) -> u64 = "bk_op_ashr_i64"
+    fn call_cma_release(a0: u64, a1: u64, a2: u64) -> bool = "bk_call_cma_release"
+    fn const_inttoptr_i64_12_to_ptr() -> u64 = "bk_const_inttoptr_i64_12_to_ptr"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_kmallo_3() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_kmallo_3"
+    fn call_kmalloc_cache_noprof_3(a0: u64, a1: u32, a2: u64) -> u64 = "bk_call_kmalloc_cache_noprof_3"
+    fn call_sg_alloc_table_from_pages_segment(a0: u64, a1: u64, a2: u32, a3: u32, a4: u64, a5: u32, a6: u32) -> u32 = "bk_call_sg_alloc_table_from_pages_segment"
+    fn call_kfree_3(a0: u64) = "bk_call_kfree_3"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+    fn call_mutex_lock(a0: u64) = "bk_call_mutex_lock"
+    fn call_list_add_valid_or_report(a0: u64, a1: u64, a2: u64) -> bool = "bk_call_list_add_valid_or_report"
+    fn call_mutex_unlock(a0: u64) = "bk_call_mutex_unlock"
+    fn call_list_del_entry_valid_or_report(a0: u64) -> bool = "bk_call_list_del_entry_valid_or_report"
+    fn const_inttoptr_i64_2401263026318606080_to_ptr() -> u64 = "bk_const_inttoptr_i64_2401263026318606080_to_ptr"
+    fn const_inttoptr_i64_2401263026318606046_to_ptr() -> u64 = "bk_const_inttoptr_i64_2401263026318606046_to_ptr"
+    fn call_sg_free_table(a0: u64) = "bk_call_sg_free_table"
+    fn call_kfree_4(a0: u64) = "bk_call_kfree_4"
+    fn call_dma_map_sgtable(a0: u64, a1: u64, a2: u32, a3: u64) -> u32 = "bk_call_dma_map_sgtable"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn call_dma_unmap_sg_attrs(a0: u64, a1: u64, a2: u32, a3: u32, a4: u64) = "bk_call_dma_unmap_sg_attrs"
+    fn read_i32_2(a0: u64) -> u32 = "bk_read_i32_2"
+    fn addr_str_8() -> u64 = "bk_addr_str_8"
+    fn addr_str_3() -> u64 = "bk_addr_str_3"
+    fn asm_lea_2f_rip_0_1_pushsection_b(a0: u64, a1: u64, a2: u32, a3: u32, a4: u64) -> u64 = "bk_asm_lea_2f_rip_0_1_pushsection_b"
+    fn addr_func_cma_heap_dma_buf_release() -> u64 = "bk_addr_func_cma_heap_dma_buf_release"
+    fn call_sct_warn_trap(a0: u64, a1: u64) = "bk_call_sct_warn_trap"
+    fn asm_anon() = "bk_asm_anon"
+    fn call_vunmap(a0: u64) = "bk_call_vunmap"
+    fn call_cma_release_2(a0: u64, a1: u64, a2: u64) -> bool = "bk_call_cma_release_2"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn op_trunc_i1(a0: u8) -> bool = "bk_op_trunc_i1"
+    fn read_volatile_i64(a0: u64) -> u64 = "bk_read_volatile_i64"
+    fn call_dma_sync_sg_for_cpu(a0: u64, a1: u64, a2: u32, a3: u32) = "bk_call_dma_sync_sg_for_cpu"
+    fn call_dma_sync_sg_for_device(a0: u64, a1: u64, a2: u32, a3: u32) = "bk_call_dma_sync_sg_for_device"
+    fn read_i64_2(a0: u64) -> u64 = "bk_read_i64_2"
+    fn addr_str_9() -> u64 = "bk_addr_str_9"
+    fn addr_str_10() -> u64 = "bk_addr_str_10"
+    fn asm_1_ud2_pushsection_bug_table_(a0: u64, a1: u64, a2: u32, a3: u32, a4: u64) = "bk_asm_1_ud2_pushsection_bug_table_"
+    fn read_i32_3(a0: u64) -> u32 = "bk_read_i32_3"
+    fn call_vma_start_write(a0: u64, a1: u32) -> u32 = "bk_call_vma_start_write"
+    fn addr_dma_heap_vm_ops() -> u64 = "bk_addr_dma_heap_vm_ops"
+    fn write_ptr_2(a0: u64, a1: u64) = "bk_write_ptr_2"
+    fn addr_sme_me_mask() -> u64 = "bk_addr_sme_me_mask"
+    fn addr_default_kernel_pte_mask() -> u64 = "bk_addr_default_kernel_pte_mask"
+    fn call_vmap(a0: u64, a1: u32, a2: u64, a3: u64) -> u64 = "bk_call_vmap"
+    fn call_llvm_memset_p0_i64(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64"
+    fn read_ptr_3(a0: u64) -> u64 = "bk_read_ptr_3"
+    fn call_vmf_insert_pfn(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_vmf_insert_pfn"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const module_asm_0: str = ".section\t\x22.initcall6.init\x22, \x22a\x22\t\t"
+pub const module_asm_1: str = "__initcall__kmod_cma_heap__507_421_add_cma_heaps6:\t\t\t"
+pub const module_asm_2: str = ".long\tadd_cma_heaps - .\t"
+pub const module_asm_3: str = ".previous\t\t\t\t\t"
+pub const init_unique_id_addressable_add_cma_heaps_508: str = "add_cma_heaps"
+pub const init_unique_id_modinfo_509: str = "cma_heap.description=DMA-BUF CMA Heap\x00"
+pub const init_unique_id_modinfo_510: str = "cma_heap.file=drivers/dma-buf/heaps/cma_heap\x00"
+pub const init_unique_id_modinfo_511: str = "cma_heap.license=GPL\x00"
+pub const init_unique_id_modinfo_512: str = "cma_heap.import_ns=DMA_BUF\x00"
+pub const init_unique_id_modinfo_513: str = "cma_heap.import_ns=DMA_BUF_HEAP\x00"
+pub const init_str: str = "default_cma_region\x00"
+pub const init_add_cma_heaps_entry: (str, str, str, u32, u64, u64) = (".str.1", ".str.2", ".str.3", 413, 0, 0)
+pub const init_str_1: str = "\x014cma_heap: Failed to add CMA heap %s\x00"
+pub const init_str_2: str = "add_cma_heaps\x00"
+pub const init_str_3: str = "drivers/dma-buf/heaps/cma_heap.c\x00"
+pub const init_add_cma_heaps_entry_ptr: str = "add_cma_heaps._entry"
+pub const init_cma_heap_ops: str = "cma_heap_allocate"
+pub const init_str_6: str = "cma_heap\x00"
+pub const init_const_cma_heap_allocate_exp_info: (str, u64, u64, u64, u32, Fill, u64, u64) = (".str.6", 0, 0, 0, 0, Fill.zero, 0, 0)
+pub const init_cma_heap_buf_ops: (str, str, u64, u64, str, str, str, str, str, str, str, str) = ("cma_heap_attach", "cma_heap_detach", 0, 0, "cma_heap_map_dma_buf", "cma_heap_unmap_dma_buf", "cma_heap_dma_buf_release", "cma_heap_dma_buf_begin_cpu_access", "cma_heap_dma_buf_end_cpu_access", "cma_heap_mmap", "cma_heap_vmap", "cma_heap_vunmap")
+pub const init_str_8: str = "%s: buffer still mapped in the kernel\x0A\x00"
+pub const init_func_cma_heap_dma_buf_release: str = "cma_heap_dma_buf_release\x00"
+pub const init_cma_heap_dma_buf_release_unique_id_addressable_sck_warn_trap_506: str = "__SCK__WARN_trap"
+pub const init_dma_heap_vm_ops: (u64, u64, u64, u64, u64, u64, str, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64) = (0, 0, 0, 0, 0, 0, "cma_heap_vm_fault", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+pub const init_str_9: str = "!(atomic_long_read(&sem->count) & RWSEM_WRITER_LOCKED)\x00"
+pub const init_str_10: str = "include/linux/rwsem.h\x00"
+
+@overflow(wrap)
+pub fn k_add_cma_heaps() -> u32 needs { Kernel } {
+    let v1_default_cma: u64 = 0
+    let v4_ret: u32 = 0
+    let v7: u64 = 0
+    let v10: u64 = 0
+    let v11_i: u32 = 0
+    let v19_i: u32 = 0
+    let v20_cma: u64 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                v1_default_cma = Kernel.call_dev_get_cma_area(Kernel.const_null())
+                let v2: bool = v1_default_cma == Kernel.const_null()
+                if v2 { continue(6, 0) } else { continue(3, 0) }
+            }
+            3 => {
+                v4_ret = Kernel.call_add_cma_heap(v1_default_cma, Kernel.addr_str())
+                let v5: bool = v4_ret == 0u32
+                if v5 { continue(6, 3) } else { continue(22, 3) }
+            }
+            6 => {
+                v7 = Kernel.call_dma_contiguous_get_area_by_idx(0u32)
+                let v8: bool = v7 == Kernel.const_null()
+                if v8 { continue(22, 6) } else { continue(9, 6) }
+            }
+            9 => {
+                let t10: u64 = match prev { 18 => v20_cma, 6 => v7, _ => 0 }
+                let t11: u32 = match prev { 18 => v19_i, 6 => 0u32, _ => 0 }
+                v10 = t10
+                v11_i = t11
+                let v12: u64 = Kernel.call_cma_get_name(v10)
+                let v13_ret: u32 = Kernel.call_add_cma_heap_2(v10, v12)
+                let v14: bool = v13_ret == 0u32
+                if v14 { continue(18, 9) } else { continue(15, 9) }
+            }
+            15 => {
+                let v16: u64 = Kernel.call_cma_get_name(v10)
+                let v17: u32 = Kernel.call_printk(Kernel.addr_str_1(), v16)
+                continue(18, 15)
+            }
+            18 => {
+                v19_i = v11_i + 1u32
+                v20_cma = Kernel.call_dma_contiguous_get_area_by_idx(v19_i)
+                let v21: bool = v20_cma == Kernel.const_null()
+                if v21 { continue(22, 18) } else { continue(9, 18) }
+            }
+            22 => {
+                let t23: u32 = match prev { 3 => v4_ret, 6 => 0u32, 18 => 0u32, _ => 0 }
+                let v23: u32 = t23
+                return v23
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_add_cma_heap(v0_cma: u64, v1_name: u64) -> u32 needs { Kernel } {
+    let v3: u64 = 0
+    let v5: u64 = 0
+    let v11: u64 = 0
+    let v15_ret: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = Kernel.stack_struct_dma_heap_export_info(1u32)
+                Kernel.call_llvm_lifetime_start_p0(24u64, v3)
+                let v4: u64 = Kernel.read_ptr(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_kmallo())
+                v5 = Kernel.call_kmalloc_cache_noprof(v4, 3520u32, 16u64)
+                let v6: bool = v5 == Kernel.const_null()
+                if v6 { continue(16, 2) } else { continue(7, 2) }
+            }
+            7 => {
+                let v8: u64 = Kernel.offset_i8(v5, 8u64)
+                Kernel.write_ptr(v0_cma, v8)
+                Kernel.write_ptr(v1_name, v3)
+                let v9: u64 = Kernel.offset_i8_2(v3, 8u64)
+                Kernel.write_ptr(Kernel.addr_cma_heap_ops(), v9)
+                let v10: u64 = Kernel.offset_i8_2(v3, 16u64)
+                Kernel.write_ptr(v5, v10)
+                v11 = Kernel.call_dma_heap_add(v3)
+                Kernel.write_ptr(v11, v5)
+                let v12: bool = Kernel.op_icmp_i1(v11, Kernel.const_inttoptr_i64_4096_to_ptr())
+                if v12 { continue(13, 7) } else { continue(16, 7) }
+            }
+            13 => {
+                let v14: u64 = Kernel.op_ptrtoint_i64(v11)
+                v15_ret = v14.to_u32()
+                Kernel.call_kfree(v5)
+                continue(16, 13)
+            }
+            16 => {
+                let t17: u32 = match prev { 13 => v15_ret, 2 => 4294967284u32, 7 => 0u32, _ => 0 }
+                let v17: u32 = t17
+                Kernel.call_llvm_lifetime_end_p0(24u64, v3)
+                return v17
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_cma_heap_allocate(v0_heap: u64, v1_len: u64, v2_fd_flags: u32, v3: u64) -> u64 needs { Kernel } {
+    let v5: u64 = 0
+    let v6_cma_heap: u64 = 0
+    let v7: u64 = 0
+    let v8: u64 = 0
+    let v9_pagecount: u64 = 0
+    let v12: u32 = 0
+    let v14: u64 = 0
+    let v21: u64 = 0
+    let v23: u64 = 0
+    let v25_cma_pages: u64 = 0
+    let v41: u64 = 0
+    let v47: u64 = 0
+    let v50: u64 = 0
+    let v69_pg: u64 = 0
+    let v70: u64 = 0
+    let v73: u64 = 0
+    let v81_pg: u64 = 0
+    let v82: u64 = 0
+    let v93_dmabuf: u64 = 0
+    let v99: u64 = 0
+    let v101_ret: u64 = 0
+    let v106: u64 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                v5 = Kernel.stack_struct_dma_buf_export_info(1u32)
+                v6_cma_heap = Kernel.call_dma_heap_get_drvdata(v0_heap)
+                Kernel.call_llvm_lifetime_start_p0(56u64, v5)
+                Kernel.call_llvm_memcpy_p0_p0_i64(v5, Kernel.addr_const_cma_heap_allocate_exp_info(), 56u64, false)
+                v7 = v1_len + 4095u64
+                v8 = v7 & 18446744073709547520u64
+                v9_pagecount = v7 >> 12u64
+                let v10: u64 = v8 + 18446744073709551615u64
+                let v11: u64 = v10 >> 12u64
+                v12 = Kernel.asm_bsrq_1_0_q(v11, 4294967295u32)
+                let v13: u64 = Kernel.read_ptr_2(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_kmallo_2())
+                v14 = Kernel.call_kmalloc_cache_noprof_2(v13, 3520u32, 96u64)
+                let v15: bool = v14 == Kernel.const_null()
+                if v15 { continue(107, 4) } else { continue(16, 4) }
+            }
+            16 => {
+                let v17: u32 = v12 + 1u32
+                let v18: u64 = Kernel.offset_i8(v14, 8u64)
+                Kernel.write_volatile_ptr(v18, v18)
+                let v19: u64 = Kernel.offset_i8(v14, 16u64)
+                Kernel.write_volatile_ptr(v18, v19)
+                let v20: u64 = Kernel.offset_i8(v14, 24u64)
+                Kernel.call_mutex_init_generic(v20)
+                v21 = Kernel.offset_i8(v14, 48u64)
+                Kernel.write_i64(v8, v21)
+                let v22: u32 = Kernel.call_llvm_umin_i32(v17, 8u32)
+                v23 = Kernel.offset_i8(v6_cma_heap, 8u64)
+                let v24: u64 = Kernel.read_ptr_2(v23)
+                v25_cma_pages = Kernel.call_cma_alloc(v24, v9_pagecount, v22, false)
+                let v26: bool = v25_cma_pages == Kernel.const_null()
+                if v26 { continue(104, 16) } else { continue(27, 16) }
+            }
+            27 => {
+                let v28: u64 = Kernel.read_i64(Kernel.addr_vmemmap_base())
+                let v29: u64 = Kernel.op_ptrtoint_i64(v25_cma_pages)
+                let v30: u64 = v29 - v28
+                let v31: u64 = v30 << 6u64
+                let v32: u64 = Kernel.read_i64(Kernel.addr_page_offset_base())
+                let v33: u64 = v31 + v32
+                let v34: u64 = Kernel.op_inttoptr_ptr(v33)
+                let v35: u64 = v7 & 17592186040320u64
+                let v36: u64 = Kernel.call_llvm_read_register_i64()
+                let v37: u64 = Kernel.asm_alt_oldinstr_771_alt_oldinst(0u32, v35, v34, v36)
+                let v38: u64 = Kernel.op_extractvalue_i64(v37)
+                Kernel.call_llvm_write_register_i64(v38)
+                let v39_obj_size: u64 = v9_pagecount << 3u64
+                let v40_res: u64 = Kernel.call_kmalloc_noprof(v39_obj_size, 3264u32)
+                v41 = Kernel.offset_i8(v14, 64u64)
+                Kernel.write_ptr(v40_res, v41)
+                let v42: bool = v40_res == Kernel.const_null()
+                if v42 { continue(100, 27) } else { continue(43, 27) }
+            }
+            43 => {
+                let v44: bool = v7 < 4096u64
+                if v44 { continue(84, 43) } else { continue(45, 43) }
+            }
+            45 => {
+                let v46: u64 = v9_pagecount + 18446744073709551615u64
+                v47 = v9_pagecount & 3u64
+                let v48: bool = v46 < 3u64
+                if v48 { continue(72, 45) } else { continue(49, 45) }
+            }
+            49 => {
+                v50 = v9_pagecount & 4503599627370492u64
+                continue(51, 49)
+            }
+            51 => {
+                let t52: u64 = match prev { 49 => 0u64, 51 => v69_pg, _ => 0 }
+                let t53: u64 = match prev { 49 => 0u64, 51 => v70, _ => 0 }
+                let v52_pg: u64 = t52
+                let v53: u64 = t53
+                let v54: u64 = Kernel.offset_struct_page(v25_cma_pages, v52_pg)
+                let v55: u64 = Kernel.read_ptr_2(v41)
+                let v56: u64 = Kernel.offset_ptr(v55, v52_pg)
+                Kernel.write_ptr(v54, v56)
+                let v57_pg: u64 = v52_pg | 1u64
+                let v58: u64 = Kernel.offset_struct_page(v25_cma_pages, v57_pg)
+                let v59: u64 = Kernel.read_ptr_2(v41)
+                let v60: u64 = Kernel.offset_ptr(v59, v57_pg)
+                Kernel.write_ptr(v58, v60)
+                let v61_pg: u64 = v52_pg | 2u64
+                let v62: u64 = Kernel.offset_struct_page(v25_cma_pages, v61_pg)
+                let v63: u64 = Kernel.read_ptr_2(v41)
+                let v64: u64 = Kernel.offset_ptr(v63, v61_pg)
+                Kernel.write_ptr(v62, v64)
+                let v65_pg: u64 = v52_pg | 3u64
+                let v66: u64 = Kernel.offset_struct_page(v25_cma_pages, v65_pg)
+                let v67: u64 = Kernel.read_ptr_2(v41)
+                let v68: u64 = Kernel.offset_ptr(v67, v65_pg)
+                Kernel.write_ptr(v66, v68)
+                v69_pg = v52_pg + 4u64
+                v70 = v53 + 4u64
+                let v71: bool = v70 == v50
+                if v71 { continue(72, 51) } else { continue(51, 51) }
+            }
+            72 => {
+                let t73: u64 = match prev { 45 => 0u64, 51 => v69_pg, _ => 0 }
+                v73 = t73
+                let v74: bool = v47 == 0u64
+                if v74 { continue(84, 72) } else { continue(75, 72) }
+            }
+            75 => {
+                let t76: u64 = match prev { 75 => v81_pg, 72 => v73, _ => 0 }
+                let t77: u64 = match prev { 75 => v82, 72 => 0u64, _ => 0 }
+                let v76_pg: u64 = t76
+                let v77: u64 = t77
+                let v78: u64 = Kernel.offset_struct_page(v25_cma_pages, v76_pg)
+                let v79: u64 = Kernel.read_ptr_2(v41)
+                let v80: u64 = Kernel.offset_ptr(v79, v76_pg)
+                Kernel.write_ptr(v78, v80)
+                v81_pg = v76_pg + 1u64
+                v82 = v77 + 1u64
+                let v83: bool = v82 == v47
+                if v83 { continue(84, 75) } else { continue(75, 75) }
+            }
+            84 => {
+                let v85: u64 = Kernel.offset_i8(v14, 56u64)
+                Kernel.write_ptr(v25_cma_pages, v85)
+                Kernel.write_ptr(v6_cma_heap, v14)
+                let v86: u64 = Kernel.offset_i8(v14, 72u64)
+                Kernel.write_i64(v9_pagecount, v86)
+                let v87: u64 = Kernel.call_dma_heap_get_name(v0_heap)
+                Kernel.write_ptr(v87, v5)
+                let v88: u64 = Kernel.offset_i8_2(v5, 16u64)
+                Kernel.write_ptr(Kernel.addr_cma_heap_buf_ops(), v88)
+                let v89: u64 = Kernel.read_i64(v21)
+                let v90: u64 = Kernel.offset_i8_2(v5, 24u64)
+                Kernel.write_i64(v89, v90)
+                let v91: u64 = Kernel.offset_i8_2(v5, 32u64)
+                Kernel.write_i32(v2_fd_flags, v91)
+                let v92: u64 = Kernel.offset_i8_2(v5, 48u64)
+                Kernel.write_ptr(v14, v92)
+                v93_dmabuf = Kernel.call_dma_buf_export(v5)
+                let v94: bool = Kernel.op_icmp_i1(v93_dmabuf, Kernel.const_inttoptr_i64_4096_to_ptr())
+                if v94 { continue(95, 84) } else { continue(107, 84) }
+            }
+            95 => {
+                let v96: u64 = Kernel.op_ptrtoint_i64(v93_dmabuf)
+                let v97: u64 = Kernel.read_ptr_2(v41)
+                Kernel.call_kfree_2(v97)
+                let v98: u64 = v96 << 32u64
+                v99 = Kernel.op_ashr_i64(v98, 32u64)
+                continue(100, 95)
+            }
+            100 => {
+                let t101: u64 = match prev { 95 => v99, 27 => 18446744073709551604u64, _ => 0 }
+                v101_ret = t101
+                let v102: u64 = Kernel.read_ptr_2(v23)
+                let v103: bool = Kernel.call_cma_release(v102, v25_cma_pages, v9_pagecount)
+                continue(104, 100)
+            }
+            104 => {
+                let t105: u64 = match prev { 100 => v101_ret, 16 => 18446744073709551604u64, _ => 0 }
+                let v105_ret: u64 = t105
+                Kernel.call_kfree(v14)
+                v106 = Kernel.op_inttoptr_ptr(v105_ret)
+                continue(107, 104)
+            }
+            107 => {
+                let t108: u64 = match prev { 104 => v106, 84 => v93_dmabuf, 4 => Kernel.const_inttoptr_i64_12_to_ptr(), _ => 0 }
+                let v108: u64 = t108
+                Kernel.call_llvm_lifetime_end_p0(56u64, v5)
+                return v108
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_cma_heap_attach(v0_dmabuf: u64, v1_attachment: u64) -> u32 needs { Kernel } {
+    let v4_buffer: u64 = 0
+    let v6: u64 = 0
+    let v16_ret: u32 = 0
+    let v22: u64 = 0
+    let v23: u64 = 0
+    let v26: u64 = 0
+    let v27: u64 = 0
+    let v28: u64 = 0
+    let v29: u64 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3: u64 = Kernel.offset_i8(v0_dmabuf, 112u64)
+                v4_buffer = Kernel.read_ptr_2(v3)
+                let v5: u64 = Kernel.read_ptr(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_kmallo_3())
+                v6 = Kernel.call_kmalloc_cache_noprof_3(v5, 3520u32, 48u64)
+                let v7: bool = v6 == Kernel.const_null()
+                if v7 { continue(40, 2) } else { continue(8, 2) }
+            }
+            8 => {
+                let v9: u64 = Kernel.offset_i8(v6, 8u64)
+                let v10: u64 = Kernel.offset_i8(v4_buffer, 64u64)
+                let v11: u64 = Kernel.read_ptr_2(v10)
+                let v12: u64 = Kernel.offset_i8(v4_buffer, 72u64)
+                let v13: u64 = Kernel.read_i64(v12)
+                let v14: u32 = v13.to_u32()
+                let v15: u64 = v13 << 12u64
+                v16_ret = Kernel.call_sg_alloc_table_from_pages_segment(v9, v11, v14, 0u32, v15, 4294967295u32, 3264u32)
+                let v17: bool = v16_ret == 0u32
+                if v17 { continue(19, 8) } else { continue(18, 8) }
+            }
+            18 => {
+                Kernel.call_kfree_3(v6)
+                continue(40, 18)
+            }
+            19 => {
+                let v20: u64 = Kernel.offset_i8(v1_attachment, 8u64)
+                let v21: u64 = Kernel.read_ptr_2(v20)
+                Kernel.write_ptr(v21, v6)
+                v22 = Kernel.offset_i8(v6, 24u64)
+                Kernel.write_volatile_ptr(v22, v22)
+                v23 = Kernel.offset_i8(v6, 32u64)
+                Kernel.write_volatile_ptr(v22, v23)
+                let v24: u64 = Kernel.offset_i8(v6, 40u64)
+                Kernel.write_i8(0u8, v24)
+                let v25: u64 = Kernel.offset_i8(v1_attachment, 56u64)
+                Kernel.write_ptr(v6, v25)
+                v26 = Kernel.offset_i8(v4_buffer, 24u64)
+                Kernel.call_mutex_lock(v26)
+                v27 = Kernel.offset_i8(v4_buffer, 8u64)
+                v28 = Kernel.read_ptr_2(v27)
+                v29 = Kernel.offset_i8(v28, 8u64)
+                let v30: u64 = Kernel.read_ptr_2(v29)
+                let v31: bool = v30 == v27
+                if v31 { continue(32, 19) } else { continue(36, 19) }
+            }
+            32 => {
+                let v33: bool = v22 != v27
+                let v34: bool = v22 != v28
+                let v35: bool = v33 && v34
+                if v35 { continue(38, 32) } else { continue(36, 32) }
+            }
+            36 => {
+                let v37: bool = Kernel.call_list_add_valid_or_report(v22, v27, v28)
+                continue(39, 36)
+            }
+            38 => {
+                Kernel.write_ptr(v22, v29)
+                Kernel.write_ptr(v28, v22)
+                Kernel.write_ptr(v27, v23)
+                Kernel.write_volatile_ptr(v22, v27)
+                continue(39, 38)
+            }
+            39 => {
+                Kernel.call_mutex_unlock(v26)
+                continue(40, 39)
+            }
+            40 => {
+                let t41: u32 = match prev { 18 => v16_ret, 39 => 0u32, 2 => 4294967284u32, _ => 0 }
+                let v41: u32 = t41
+                return v41
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_cma_heap_detach(v0_dmabuf: u64, v1_attachment: u64) needs { Kernel } {
+    let v6_a: u64 = 0
+    let v7: u64 = 0
+    let v8: u64 = 0
+    let v9: u64 = 0
+    let v10: u64 = 0
+    let v14: u64 = 0
+    let v15: u64 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3: u64 = Kernel.offset_i8(v0_dmabuf, 112u64)
+                let v4_buffer: u64 = Kernel.read_ptr_2(v3)
+                let v5: u64 = Kernel.offset_i8(v1_attachment, 56u64)
+                v6_a = Kernel.read_ptr_2(v5)
+                v7 = Kernel.offset_i8(v4_buffer, 24u64)
+                Kernel.call_mutex_lock(v7)
+                v8 = Kernel.offset_i8(v6_a, 24u64)
+                v9 = Kernel.offset_i8(v6_a, 32u64)
+                v10 = Kernel.read_ptr_2(v9)
+                let v11: u64 = Kernel.read_ptr_2(v10)
+                let v12: bool = v11 == v8
+                if v12 { continue(13, 2) } else { continue(18, 2) }
+            }
+            13 => {
+                v14 = Kernel.read_ptr_2(v8)
+                v15 = Kernel.offset_i8(v14, 8u64)
+                let v16: u64 = Kernel.read_ptr_2(v15)
+                let v17: bool = v16 == v8
+                if v17 { continue(20, 13) } else { continue(18, 13) }
+            }
+            18 => {
+                let v19: bool = Kernel.call_list_del_entry_valid_or_report(v8)
+                continue(21, 18)
+            }
+            20 => {
+                Kernel.write_ptr(v10, v15)
+                Kernel.write_volatile_ptr(v14, v10)
+                continue(21, 20)
+            }
+            21 => {
+                Kernel.write_ptr(Kernel.const_inttoptr_i64_2401263026318606080_to_ptr(), v8)
+                Kernel.write_ptr(Kernel.const_inttoptr_i64_2401263026318606046_to_ptr(), v9)
+                Kernel.call_mutex_unlock(v7)
+                let v22: u64 = Kernel.offset_i8(v6_a, 8u64)
+                Kernel.call_sg_free_table(v22)
+                Kernel.call_kfree_4(v6_a)
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_cma_heap_map_dma_buf(v0_attachment: u64, v1_direction: u32) -> u64 needs { Kernel } {
+    let v4_a: u64 = 0
+    let v5_table: u64 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3: u64 = Kernel.offset_i8(v0_attachment, 56u64)
+                v4_a = Kernel.read_ptr_2(v3)
+                v5_table = Kernel.offset_i8(v4_a, 8u64)
+                let v6: u64 = Kernel.offset_i8(v0_attachment, 8u64)
+                let v7: u64 = Kernel.read_ptr_2(v6)
+                let v8_ret: u32 = Kernel.call_dma_map_sgtable(v7, v5_table, v1_direction, 0u64)
+                let v9: bool = v8_ret == 0u32
+                if v9 { continue(10, 2) } else { continue(12, 2) }
+            }
+            10 => {
+                let v11: u64 = Kernel.offset_i8(v4_a, 40u64)
+                Kernel.write_i8(1u8, v11)
+                continue(12, 10)
+            }
+            12 => {
+                let t13: u64 = match prev { 10 => v5_table, 2 => Kernel.const_inttoptr_i64_12_to_ptr(), _ => 0 }
+                let v13: u64 = t13
+                return v13
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_cma_heap_unmap_dma_buf(v0_attachment: u64, v1_table: u64, v2_direction: u32) needs { Kernel } {
+    let v4: u64 = Kernel.offset_i8(v0_attachment, 56u64)
+    let v5_a: u64 = Kernel.read_ptr_2(v4)
+    let v6: u64 = Kernel.offset_i8(v5_a, 40u64)
+    Kernel.write_i8(0u8, v6)
+    let v7: u64 = Kernel.offset_i8(v0_attachment, 8u64)
+    let v8: u64 = Kernel.read_ptr_2(v7)
+    let v9: u64 = Kernel.read_ptr_2(v1_table)
+    let v10: u64 = Kernel.offset_i8(v1_table, 12u64)
+    let v11: u32 = Kernel.read_i32(v10)
+    Kernel.call_dma_unmap_sg_attrs(v8, v9, v11, v2_direction, 0u64)
+    return
+}
+
+@overflow(wrap)
+pub fn k_cma_heap_dma_buf_release(v0_dmabuf: u64) needs { Kernel } {
+    let v3_buffer: u64 = 0
+    let v4_cma_heap: u64 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.offset_i8(v0_dmabuf, 112u64)
+                v3_buffer = Kernel.read_ptr_2(v2)
+                v4_cma_heap = Kernel.read_ptr_2(v3_buffer)
+                let v5: u64 = Kernel.offset_i8(v3_buffer, 80u64)
+                let v6: u32 = Kernel.read_i32_2(v5)
+                let v7: bool = v6.to_i32() > 0u32.to_i32()
+                if v7 { continue(8, 1) } else { continue(12, 1) }
+            }
+            8 => {
+                let v9_bug: u64 = Kernel.asm_lea_2f_rip_0_1_pushsection_b(Kernel.addr_str_8(), Kernel.addr_str_3(), 256u32, 2321u32, 16u64)
+                Kernel.call_sct_warn_trap(v9_bug, Kernel.addr_func_cma_heap_dma_buf_release())
+                Kernel.asm_anon()
+                let v10: u64 = Kernel.offset_i8(v3_buffer, 88u64)
+                let v11: u64 = Kernel.read_ptr_2(v10)
+                Kernel.call_vunmap(v11)
+                Kernel.write_ptr(Kernel.const_null(), v10)
+                continue(12, 8)
+            }
+            12 => {
+                let v13: u64 = Kernel.offset_i8(v3_buffer, 64u64)
+                let v14: u64 = Kernel.read_ptr_2(v13)
+                Kernel.call_kfree_4(v14)
+                let v15: u64 = Kernel.offset_i8(v4_cma_heap, 8u64)
+                let v16: u64 = Kernel.read_ptr_2(v15)
+                let v17: u64 = Kernel.offset_i8(v3_buffer, 56u64)
+                let v18: u64 = Kernel.read_ptr_2(v17)
+                let v19: u64 = Kernel.offset_i8(v3_buffer, 72u64)
+                let v20: u64 = Kernel.read_i64(v19)
+                let v21: bool = Kernel.call_cma_release_2(v16, v18, v20)
+                Kernel.call_kfree_4(v3_buffer)
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_cma_heap_dma_buf_begin_cpu_access(v0_dmabuf: u64, v1_direction: u32) -> u32 needs { Kernel } {
+    let v5: u64 = 0
+    let v6: u64 = 0
+    let v7: u64 = 0
+    let v10: u64 = 0
+    let v16: u64 = 0
+    let v18: u64 = 0
+    let v20: u32 = 0
+    let v27: u64 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3: u64 = Kernel.offset_i8(v0_dmabuf, 112u64)
+                let v4_buffer: u64 = Kernel.read_ptr_2(v3)
+                v5 = Kernel.offset_i8(v4_buffer, 24u64)
+                Kernel.call_mutex_lock(v5)
+                v6 = Kernel.offset_i8(v4_buffer, 8u64)
+                v7 = Kernel.read_ptr_2(v6)
+                let v8: bool = v7 == v6
+                if v8 { continue(29, 2) } else { continue(9, 2) }
+            }
+            9 => {
+                let t10: u64 = match prev { 26 => v27, 2 => v7, _ => 0 }
+                v10 = t10
+                let v11: u64 = Kernel.offset_i8(v10, 16u64)
+                let v12: u8 = Kernel.read_i8(v11)
+                let v13: bool = Kernel.op_trunc_i1(v12)
+                if v13 { continue(14, 9) } else { continue(26, 9) }
+            }
+            14 => {
+                let v15: u64 = Kernel.offset_i8(v10, 18446744073709551592u64)
+                v16 = Kernel.read_ptr_2(v15)
+                let v17: u64 = Kernel.offset_i8(v10, 18446744073709551600u64)
+                v18 = Kernel.read_ptr_2(v17)
+                let v19: u64 = Kernel.offset_i8(v10, 18446744073709551612u64)
+                v20 = Kernel.read_i32(v19)
+                let v21: u64 = Kernel.offset_i8(v16, 808u64)
+                let v22: u64 = Kernel.read_volatile_i64(v21)
+                let v23: u64 = v22 & 8u64
+                let v24: bool = v23 == 0u64
+                if v24 { continue(25, 14) } else { continue(26, 14) }
+            }
+            25 => {
+                Kernel.call_dma_sync_sg_for_cpu(v16, v18, v20, v1_direction)
+                continue(26, 25)
+            }
+            26 => {
+                v27 = Kernel.read_ptr_2(v10)
+                let v28: bool = v27 == v6
+                if v28 { continue(29, 26) } else { continue(9, 26) }
+            }
+            29 => {
+                Kernel.call_mutex_unlock(v5)
+                return 0u32
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_cma_heap_dma_buf_end_cpu_access(v0_dmabuf: u64, v1_direction: u32) -> u32 needs { Kernel } {
+    let v5: u64 = 0
+    let v6: u64 = 0
+    let v7: u64 = 0
+    let v10: u64 = 0
+    let v16: u64 = 0
+    let v18: u64 = 0
+    let v20: u32 = 0
+    let v27: u64 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3: u64 = Kernel.offset_i8(v0_dmabuf, 112u64)
+                let v4_buffer: u64 = Kernel.read_ptr_2(v3)
+                v5 = Kernel.offset_i8(v4_buffer, 24u64)
+                Kernel.call_mutex_lock(v5)
+                v6 = Kernel.offset_i8(v4_buffer, 8u64)
+                v7 = Kernel.read_ptr_2(v6)
+                let v8: bool = v7 == v6
+                if v8 { continue(29, 2) } else { continue(9, 2) }
+            }
+            9 => {
+                let t10: u64 = match prev { 26 => v27, 2 => v7, _ => 0 }
+                v10 = t10
+                let v11: u64 = Kernel.offset_i8(v10, 16u64)
+                let v12: u8 = Kernel.read_i8(v11)
+                let v13: bool = Kernel.op_trunc_i1(v12)
+                if v13 { continue(14, 9) } else { continue(26, 9) }
+            }
+            14 => {
+                let v15: u64 = Kernel.offset_i8(v10, 18446744073709551592u64)
+                v16 = Kernel.read_ptr_2(v15)
+                let v17: u64 = Kernel.offset_i8(v10, 18446744073709551600u64)
+                v18 = Kernel.read_ptr_2(v17)
+                let v19: u64 = Kernel.offset_i8(v10, 18446744073709551612u64)
+                v20 = Kernel.read_i32(v19)
+                let v21: u64 = Kernel.offset_i8(v16, 808u64)
+                let v22: u64 = Kernel.read_volatile_i64(v21)
+                let v23: u64 = v22 & 8u64
+                let v24: bool = v23 == 0u64
+                if v24 { continue(25, 14) } else { continue(26, 14) }
+            }
+            25 => {
+                Kernel.call_dma_sync_sg_for_device(v16, v18, v20, v1_direction)
+                continue(26, 25)
+            }
+            26 => {
+                v27 = Kernel.read_ptr_2(v10)
+                let v28: bool = v27 == v6
+                if v28 { continue(29, 26) } else { continue(9, 26) }
+            }
+            29 => {
+                Kernel.call_mutex_unlock(v5)
+                return 0u32
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_cma_heap_mmap(v0_dmabuf: u64, v1_vma: u64) -> u32 needs { Kernel } {
+    let v3: u64 = 0
+    let v9_buffer: u64 = 0
+    let v11: u32 = 0
+    let v13: u64 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = Kernel.offset_i8(v1_vma, 32u64)
+                let v4: u64 = Kernel.read_i64_2(v3)
+                let v5: u64 = v4 & 136u64
+                let v6: bool = v5 == 0u64
+                if v6 { continue(30, 2) } else { continue(7, 2) }
+            }
+            7 => {
+                let v8: u64 = Kernel.offset_i8(v0_dmabuf, 112u64)
+                v9_buffer = Kernel.read_ptr_2(v8)
+                let v10: u64 = Kernel.offset_i8(v1_vma, 40u64)
+                v11 = Kernel.read_i32_2(v10)
+                let v12: u64 = Kernel.offset_i8(v1_vma, 16u64)
+                v13 = Kernel.read_ptr(v12)
+                let v14: u64 = Kernel.offset_i8(v13, 408u64)
+                let v15: u64 = Kernel.read_volatile_i64(v14)
+                let v16: u64 = v15 & 1u64
+                let v17: bool = v16 == 0u64
+                if v17 { continue(18, 7) } else { continue(19, 7) }
+            }
+            18 => {
+                Kernel.asm_1_ud2_pushsection_bug_table_(Kernel.addr_str_9(), Kernel.addr_str_10(), 87u32, 2305u32, 16u64)
+                continue(19, 18)
+            }
+            19 => {
+                let v20: u64 = Kernel.offset_i8(v13, 464u64)
+                let v21: u32 = Kernel.read_i32_3(v20)
+                let v22: bool = v11 == v21
+                if v22 { continue(25, 19) } else { continue(23, 19) }
+            }
+            23 => {
+                let v24: u32 = Kernel.call_vma_start_write(v1_vma, 2u32)
+                continue(25, 23)
+            }
+            25 => {
+                let v26: u64 = Kernel.read_i64(v3)
+                let v27: u64 = v26 | 67388416u64
+                Kernel.write_i64(v27, v3)
+                let v28: u64 = Kernel.offset_i8(v1_vma, 72u64)
+                Kernel.write_ptr(Kernel.addr_dma_heap_vm_ops(), v28)
+                let v29: u64 = Kernel.offset_i8(v1_vma, 96u64)
+                Kernel.write_ptr_2(v9_buffer, v29)
+                continue(30, 25)
+            }
+            30 => {
+                let t31: u32 = match prev { 25 => 0u32, 2 => 4294967274u32, _ => 0 }
+                let v31: u32 = t31
+                return v31
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_cma_heap_vmap(v0_dmabuf: u64, v1_map: u64) -> u32 needs { Kernel } {
+    let v4_buffer: u64 = 0
+    let v5: u64 = 0
+    let v6: u64 = 0
+    let v7: u32 = 0
+    let v26_vaddr: u64 = 0
+    let v30_ret: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3: u64 = Kernel.offset_i8(v0_dmabuf, 112u64)
+                v4_buffer = Kernel.read_ptr_2(v3)
+                v5 = Kernel.offset_i8(v4_buffer, 24u64)
+                Kernel.call_mutex_lock(v5)
+                v6 = Kernel.offset_i8(v4_buffer, 80u64)
+                v7 = Kernel.read_i32_2(v6)
+                let v8: bool = v7 == 0u32
+                if v8 { continue(14, 2) } else { continue(9, 2) }
+            }
+            9 => {
+                let v10: u32 = v7 + 1u32
+                Kernel.write_i32(v10, v6)
+                let v11: u64 = Kernel.offset_i8(v4_buffer, 88u64)
+                let v12: u64 = Kernel.read_ptr_2(v11)
+                Kernel.write_ptr(v12, v1_map)
+                let v13: u64 = Kernel.offset_i8(v1_map, 8u64)
+                Kernel.write_i8(0u8, v13)
+                continue(36, 9)
+            }
+            14 => {
+                let v15: u64 = Kernel.offset_i8(v4_buffer, 64u64)
+                let v16: u64 = Kernel.read_ptr_2(v15)
+                let v17: u64 = Kernel.offset_i8(v4_buffer, 72u64)
+                let v18: u64 = Kernel.read_i64(v17)
+                let v19: u32 = v18.to_u32()
+                let v20: u64 = Kernel.read_i64(Kernel.addr_sme_me_mask())
+                let v21: u64 = v20 | 9223372036854776163u64
+                let v22: u64 = Kernel.read_i64(Kernel.addr_default_kernel_pte_mask())
+                let v23: u64 = v21 & v22
+                let v24: u64 = Kernel.call_vmap(v16, v19, 4u64, v23)
+                let v25: bool = v24 == Kernel.const_null()
+                v26_vaddr = if v25 { Kernel.const_inttoptr_i64_12_to_ptr() } else { v24 }
+                let v27: bool = Kernel.op_icmp_i1(v26_vaddr, Kernel.const_inttoptr_i64_4096_to_ptr())
+                if v27 { continue(28, 14) } else { continue(31, 14) }
+            }
+            28 => {
+                let v29: u64 = Kernel.op_ptrtoint_i64(v26_vaddr)
+                v30_ret = v29.to_u32()
+                continue(36, 28)
+            }
+            31 => {
+                let v32: u64 = Kernel.offset_i8(v4_buffer, 88u64)
+                Kernel.write_ptr(v26_vaddr, v32)
+                let v33: u32 = Kernel.read_i32_2(v6)
+                let v34: u32 = v33 + 1u32
+                Kernel.write_i32(v34, v6)
+                Kernel.write_ptr(v26_vaddr, v1_map)
+                let v35: u64 = Kernel.offset_i8(v1_map, 8u64)
+                Kernel.write_i8(0u8, v35)
+                continue(36, 31)
+            }
+            36 => {
+                let t37: u32 = match prev { 9 => 0u32, 28 => v30_ret, 31 => 0u32, _ => 0 }
+                let v37_ret: u32 = t37
+                Kernel.call_mutex_unlock(v5)
+                return v37_ret
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_cma_heap_vunmap(v0_dmabuf: u64, v1_map: u64) needs { Kernel } {
+    let v4_buffer: u64 = 0
+    let v5: u64 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3: u64 = Kernel.offset_i8(v0_dmabuf, 112u64)
+                v4_buffer = Kernel.read_ptr_2(v3)
+                v5 = Kernel.offset_i8(v4_buffer, 24u64)
+                Kernel.call_mutex_lock(v5)
+                let v6: u64 = Kernel.offset_i8(v4_buffer, 80u64)
+                let v7: u32 = Kernel.read_i32_2(v6)
+                let v8: u32 = v7 + 4294967295u32
+                Kernel.write_i32(v8, v6)
+                let v9: bool = v8 == 0u32
+                if v9 { continue(10, 2) } else { continue(13, 2) }
+            }
+            10 => {
+                let v11: u64 = Kernel.offset_i8(v4_buffer, 88u64)
+                let v12: u64 = Kernel.read_ptr_2(v11)
+                Kernel.call_vunmap(v12)
+                Kernel.write_ptr(Kernel.const_null(), v11)
+                continue(13, 10)
+            }
+            13 => {
+                Kernel.call_mutex_unlock(v5)
+                Kernel.call_llvm_memset_p0_i64(v1_map, 0u8, 16u64, false)
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_cma_heap_vm_fault(v0_vmf: u64) -> u32 needs { Kernel } {
+    let v2_vma: u64 = 0
+    let v4_buffer: u64 = 0
+    let v6: u64 = 0
+    let v21: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2_vma = Kernel.read_ptr_2(v0_vmf)
+                let v3: u64 = Kernel.offset_i8(v2_vma, 96u64)
+                v4_buffer = Kernel.read_ptr_3(v3)
+                let v5: u64 = Kernel.offset_i8(v0_vmf, 16u64)
+                v6 = Kernel.read_i64(v5)
+                let v7: u64 = Kernel.offset_i8(v4_buffer, 72u64)
+                let v8: u64 = Kernel.read_i64(v7)
+                let v9: bool = v6 < v8
+                if v9 { continue(10, 1) } else { continue(22, 1) }
+            }
+            10 => {
+                let v11: u64 = Kernel.offset_i8(v0_vmf, 24u64)
+                let v12: u64 = Kernel.read_i64(v11)
+                let v13: u64 = Kernel.offset_i8(v4_buffer, 64u64)
+                let v14: u64 = Kernel.read_ptr_2(v13)
+                let v15: u64 = Kernel.offset_ptr(v14, v6)
+                let v16: u64 = Kernel.read_ptr_2(v15)
+                let v17: u64 = Kernel.read_i64(Kernel.addr_vmemmap_base())
+                let v18: u64 = Kernel.op_ptrtoint_i64(v16)
+                let v19: u64 = v18 - v17
+                let v20: u64 = Kernel.op_ashr_i64(v19, 6u64)
+                v21 = Kernel.call_vmf_insert_pfn(v2_vma, v12, v20)
+                continue(22, 10)
+            }
+            22 => {
+                let t23: u32 = match prev { 10 => v21, 1 => 2u32, _ => 0 }
+                let v23: u32 = t23
+                return v23
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

@@ -1,0 +1,461 @@
+// SPDX-License-Identifier: GPL-2.0+
+// Support for emulating SAT (ata pass through) on devices based
+//       on the Cypress USB/ATA bridge supporting ATACB.
+//
+// Copyright (c) 2008 Matthieu Castet (castet.matthieu@free.fr)
+// drivers/usb/storage/cypress_atacb.c
+
+namespace unit_4b880d06600e1da6
+
+extern service Kernel {
+    fn addr_cypress_host_template() -> u64 = "bk_addr_cypress_host_template"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn addr_this_module() -> u64 = "bk_addr_this_module"
+    fn call_usb_stor_host_template_init(a0: u64, a1: u64, a2: u64) = "bk_call_usb_stor_host_template_init"
+    fn addr_cypress_driver() -> u64 = "bk_addr_cypress_driver"
+    fn addr_str_2() -> u64 = "bk_addr_str_2"
+    fn call_usb_register_driver(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_usb_register_driver"
+    fn call_usb_deregister(a0: u64) = "bk_call_usb_deregister"
+    fn stack_ptr(a0: u32) -> u64 = "bk_stack_ptr"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn const_null() -> u64 = "bk_const_null"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn op_ptrtoint_i64(a0: u64) -> u64 = "bk_op_ptrtoint_i64"
+    fn const_ptrtoint_ptr_mod_device_table_kmod_ums_c() -> u64 = "bk_const_ptrtoint_ptr_mod_device_table_kmod_ums_c"
+    fn addr_cypress_unusual_dev_list() -> u64 = "bk_addr_cypress_unusual_dev_list"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn call_usb_stor_probe1(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u32 = "bk_call_usb_stor_probe1"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn read_i8_2(a0: u64) -> u8 = "bk_read_i8_2"
+    fn read_i8_3(a0: u64) -> u8 = "bk_read_i8_3"
+    fn addr_str_5() -> u64 = "bk_addr_str_5"
+    fn addr_str_4() -> u64 = "bk_addr_str_4"
+    fn addr_usb_stor_transparent_scsi_command() -> u64 = "bk_addr_usb_stor_transparent_scsi_command"
+    fn addr_cypress_atacb_passthrough() -> u64 = "bk_addr_cypress_atacb_passthrough"
+    fn call_usb_stor_probe2(a0: u64) -> u32 = "bk_call_usb_stor_probe2"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+    fn stack_struct_scsi_eh_save(a0: u32) -> u64 = "bk_stack_struct_scsi_eh_save"
+    fn read_i8_4(a0: u64) -> u8 = "bk_read_i8_4"
+    fn call_usb_stor_transparent_scsi_command(a0: u64, a1: u64) = "bk_call_usb_stor_transparent_scsi_command"
+    fn call_llvm_memset_p0_i64(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64"
+    fn write_i16(a0: u16, a1: u64) = "bk_write_i16"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+    fn write_i8_2(a0: u8, a1: u64) = "bk_write_i8_2"
+    fn write_i8_3(a0: u8, a1: u64) = "bk_write_i8_3"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn addr_usb_stor_sense_invalidcdb() -> u64 = "bk_addr_usb_stor_sense_invalidcdb"
+    fn call_bcmp(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_bcmp"
+    fn call_llvm_memset_p0_i64_2(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64_2"
+    fn call_scsi_eh_prep_cmnd(a0: u64, a1: u64, a2: u64, a3: u32, a4: u32) = "bk_call_scsi_eh_prep_cmnd"
+    fn call_usb_stor_transparent_scsi_command_2(a0: u64, a1: u64) = "bk_call_usb_stor_transparent_scsi_command_2"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn call_scsi_eh_restore_cmnd(a0: u64, a1: u64) = "bk_call_scsi_eh_restore_cmnd"
+    fn offset_i8_2(a0: u64, a1: u64) -> u64 = "bk_offset_i8_2"
+    fn call_llvm_memset_p0_i64_3(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64_3"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn call_llvm_memcpy_p0_p0_i64(a0: u64, a1: u64, a2: u64, a3: bool) = "bk_call_llvm_memcpy_p0_p0_i64"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_unique_id_modinfo_463: str = "description=SAT support for Cypress USB/ATA bridges with ATACB\x00"
+pub const init_unique_id_modinfo_464: str = "author=Matthieu Castet <castet.matthieu@free.fr>\x00"
+pub const init_unique_id_modinfo_465: str = "license=GPL\x00"
+pub const init_unique_id_modinfo_466: str = "import_ns=USB_STORAGE\x00"
+pub const init_unique_id_addressable_init_module_467: str = "init_module"
+pub const init_unique_id_addressable_cleanup_module_468: str = "cleanup_module"
+pub fn init_mod_device_table_kmod_ums_cypress_usb_cypress_usb_ids() -> (u16, u16, u16, u16, u16, u8, u8, u8, u8, u8, u8, u8, Fill, u64, u16, u16, u16, u16, u16, u8, u8, u8, u8, u8, u8, u8, Fill, u64, u16, u16, u16, u16, u16) { (15, 1204, 26672, 0, 39321, 0, 0, 0, 0, 0, 0, 0, Fill.zero, 0, 15, 1204, 26673, 0, 39321, 0, 0, 0, 0, 0, 0, 0, Fill.zero, 0, 15, 5325, 24854, 336, 352) }
+pub fn init_mod_device_table_kmod_ums_cypress_usb_cypress_usb_ids_at_33() -> (u8, u8, u8, u8, u8, u8, u8, Fill, u64, Fill) { (0, 0, 0, 0, 0, 0, 0, Fill.zero, 0, Fill.zero) }
+pub const init_cypress_host_template: Fill = Fill.zero
+pub const init_str: str = "ums-cypress\x00"
+pub const init_str_2: str = "ums_cypress\x00"
+pub const init_cypress_driver: (str, str, str, u64, str, str, str, str, str, u64, str, u64, Fill, Fill, u8, Fill) = (".str", "cypress_probe", "usb_stor_disconnect", 0, "usb_stor_suspend", "usb_stor_resume", "usb_stor_reset_resume", "usb_stor_pre_reset", "usb_stor_post_reset", 0, "__mod_device_table__kmod_ums_cypress__usb__cypress_usb_ids", 0, Fill.zero, Fill.zero, 9, Fill.zero)
+pub const init_str_4: str = "Transparent SCSI with Cypress ATACB\x00"
+pub const init_str_5: str = "Transparent SCSI\x00"
+pub const init_str_6: str = "Cypress\x00"
+pub const init_str_7: str = "Cypress AT2LP\x00"
+pub const init_str_8: str = "Cypress ISD-300LP\x00"
+pub const init_str_9: str = "Super Top\x00"
+pub const init_str_10: str = "USB 2.0  SATA BRIDGE\x00"
+pub const init_cypress_unusual_dev_list: (str, str, u8, u8, Fill, u64, str, str, u8, u8, Fill, u64, str, str, u8, u8, Fill, u64, Fill) = (".str.6", ".str.7", 241, 255, Fill.zero, 0, ".str.6", ".str.8", 241, 255, Fill.zero, 0, ".str.9", ".str.10", 241, 255, Fill.zero, 0, Fill.zero)
+
+@overflow(wrap)
+pub fn k_init_module() -> u32 needs { Kernel } {
+    Kernel.call_usb_stor_host_template_init(Kernel.addr_cypress_host_template(), Kernel.addr_str(), Kernel.addr_this_module())
+    let v1: u32 = Kernel.call_usb_register_driver(Kernel.addr_cypress_driver(), Kernel.addr_this_module(), Kernel.addr_str_2())
+    return v1
+}
+
+@overflow(wrap)
+pub fn k_cleanup_module() needs { Kernel } {
+    Kernel.call_usb_deregister(Kernel.addr_cypress_driver())
+    return
+}
+
+@overflow(wrap)
+pub fn k_cypress_probe(v0_intf: u64, v1_id: u64) -> u32 needs { Kernel } {
+    let v3: u64 = 0
+    let v7_result: u32 = 0
+    let v11: u64 = 0
+    let v23: u64 = 0
+    let v24: u64 = 0
+    let v33_result: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = Kernel.stack_ptr(1u32)
+                Kernel.call_llvm_lifetime_start_p0(8u64, v3)
+                Kernel.write_ptr(Kernel.const_null(), v3)
+                let v4: u64 = Kernel.op_ptrtoint_i64(v1_id)
+                let v5: u64 = v4 - Kernel.const_ptrtoint_ptr_mod_device_table_kmod_ums_c()
+                let v6: u64 = Kernel.offset_i8(Kernel.addr_cypress_unusual_dev_list(), v5)
+                v7_result = Kernel.call_usb_stor_probe1(v3, v0_intf, v1_id, v6, Kernel.addr_cypress_host_template())
+                let v8: bool = v7_result == 0u32
+                if v8 { continue(9, 2) } else { continue(34, 2) }
+            }
+            9 => {
+                let v10: u64 = Kernel.offset_i8(v0_intf, 144u64)
+                v11 = Kernel.read_ptr(v10)
+                let v12: u64 = Kernel.offset_i8(v11, 830u64)
+                let v13: u8 = Kernel.read_i8(v12)
+                let v14: bool = v13 == 56u8
+                if v14 { continue(15, 9) } else { continue(25, 9) }
+            }
+            15 => {
+                let v16: u64 = Kernel.offset_i8(v11, 831u64)
+                let v17: u8 = Kernel.read_i8_2(v16)
+                let v18: bool = v17 == 78u8
+                if v18 { continue(19, 15) } else { continue(25, 15) }
+            }
+            19 => {
+                let v20: u64 = Kernel.offset_i8(v11, 832u64)
+                let v21: u8 = Kernel.read_i8_3(v20)
+                let v22: bool = v21 == 100u8
+                v23 = if v22 { Kernel.addr_str_5() } else { Kernel.addr_str_4() }
+                v24 = if v22 { Kernel.addr_usb_stor_transparent_scsi_command() } else { Kernel.addr_cypress_atacb_passthrough() }
+                continue(25, 19)
+            }
+            25 => {
+                let t26: u64 = match prev { 15 => Kernel.addr_str_4(), 9 => Kernel.addr_str_4(), 19 => v23, _ => 0 }
+                let t27: u64 = match prev { 15 => Kernel.addr_cypress_atacb_passthrough(), 9 => Kernel.addr_cypress_atacb_passthrough(), 19 => v24, _ => 0 }
+                let v26: u64 = t26
+                let v27: u64 = t27
+                let v28: u64 = Kernel.read_ptr(v3)
+                let v29: u64 = Kernel.offset_i8(v28, 96u64)
+                Kernel.write_ptr(v26, v29)
+                let v30: u64 = Kernel.read_ptr(v3)
+                let v31: u64 = Kernel.offset_i8(v30, 136u64)
+                Kernel.write_ptr(v27, v31)
+                let v32: u64 = Kernel.read_ptr(v3)
+                v33_result = Kernel.call_usb_stor_probe2(v32)
+                continue(34, 25)
+            }
+            34 => {
+                let t35: u32 = match prev { 25 => v33_result, 2 => v7_result, _ => 0 }
+                let v35: u32 = t35
+                Kernel.call_llvm_lifetime_end_p0(8u64, v3)
+                return v35
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_cypress_atacb_passthrough(v0_srb: u64, v1_us: u64) needs { Kernel } {
+    let v3: u64 = 0
+    let v4: u64 = 0
+    let v5: u8 = 0
+    let v8: u64 = 0
+    let v9: u8 = 0
+    let v10: u64 = 0
+    let v11: u8 = 0
+    let v12: u64 = 0
+    let v13: u8 = 0
+    let v14: u64 = 0
+    let v15: u8 = 0
+    let v16: u64 = 0
+    let v17: u8 = 0
+    let v18: u64 = 0
+    let v19: u8 = 0
+    let v20: u64 = 0
+    let v21: u8 = 0
+    let v22: u64 = 0
+    let v23: u8 = 0
+    let v24: u64 = 0
+    let v25: u8 = 0
+    let v26: u64 = 0
+    let v27: u8 = 0
+    let v28: u64 = 0
+    let v29: u8 = 0
+    let v30: u64 = 0
+    let v31: u8 = 0
+    let v32: u64 = 0
+    let v33: u8 = 0
+    let v34: u64 = 0
+    let v35: u8 = 0
+    let v36: u64 = 0
+    let v37: u8 = 0
+    let v44: u64 = 0
+    let v61: u8 = 0
+    let v67: u64 = 0
+    let v82_sb: u64 = 0
+    let v84: u64 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = Kernel.stack_struct_scsi_eh_save(1u32)
+                v4 = Kernel.offset_i8(v0_srb, 164u64)
+                v5 = Kernel.read_i8_4(v4)
+                match v5 {
+                    161 => continue(7, 2)
+                    133 => continue(7, 2)
+                    _ => continue(6, 2)
+                }
+            }
+            6 => {
+                Kernel.call_usb_stor_transparent_scsi_command(v0_srb, v1_us)
+                continue(125, 6)
+            }
+            7 => {
+                v8 = Kernel.offset_i8(v0_srb, 165u64)
+                v9 = Kernel.read_i8_2(v8)
+                v10 = Kernel.offset_i8(v0_srb, 166u64)
+                v11 = Kernel.read_i8(v10)
+                v12 = Kernel.offset_i8(v0_srb, 167u64)
+                v13 = Kernel.read_i8_2(v12)
+                v14 = Kernel.offset_i8(v0_srb, 168u64)
+                v15 = Kernel.read_i8_4(v14)
+                v16 = Kernel.offset_i8(v0_srb, 169u64)
+                v17 = Kernel.read_i8_2(v16)
+                v18 = Kernel.offset_i8(v0_srb, 170u64)
+                v19 = Kernel.read_i8(v18)
+                v20 = Kernel.offset_i8(v0_srb, 171u64)
+                v21 = Kernel.read_i8_2(v20)
+                v22 = Kernel.offset_i8(v0_srb, 172u64)
+                v23 = Kernel.read_i8_4(v22)
+                v24 = Kernel.offset_i8(v0_srb, 173u64)
+                v25 = Kernel.read_i8_2(v24)
+                v26 = Kernel.offset_i8(v0_srb, 174u64)
+                v27 = Kernel.read_i8(v26)
+                v28 = Kernel.offset_i8(v0_srb, 175u64)
+                v29 = Kernel.read_i8_2(v28)
+                v30 = Kernel.offset_i8(v0_srb, 176u64)
+                v31 = Kernel.read_i8_4(v30)
+                v32 = Kernel.offset_i8(v0_srb, 177u64)
+                v33 = Kernel.read_i8_2(v32)
+                v34 = Kernel.offset_i8(v0_srb, 178u64)
+                v35 = Kernel.read_i8(v34)
+                v36 = Kernel.offset_i8(v0_srb, 179u64)
+                v37 = Kernel.read_i8_2(v36)
+                Kernel.call_llvm_memset_p0_i64(v4, 0u8, 16u64, false)
+                let v38: bool = v9 < 32u8
+                if v38 { continue(39, 7) } else { continue(117, 7) }
+            }
+            39 => {
+                let v40: u8 = v9 >> 1u8
+                let v41: u8 = v40 + 253u8
+                let v42: bool = v41 < 3u8
+                if v42 { continue(43, 39) } else { continue(117, 39) }
+            }
+            43 => {
+                v44 = Kernel.offset_i8(v0_srb, 156u64)
+                Kernel.write_i16(16u16, v44)
+                Kernel.write_i8(36u8, v4)
+                Kernel.write_i8_2(36u8, v8)
+                Kernel.write_i8_2(254u8, v12)
+                Kernel.write_i8(1u8, v14)
+                let v45: bool = v5 == 133u8
+                if v45 { continue(46, 43) } else { continue(59, 43) }
+            }
+            46 => {
+                Kernel.write_i8_3(v15, v18)
+                Kernel.write_i8_2(v19, v20)
+                Kernel.write_i8(v23, v22)
+                Kernel.write_i8_2(v27, v24)
+                Kernel.write_i8_3(v31, v26)
+                Kernel.write_i8_2(v33, v28)
+                Kernel.write_i8(v35, v30)
+                let v47: u8 = v9 & 1u8
+                let v48: bool = v47 == 0u8
+                if v48 { continue(60, 46) } else { continue(49, 46) }
+            }
+            49 => {
+                let v50: bool = v13 != 0u8
+                let v51: bool = v17 != 0u8
+                let v52: bool = if v50 { true } else { v51 }
+                let v53: bool = v21 != 0u8
+                let v54: bool = if v52 { true } else { v53 }
+                let v55: bool = v25 != 0u8
+                let v56: bool = if v54 { true } else { v55 }
+                let v57: bool = v29 != 0u8
+                let v58: bool = if v56 { true } else { v57 }
+                if v58 { continue(117, 49) } else { continue(60, 49) }
+            }
+            59 => {
+                Kernel.write_i8_3(v13, v18)
+                Kernel.write_i8_2(v15, v20)
+                Kernel.write_i8(v17, v22)
+                Kernel.write_i8_2(v19, v24)
+                Kernel.write_i8_3(v21, v26)
+                Kernel.write_i8_2(v23, v28)
+                Kernel.write_i8(v25, v30)
+                continue(60, 59)
+            }
+            60 => {
+                let t61: u8 = match prev { 46 => v15, 49 => v15, 59 => v13, _ => 0 }
+                let t62: u8 = match prev { 46 => v35, 49 => v35, 59 => v25, _ => 0 }
+                v61 = t61
+                let v62: u8 = t62
+                match v62 {
+                    239 => continue(63, 60)
+                    236 => continue(65, 60)
+                    161 => continue(65, 60)
+                    _ => continue(66, 60)
+                }
+            }
+            63 => {
+                let v64: bool = v61 == 3u8
+                if v64 { continue(117, 63) } else { continue(66, 63) }
+            }
+            65 => {
+                Kernel.write_i8_3(128u8, v10)
+                continue(66, 65)
+            }
+            66 => {
+                Kernel.call_usb_stor_transparent_scsi_command(v0_srb, v1_us)
+                v67 = Kernel.offset_i8(v0_srb, 288u64)
+                let v68: u32 = Kernel.read_i32(v67)
+                match v68 {
+                    2 => continue(69, 66)
+                    458752 => continue(121, 66)
+                    327680 => continue(121, 66)
+                    _ => continue(77, 66)
+                }
+            }
+            69 => {
+                let v70: u64 = Kernel.offset_i8(v0_srb, 248u64)
+                let v71: u64 = Kernel.read_ptr(v70)
+                let v72: u32 = Kernel.call_bcmp(v71, Kernel.addr_usb_stor_sense_invalidcdb(), 18u64)
+                let v73: bool = v72 == 0u32
+                let v74: u8 = v11 & 32u8
+                let v75: bool = v74 == 0u8
+                let v76: bool = if v73 { true } else { v75 }
+                if v76 { continue(121, 69) } else { continue(80, 69) }
+            }
+            77 => {
+                let v78: u8 = v11 & 32u8
+                let v79: bool = v78 == 0u8
+                if v79 { continue(121, 77) } else { continue(80, 77) }
+            }
+            80 => {
+                Kernel.call_llvm_lifetime_start_p0(128u64, v3)
+                Kernel.call_llvm_memset_p0_i64_2(v3, 0u8, 128u64, false)
+                let v81: u64 = Kernel.offset_i8(v0_srb, 248u64)
+                v82_sb = Kernel.read_ptr(v81)
+                Kernel.call_scsi_eh_prep_cmnd(v0_srb, v3, Kernel.const_null(), 0u32, 8u32)
+                Kernel.write_i16(16u16, v44)
+                Kernel.write_i8_3(1u8, v10)
+                Kernel.call_usb_stor_transparent_scsi_command_2(v0_srb, v1_us)
+                let v83: u64 = Kernel.read_ptr(v81)
+                v84 = Kernel.read_i64(v83)
+                let v85_tmp_result: u32 = Kernel.read_i32(v67)
+                Kernel.call_scsi_eh_restore_cmnd(v0_srb, v3)
+                let v86: bool = v85_tmp_result == 0u32
+                if v86 { continue(87, 80) } else { continue(116, 80) }
+            }
+            87 => {
+                let v88: u64 = v84 >> 56u64
+                let v89: u8 = v88.to_u8()
+                let v90: u64 = v84 >> 48u64
+                let v91: u8 = v90.to_u8()
+                let v92: u64 = v84 >> 40u64
+                let v93: u8 = v92.to_u8()
+                let v94: u64 = v84 >> 32u64
+                let v95: u8 = v94.to_u8()
+                let v96: u64 = v84 >> 24u64
+                let v97: u8 = v96.to_u8()
+                let v98: u64 = v84 >> 16u64
+                let v99: u8 = v98.to_u8()
+                let v100: u64 = v84 >> 8u64
+                let v101: u8 = v100.to_u8()
+                let v102_desc: u64 = Kernel.offset_i8(v82_sb, 8u64)
+                let v103: u64 = Kernel.offset_i8_2(v82_sb, 4u64)
+                Kernel.call_llvm_memset_p0_i64_3(v103, 0u8, 92u64, false)
+                let v104: u64 = Kernel.offset_i8(v82_sb, 1u64)
+                Kernel.write_i8_2(1u8, v104)
+                let v105: u64 = Kernel.offset_i8(v82_sb, 2u64)
+                Kernel.write_i8_2(0u8, v105)
+                let v106: u64 = Kernel.offset_i8(v82_sb, 3u64)
+                Kernel.write_i8_2(29u8, v106)
+                Kernel.write_i8_2(114u8, v82_sb)
+                Kernel.write_i8_2(9u8, v102_desc)
+                let v107: u64 = Kernel.offset_i8(v82_sb, 7u64)
+                Kernel.write_i8_2(14u8, v107)
+                let v108: u64 = Kernel.offset_i8(v82_sb, 9u64)
+                Kernel.write_i8_2(12u8, v108)
+                let v109: u64 = Kernel.offset_i8(v82_sb, 11u64)
+                Kernel.write_i8_2(v101, v109)
+                let v110: u64 = Kernel.offset_i8(v82_sb, 13u64)
+                Kernel.write_i8_2(v99, v110)
+                let v111: u64 = Kernel.offset_i8(v82_sb, 15u64)
+                Kernel.write_i8_2(v97, v111)
+                let v112: u64 = Kernel.offset_i8(v82_sb, 17u64)
+                Kernel.write_i8_2(v95, v112)
+                let v113: u64 = Kernel.offset_i8(v82_sb, 19u64)
+                Kernel.write_i8_2(v93, v113)
+                let v114: u64 = Kernel.offset_i8(v82_sb, 20u64)
+                Kernel.write_i8_2(v91, v114)
+                let v115: u64 = Kernel.offset_i8(v82_sb, 21u64)
+                Kernel.write_i8_2(v89, v115)
+                Kernel.write_i32(2u32, v67)
+                Kernel.call_llvm_lifetime_end_p0(128u64, v3)
+                continue(121, 87)
+            }
+            116 => {
+                Kernel.call_llvm_lifetime_end_p0(128u64, v3)
+                continue(117, 116)
+            }
+            117 => {
+                let v118: u64 = Kernel.offset_i8(v0_srb, 288u64)
+                Kernel.write_i32(2u32, v118)
+                let v119: u64 = Kernel.offset_i8(v0_srb, 248u64)
+                let v120: u64 = Kernel.read_ptr(v119)
+                Kernel.call_llvm_memcpy_p0_p0_i64(v120, Kernel.addr_usb_stor_sense_invalidcdb(), 18u64, false)
+                continue(121, 117)
+            }
+            121 => {
+                Kernel.write_i8(v5, v4)
+                Kernel.write_i8_2(v9, v8)
+                Kernel.write_i8_3(v11, v10)
+                Kernel.write_i8_2(v13, v12)
+                Kernel.write_i8(v15, v14)
+                Kernel.write_i8_2(v17, v16)
+                Kernel.write_i8_3(v19, v18)
+                Kernel.write_i8_2(v21, v20)
+                Kernel.write_i8(v23, v22)
+                Kernel.write_i8_2(v25, v24)
+                Kernel.write_i8_3(v27, v26)
+                Kernel.write_i8_2(v29, v28)
+                Kernel.write_i8(v31, v30)
+                Kernel.write_i8_2(v33, v32)
+                Kernel.write_i8_3(v35, v34)
+                Kernel.write_i8_2(v37, v36)
+                let v122: bool = v5 == 161u8
+                if v122 { continue(123, 121) } else { continue(125, 121) }
+            }
+            123 => {
+                let v124: u64 = Kernel.offset_i8(v0_srb, 156u64)
+                Kernel.write_i16(12u16, v124)
+                continue(125, 123)
+            }
+            125 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+

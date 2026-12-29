@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: GPL-2.0
+// fs/coda/sysctl.c
+
+namespace unit_aa6ecaf52341e41e
+
+extern service Kernel {
+    fn addr_fs_table_header() -> u64 = "bk_addr_fs_table_header"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn const_null() -> u64 = "bk_const_null"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn addr_coda_table() -> u64 = "bk_addr_coda_table"
+    fn call_register_sysctl_sz(a0: u64, a1: u64, a2: u64) -> u64 = "bk_call_register_sysctl_sz"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn call_unregister_sysctl_table(a0: u64) = "bk_call_unregister_sysctl_table"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_fs_table_header: u64 = 0
+pub const init_str: str = "coda\x00"
+pub const init_str_1: str = "timeout\x00"
+pub const init_str_2: str = "hard\x00"
+pub const init_str_3: str = "fake_statfs\x00"
+pub const init_coda_table: (str, str, u32, u16, Fill, str, u64, u64, u64, str, str, u32, u16, Fill, str, u64, u64, u64, str, str, u32, u16, Fill, str, u64, u64, u64) = (".str.1", "coda_timeout", 4, 420, Fill.zero, "proc_dointvec", 0, 0, 0, ".str.2", "coda_hard", 4, 420, Fill.zero, "proc_dointvec", 0, 0, 0, ".str.3", "coda_fake_statfs", 4, 384, Fill.zero, "proc_dointvec", 0, 0, 0)
+
+@overflow(wrap)
+pub fn k_coda_sysctl_init() needs { Kernel } {
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                let v1: u64 = Kernel.read_ptr(Kernel.addr_fs_table_header())
+                let v2: bool = v1 == Kernel.const_null()
+                if v2 { continue(3, 0) } else { continue(5, 0) }
+            }
+            3 => {
+                let v4: u64 = Kernel.call_register_sysctl_sz(Kernel.addr_str(), Kernel.addr_coda_table(), 3u64)
+                Kernel.write_ptr(v4, Kernel.addr_fs_table_header())
+                continue(5, 3)
+            }
+            5 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_coda_sysctl_clean() needs { Kernel } {
+    let v1: u64 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                v1 = Kernel.read_ptr(Kernel.addr_fs_table_header())
+                let v2: bool = v1 == Kernel.const_null()
+                if v2 { continue(4, 0) } else { continue(3, 0) }
+            }
+            3 => {
+                Kernel.call_unregister_sysctl_table(v1)
+                Kernel.write_ptr(Kernel.const_null(), Kernel.addr_fs_table_header())
+                continue(4, 3)
+            }
+            4 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+

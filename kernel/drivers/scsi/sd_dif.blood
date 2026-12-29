@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// sd_dif.c - SCSI Data Integrity Field
+//
+// Copyright (C) 2007, 2008 Oracle Corporation
+// Written by: Martin K. Petersen <martin.petersen@oracle.com>
+// drivers/scsi/sd_dif.c
+
+namespace unit_400f3303bace32f0
+
+extern service Kernel {
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn call_llvm_memset_p0_i64(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn addr_scsi_host_dif_capable_cap() -> u64 = "bk_addr_scsi_host_dif_capable_cap"
+    fn offset_4_x_i8(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_4_x_i8"
+    fn read_i8_2(a0: u64) -> u8 = "bk_read_i8_2"
+    fn addr_scsi_host_dix_capable_cap() -> u64 = "bk_addr_scsi_host_dix_capable_cap"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+    fn read_i16(a0: u64) -> u16 = "bk_read_i16"
+    fn const_null() -> u64 = "bk_const_null"
+    fn call_blk_integrity_profile_name(a0: u64) -> u64 = "bk_call_blk_integrity_profile_name"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn addr_str_1() -> u64 = "bk_addr_str_1"
+    fn call_sdev_prefix_printk(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u32) = "bk_call_sdev_prefix_printk"
+}
+
+pub const init_str: str = "\x015\x00"
+pub const init_str_1: str = "Enabling DIX %s\x2C application tag size %u bytes\x0A\x00"
+pub const init_scsi_host_dif_capable_cap: str = "\x00\x01\x02\x04"
+pub const init_scsi_host_dix_capable_cap: str = "\x08\x10 @"
+
+@overflow(wrap)
+pub fn k_sd_dif_config_host(v0_sdkp: u64, v1_lim: u64) needs { Kernel } {
+    let v5_type: u8 = 0
+    let v6_bi: u64 = 0
+    let v7: u64 = 0
+    let v11: u32 = 0
+    let v16: u32 = 0
+    let v22_dif: u32 = 0
+    let v33: u32 = 0
+    let v42: bool = false
+    let v45: u8 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3_sdp: u64 = Kernel.read_ptr(v0_sdkp)
+                let v4: u64 = Kernel.offset_i8(v0_sdkp, 960u64)
+                v5_type = Kernel.read_i8(v4)
+                v6_bi = Kernel.offset_i8(v1_lim, 184u64)
+                Kernel.call_llvm_memset_p0_i64(v6_bi, 0u8, 7u64, false)
+                v7 = Kernel.read_ptr(v3_sdp)
+                let v8: bool = v5_type > 3u8
+                if v8 { continue(9, 2) } else { continue(12, 2) }
+            }
+            9 => {
+                let v10: u64 = Kernel.offset_i8(v7, 564u64)
+                v11 = Kernel.read_i32(v10)
+                continue(28, 9)
+            }
+            12 => {
+                let v13: u32 = v5_type.to_u32()
+                let v14: u64 = v5_type.to_u64()
+                let v15: u64 = Kernel.offset_i8(v7, 564u64)
+                v16 = Kernel.read_i32(v15)
+                let v17: u64 = Kernel.offset_4_x_i8(Kernel.addr_scsi_host_dif_capable_cap(), 0u64, v14)
+                let v18: u8 = Kernel.read_i8_2(v17)
+                let v19: u32 = v18.to_u32()
+                let v20: u32 = v16 & v19
+                let v21: bool = v20 == 0u32
+                v22_dif = if v21 { 0u32 } else { v13 }
+                let v23: u64 = Kernel.offset_4_x_i8(Kernel.addr_scsi_host_dix_capable_cap(), 0u64, v14)
+                let v24: u8 = Kernel.read_i8_2(v23)
+                let v25: u32 = v24.to_u32()
+                let v26_dix: u32 = v16 & v25
+                let v27: bool = v26_dix == 0u32
+                if v27 { continue(28, 12) } else { continue(32, 12) }
+            }
+            28 => {
+                let t29: u32 = match prev { 9 => v11, 12 => v16, _ => 0 }
+                let v29: u32 = t29
+                let v30: u32 = v29 & 8u32
+                let v31: bool = v30 == 0u32
+                if v31 { continue(75, 28) } else { continue(32, 28) }
+            }
+            32 => {
+                let t33: u32 = match prev { 28 => 0u32, 12 => v22_dif, _ => 0 }
+                v33 = t33
+                let v34: u64 = Kernel.read_ptr(v0_sdkp)
+                let v35: u64 = Kernel.read_ptr(v34)
+                let v36: u64 = Kernel.offset_i8(v35, 568u64)
+                let v37: u8 = Kernel.read_i8(v36)
+                let v38: u8 = v37 & 2u8
+                let v39: bool = v38 == 0u8
+                let v40: u8 = if v39 { 2u8 } else { 1u8 }
+                let v41: u64 = Kernel.offset_i8(v1_lim, 185u64)
+                Kernel.write_i8(v40, v41)
+                v42 = v5_type == 3u8
+                if v42 { continue(44, 32) } else { continue(43, 32) }
+            }
+            43 => {
+                Kernel.write_i8(8u8, v6_bi)
+                continue(44, 43)
+            }
+            44 => {
+                let t45: u8 = match prev { 43 => 12u8, 32 => 4u8, _ => 0 }
+                v45 = t45
+                let v46: u64 = Kernel.offset_i8(v1_lim, 186u64)
+                Kernel.write_i8(8u8, v46)
+                let v47: u64 = Kernel.offset_i8(v1_lim, 190u64)
+                Kernel.write_i8(8u8, v47)
+                let v48: bool = v33 != 0u32
+                let v49: bool = v5_type != 0u8
+                let v50: bool = v48 && v49
+                if v50 { continue(51, 44) } else { continue(59, 44) }
+            }
+            51 => {
+                Kernel.write_i8(v45, v6_bi)
+                let v52: u64 = Kernel.offset_i8(v0_sdkp, 965u64)
+                let v53: u16 = Kernel.read_i16(v52)
+                let v54: u16 = v53 & 1u16
+                let v55: bool = v54 == 0u16
+                if v55 { continue(75, 51) } else { continue(56, 51) }
+            }
+            56 => {
+                let v57: u64 = Kernel.offset_i8(v1_lim, 189u64)
+                let v58: u8 = if v42 { 6u8 } else { 2u8 }
+                Kernel.write_i8(v58, v57)
+                continue(59, 56)
+            }
+            59 => {
+                let v60: u64 = Kernel.offset_i8(v0_sdkp, 965u64)
+                let v61: u16 = Kernel.read_i16(v60)
+                let v62: u16 = v61 & 32u16
+                let v63: bool = v62 == 0u16
+                if v63 { continue(75, 59) } else { continue(64, 59) }
+            }
+            64 => {
+                let v65: u64 = Kernel.offset_i8(v0_sdkp, 824u64)
+                let v66: u64 = Kernel.read_ptr(v65)
+                let v67: bool = v66 == Kernel.const_null()
+                let v68: u64 = Kernel.read_ptr(v0_sdkp)
+                let v69: u64 = Kernel.offset_i8(v66, 12u64)
+                let v70: u64 = if v67 { Kernel.const_null() } else { v69 }
+                let v71: u64 = Kernel.call_blk_integrity_profile_name(v6_bi)
+                let v72: u64 = Kernel.offset_i8(v1_lim, 189u64)
+                let v73: u8 = Kernel.read_i8_2(v72)
+                let v74: u32 = v73.to_u32()
+                Kernel.call_sdev_prefix_printk(Kernel.addr_str(), v68, v70, Kernel.addr_str_1(), v71, v74)
+                continue(75, 64)
+            }
+            75 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+

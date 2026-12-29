@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// sys.c
+//
+// OCFS2 cluster sysfs interface
+//
+// Copyright (C) 2005 Oracle.  All rights reserved.
+// fs/ocfs2/cluster/sys.c
+
+namespace unit_6c63430940b46ecf
+
+extern service Kernel {
+    fn call_mlog_sys_shutdown() = "bk_call_mlog_sys_shutdown"
+    fn addr_o2cb_kset() -> u64 = "bk_addr_o2cb_kset"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn call_kset_unregister(a0: u64) = "bk_call_kset_unregister"
+    fn addr_fs_kobj() -> u64 = "bk_addr_fs_kobj"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn const_null() -> u64 = "bk_const_null"
+    fn call_kset_create_and_add(a0: u64, a1: u64, a2: u64) -> u64 = "bk_call_kset_create_and_add"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn addr_o2cb_attr_group() -> u64 = "bk_addr_o2cb_attr_group"
+    fn call_sysfs_create_group(a0: u64, a1: u64) -> u32 = "bk_call_sysfs_create_group"
+    fn call_mlog_sys_init(a0: u64) -> u32 = "bk_call_mlog_sys_init"
+    fn addr_str_3() -> u64 = "bk_addr_str_3"
+    fn call_snprintf(a0: u64, a1: u64, a2: u64, a3: u32) -> u32 = "bk_call_snprintf"
+    fn op_sext_i64(a0: u32) -> u64 = "bk_op_sext_i64"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_o2cb_kset: u64 = 0
+pub const init_str: str = "o2cb\x00"
+pub const init_o2cb_attr_group: (u64, Fill, u64, u64, str, u64) = (0, Fill.zero, 0, 0, "o2cb_attrs", 0)
+pub const init_o2cb_attrs: (str, u64) = ("attr_version", 0)
+pub const init_str_1: str = "interface_revision\x00"
+pub const init_attr_version: (str, u16, Fill, str, Fill) = (".str.1", 292, Fill.zero, "version_show", Fill.zero)
+pub const init_str_3: str = "%u\x0A\x00"
+
+@overflow(wrap)
+pub fn k_o2cb_sys_shutdown() needs { Kernel } {
+    Kernel.call_mlog_sys_shutdown()
+    let v1: u64 = Kernel.read_ptr(Kernel.addr_o2cb_kset())
+    Kernel.call_kset_unregister(v1)
+    return
+}
+
+@overflow(wrap)
+pub fn k_o2cb_sys_init() -> u32 needs { Kernel } {
+    let v2: u64 = 0
+    let v6_ret: u32 = 0
+    let v10_ret: u32 = 0
+    let v13_ret: u32 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                let v1: u64 = Kernel.read_ptr(Kernel.addr_fs_kobj())
+                v2 = Kernel.call_kset_create_and_add(Kernel.addr_str(), Kernel.const_null(), v1)
+                Kernel.write_ptr(v2, Kernel.addr_o2cb_kset())
+                let v3: bool = v2 == Kernel.const_null()
+                if v3 { continue(15, 0) } else { continue(4, 0) }
+            }
+            4 => {
+                let v5: u64 = Kernel.offset_i8(v2, 24u64)
+                v6_ret = Kernel.call_sysfs_create_group(v5, Kernel.addr_o2cb_attr_group())
+                let v7: bool = v6_ret == 0u32
+                if v7 { continue(8, 4) } else { continue(12, 4) }
+            }
+            8 => {
+                let v9: u64 = Kernel.read_ptr(Kernel.addr_o2cb_kset())
+                v10_ret = Kernel.call_mlog_sys_init(v9)
+                let v11: bool = v10_ret == 0u32
+                if v11 { continue(15, 8) } else { continue(12, 8) }
+            }
+            12 => {
+                let t13: u32 = match prev { 4 => v6_ret, 8 => v10_ret, _ => 0 }
+                v13_ret = t13
+                let v14: u64 = Kernel.read_ptr(Kernel.addr_o2cb_kset())
+                Kernel.call_kset_unregister(v14)
+                continue(15, 12)
+            }
+            15 => {
+                let t16: u32 = match prev { 12 => v13_ret, 0 => 4294967284u32, 8 => 0u32, _ => 0 }
+                let v16: u32 = t16
+                return v16
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_version_show(v0: u64, v1: u64, v2_buf: u64) -> u64 needs { Kernel } {
+    let v4: u32 = Kernel.call_snprintf(v2_buf, 4096u64, Kernel.addr_str_3(), 5u32)
+    let v5: u64 = Kernel.op_sext_i64(v4)
+    return v5
+}
+

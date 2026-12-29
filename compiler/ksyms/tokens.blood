@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// From scripts/kallsyms.c, Copyright 2002 by Kai Germaschewski
+namespace ksyms
+
+@derive(Copy)
+priv struct Span { start: u64, end: u64 }
+priv struct Packed {
+    names: Vec<Span>
+    bytes: Vec<u8>
+    tokens: Vec<str>
+}
+
+priv fn pair(a: u8, b: u8) -> u64 { a.to_u64() | (b.to_u64() << 8) }
+
+priv fn count(mut profit: Vec<i32>, data: [u8], s: Span, delta: i32) {
+    let i = s.start + 1
+    while i < s.end {
+        profit[pair(data[i - 1], data[i])] += delta
+        i += 1
+    }
+}
+
+priv fn substitute(mut data: Vec<u8>, s: Span, key: u64, code: u8, mut profit: Vec<i32>) -> u64 {
+    let i = s.start
+    while i + 1 < s.end && pair(data[i], data[i + 1]) != key { i += 1 }
+    if i + 1 == s.end { return s.end }
+    count(mut profit, data, s, -1)
+    let out = i
+    while i < s.end {
+        if i + 1 < s.end && pair(data[i], data[i + 1]) == key {
+            data[out] = code
+            i += 2
+        } else {
+            data[out] = data[i]
+            i += 1
+        }
+        out += 1
+    }
+    count(mut profit, data, Span { start: s.start, end: out }, 1)
+    out
+}
+
+priv fn compress(rows: Vec<Symbol>) -> Packed {
+    let p = Packed { names: [], bytes: [], tokens: Vec.filled<str>(256, "") }
+    let profit = Vec.filled<i32>(65536, 0)
+    for entry in rows {
+        let start = p.bytes.len()
+        p.bytes.push(entry.kind)
+        p.bytes.push_str(entry.name)
+        let s = Span { start, end: p.bytes.len() }
+        count(mut profit, p.bytes, s, 1)
+        p.names.push(s)
+    }
+    for c in p.bytes {
+        let slot = c.to_u64()
+        if p.tokens[slot].is_empty() { p.tokens[slot].push_byte(c & 127) }
+    }
+    for step in 0..256u64 {
+        let slot = 255u64 - step
+        if !p.tokens[slot].is_empty() { continue }
+        let key: u64 = 0
+        for k in 1..65536u64 {
+            if profit[k] > profit[key] { key = k }
+        }
+        if profit[key] == 0 { break }
+        let left = p.tokens[key & 255].clone()
+        let right = p.tokens[key >> 8].clone()
+        p.tokens[slot] = "$left$right"
+        for span in mut p.names {
+            span.end = substitute(mut p.bytes, span, key, slot.to_u8(), mut profit)
+        }
+    }
+    move p
+}

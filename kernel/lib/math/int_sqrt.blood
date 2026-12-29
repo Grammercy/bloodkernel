@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: GPL-2.0
+// Copyright (C) 2013 Davidlohr Bueso <davidlohr.bueso@hp.com>
+//
+//  Based on the shift-and-subtract algorithm for computing integer
+//  square root from Guy L. Steele.
+// lib/math/int_sqrt.c
+
+namespace unit_2d7e14047d5ce14a
+
+pub const text_asm_bsr_1_0: str = "bsr $$1,$$0"
+
+extern service Kernel {
+    fn asm_bsr_1_0(a0: u64) -> u64 = "bk_asm_bsr_1_0"
+}
+
+pub const module_asm_0: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_int_sqrt: ; .asciz \x22\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad int_sqrt ; .previous"
+pub const init_unique_id_addressable_int_sqrt_2: str = "int_sqrt"
+
+@overflow(wrap)
+pub fn k_int_sqrt(v0_x: u64) -> u64 needs { Kernel } {
+    let v6_m: u64 = 0
+    let v15_x: u64 = 0
+    let v17_y: u64 = 0
+    let v18_m: u64 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: bool = v0_x < 2u64
+                if v2 { continue(20, 1) } else { continue(3, 1) }
+            }
+            3 => {
+                let v4: u64 = Kernel.asm_bsr_1_0(v0_x)
+                let v5: u64 = v4 & 18446744073709551614u64
+                v6_m = 1u64 << v5
+                continue(7, 3)
+            }
+            7 => {
+                let t8: u64 = match prev { 3 => 0u64, 7 => v17_y, _ => 0 }
+                let t9: u64 = match prev { 3 => v6_m, 7 => v18_m, _ => 0 }
+                let t10: u64 = match prev { 3 => v0_x, 7 => v15_x, _ => 0 }
+                let v8_y: u64 = t8
+                let v9_m: u64 = t9
+                let v10_x: u64 = t10
+                let v11_b: u64 = v8_y + v9_m
+                let v12_y: u64 = v8_y >> 1u64
+                let v13: bool = v10_x < v11_b
+                let v14: u64 = if v13 { 0u64 } else { v11_b }
+                v15_x = v10_x - v14
+                let v16: u64 = if v13 { 0u64 } else { v9_m }
+                v17_y = v16 + v12_y
+                v18_m = v9_m >> 2u64
+                let v19: bool = v9_m < 4u64
+                if v19 { continue(20, 7) } else { continue(7, 7) }
+            }
+            20 => {
+                let t21: u64 = match prev { 1 => v0_x, 7 => v17_y, _ => 0 }
+                let v21: u64 = t21
+                return v21
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

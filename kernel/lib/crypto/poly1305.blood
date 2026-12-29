@@ -1,0 +1,484 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Poly1305 authenticator algorithm, RFC7539
+//
+// Copyright (C) 2015 Martin Willi
+//
+// Based on public domain code by Andrew Moon and Daniel J. Bernstein.
+// lib/crypto/poly1305.c
+
+namespace unit_5ac0dbe692a6ed84
+
+pub const text_asm_anon: str = ""
+pub const text_asm_goto_1_jmp_2_l_pushsection_jump_t: str = "1:jmp $${2:l}\n\t.pushsection __jump_table,  \x22aw\x22 \n\t .balign 8 \n\t912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n.long 1b - . \n\t.long $${2:l} - . \n\t .quad  $${0:c} + $${1:c} - . \n\t.popsection \n\t"
+pub const text_asm_anon_2: str = ""
+
+extern service Kernel {
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn write_i32_2(a0: u32, a1: u64) = "bk_write_i32_2"
+    fn call_poly1305_init_x86_64(a0: u64, a1: u64) = "bk_call_poly1305_init_x86_64"
+    fn read_i32_2(a0: u64) -> u32 = "bk_read_i32_2"
+    fn asm_anon(a0: u64) -> u64 = "bk_asm_anon"
+    fn offset_16_x_i8(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_16_x_i8"
+    fn call_llvm_memcpy_p0_p0_i64(a0: u64, a1: u64, a2: u64, a3: bool) = "bk_call_llvm_memcpy_p0_p0_i64"
+    fn call_poly1305_blocks(a0: u64, a1: u64, a2: u32, a3: u32) = "bk_call_poly1305_blocks"
+    fn addr_poly1305_use_avx() -> u64 = "bk_addr_poly1305_use_avx"
+    fn asm_goto_1_jmp_2_l_pushsection_jump_t(a0: u64, a1: bool) = "bk_asm_goto_1_jmp_2_l_pushsection_jump_t"
+    fn jump_index() -> u32 = "bk_jump_index"
+    fn read_i32_3(a0: u64) -> u32 = "bk_read_i32_3"
+    fn call_irq_fpu_usable() -> bool = "bk_call_irq_fpu_usable"
+    fn write_i64(a0: u64, a1: u64) = "bk_write_i64"
+    fn call_poly1305_blocks_x86_64(a0: u64, a1: u64, a2: u64, a3: u32) = "bk_call_poly1305_blocks_x86_64"
+    fn call_llvm_umin_i32(a0: u32, a1: u32) -> u32 = "bk_call_llvm_umin_i32"
+    fn call_kernel_fpu_begin_mask(a0: u32) = "bk_call_kernel_fpu_begin_mask"
+    fn addr_poly1305_use_avx512() -> u64 = "bk_addr_poly1305_use_avx512"
+    fn call_poly1305_blocks_avx512(a0: u64, a1: u64, a2: u64, a3: u32) = "bk_call_poly1305_blocks_avx512"
+    fn addr_poly1305_use_avx2() -> u64 = "bk_addr_poly1305_use_avx2"
+    fn call_poly1305_blocks_avx2(a0: u64, a1: u64, a2: u64, a3: u32) = "bk_call_poly1305_blocks_avx2"
+    fn call_poly1305_blocks_avx(a0: u64, a1: u64, a2: u64, a3: u32) = "bk_call_poly1305_blocks_avx"
+    fn call_kernel_fpu_end() = "bk_call_kernel_fpu_end"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+    fn call_llvm_memset_p0_i64(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64"
+    fn call_poly1305_emit_x86_64(a0: u64, a1: u64, a2: u64) = "bk_call_poly1305_emit_x86_64"
+    fn call_poly1305_emit_avx(a0: u64, a1: u64, a2: u64) = "bk_call_poly1305_emit_avx"
+    fn call_llvm_memset_p0_i64_2(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64_2"
+    fn asm_anon_2(a0: u64) = "bk_asm_anon_2"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_boot_c() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_boot_c"
+    fn read_volatile_i64(a0: u64) -> u64 = "bk_read_volatile_i64"
+    fn const_null() -> u64 = "bk_const_null"
+    fn call_cpu_has_xfeatures(a0: u64, a1: u64) -> u32 = "bk_call_cpu_has_xfeatures"
+    fn call_static_key_enable(a0: u64) = "bk_call_static_key_enable"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_boot_c_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_boot_c_2"
+    fn addr_boot_cpu_data() -> u64 = "bk_addr_boot_cpu_data"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const module_asm_0: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_poly1305_init: ; .asciz \x22\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad poly1305_init ; .previous"
+pub const module_asm_1: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_poly1305_update: ; .asciz \x22\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad poly1305_update ; .previous"
+pub const module_asm_2: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_poly1305_final: ; .asciz \x22\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad poly1305_final ; .previous"
+pub const module_asm_3: str = ".section\t\x22.initcall4.init\x22, \x22a\x22\t\t"
+pub const module_asm_4: str = "__initcall__kmod_libpoly1305__409_91_poly1305_mod_init4:\t\t\t"
+pub const module_asm_5: str = ".long\tpoly1305_mod_init - .\t"
+pub const module_asm_6: str = ".previous\t\t\t\t\t"
+pub const init_unique_id_addressable_poly1305_init_404: str = "poly1305_init"
+pub const init_poly1305_update_unique_id_addressable_sck_warn_trap_405: str = "__SCK__WARN_trap"
+pub const init_poly1305_update_unique_id_addressable_sck_warn_trap_406: str = "__SCK__WARN_trap"
+pub const init_unique_id_addressable_poly1305_update_407: str = "poly1305_update"
+pub const init_unique_id_addressable_poly1305_final_408: str = "poly1305_final"
+pub const init_unique_id_addressable_poly1305_mod_init_410: str = "poly1305_mod_init"
+pub const init_unique_id_modinfo_411: str = "libpoly1305.file=lib/crypto/libpoly1305\x00"
+pub const init_unique_id_modinfo_412: str = "libpoly1305.license=GPL\x00"
+pub const init_unique_id_modinfo_413: str = "libpoly1305.description=Poly1305 authenticator algorithm\x2C RFC7539\x00"
+pub const init_poly1305_use_avx: Fill = Fill.zero
+pub const init_poly1305_use_avx512: Fill = Fill.zero
+pub const init_poly1305_use_avx2: Fill = Fill.zero
+
+@overflow(wrap)
+pub fn k_poly1305_init(v0_desc: u64, v1_key: u64) needs { Kernel } {
+    let v3: u64 = Kernel.offset_i8(v1_key, 16u64)
+    let v4: u32 = Kernel.read_i32(v3)
+    let v5: u64 = Kernel.offset_i8(v0_desc, 20u64)
+    Kernel.write_i32(v4, v5)
+    let v6: u64 = Kernel.offset_i8(v1_key, 20u64)
+    let v7: u32 = Kernel.read_i32(v6)
+    let v8: u64 = Kernel.offset_i8(v0_desc, 24u64)
+    Kernel.write_i32(v7, v8)
+    let v9: u64 = Kernel.offset_i8(v1_key, 24u64)
+    let v10: u32 = Kernel.read_i32(v9)
+    let v11: u64 = Kernel.offset_i8(v0_desc, 28u64)
+    Kernel.write_i32(v10, v11)
+    let v12: u64 = Kernel.offset_i8(v1_key, 28u64)
+    let v13: u32 = Kernel.read_i32(v12)
+    let v14: u64 = Kernel.offset_i8(v0_desc, 32u64)
+    Kernel.write_i32(v13, v14)
+    let v15: u64 = Kernel.offset_i8(v0_desc, 16u64)
+    Kernel.write_i32_2(0u32, v15)
+    let v16: u64 = Kernel.offset_i8(v0_desc, 40u64)
+    Kernel.call_poly1305_init_x86_64(v16, v1_key)
+    return
+}
+
+@overflow(wrap)
+pub fn k_poly1305_update(v0_desc: u64, v1_src: u64, v2_nbytes: u32) needs { Kernel } {
+    let v4: u64 = 0
+    let v5: u32 = 0
+    let v17_src: u64 = 0
+    let v18_nbytes: u32 = 0
+    let v22_src: u64 = 0
+    let v23_bulk_len: u32 = 0
+    let v24_nbytes: u32 = 0
+    let v29_src: u64 = 0
+    let v31_nbytes: u32 = 0
+    let v32_src: u64 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                v4 = Kernel.offset_i8(v0_desc, 16u64)
+                v5 = Kernel.read_i32_2(v4)
+                let v6: u32 = v5 + v2_nbytes
+                let v7: bool = v6 > 15u32
+                if v7 { continue(8, 3) } else { continue(30, 3) }
+            }
+            8 => {
+                let v9: bool = v5 == 0u32
+                if v9 { continue(20, 8) } else { continue(10, 8) }
+            }
+            10 => {
+                let v11_l: u32 = 16u32 - v5
+                let v12: u64 = v11_l.to_u64()
+                let v13_copy_size: u64 = Kernel.asm_anon(v12)
+                let v14: u32 = Kernel.read_i32_2(v4)
+                let v15: u64 = v14.to_u64()
+                let v16: u64 = Kernel.offset_16_x_i8(v0_desc, 0u64, v15)
+                Kernel.call_llvm_memcpy_p0_p0_i64(v16, v1_src, v13_copy_size, false)
+                v17_src = Kernel.offset_i8(v1_src, v12)
+                v18_nbytes = v2_nbytes - v11_l
+                let v19: u64 = Kernel.offset_i8(v0_desc, 40u64)
+                Kernel.call_poly1305_blocks(v19, v0_desc, 16u32, 1u32)
+                Kernel.write_i32_2(0u32, v4)
+                continue(20, 10)
+            }
+            20 => {
+                let t21: u32 = match prev { 10 => v18_nbytes, 8 => v2_nbytes, _ => 0 }
+                let t22: u64 = match prev { 10 => v17_src, 8 => v1_src, _ => 0 }
+                let v21_nbytes: u32 = t21
+                v22_src = t22
+                v23_bulk_len = v21_nbytes & 4294967280u32
+                v24_nbytes = v21_nbytes & 15u32
+                let v25: bool = v23_bulk_len == 0u32
+                if v25 { continue(30, 20) } else { continue(26, 20) }
+            }
+            26 => {
+                let v27: u64 = Kernel.offset_i8(v0_desc, 40u64)
+                Kernel.call_poly1305_blocks(v27, v22_src, v23_bulk_len, 1u32)
+                let v28: u64 = v23_bulk_len.to_u64()
+                v29_src = Kernel.offset_i8(v22_src, v28)
+                continue(30, 26)
+            }
+            30 => {
+                let t31: u32 = match prev { 3 => v2_nbytes, 26 => v24_nbytes, 20 => v24_nbytes, _ => 0 }
+                let t32: u64 = match prev { 3 => v1_src, 26 => v29_src, 20 => v22_src, _ => 0 }
+                v31_nbytes = t31
+                v32_src = t32
+                let v33: bool = v31_nbytes == 0u32
+                if v33 { continue(42, 30) } else { continue(34, 30) }
+            }
+            34 => {
+                let v35: u64 = v31_nbytes.to_u64()
+                let v36_copy_size: u64 = Kernel.asm_anon(v35)
+                let v37: u32 = Kernel.read_i32_2(v4)
+                let v38: u64 = v37.to_u64()
+                let v39: u64 = Kernel.offset_16_x_i8(v0_desc, 0u64, v38)
+                Kernel.call_llvm_memcpy_p0_p0_i64(v39, v32_src, v36_copy_size, false)
+                let v40: u32 = Kernel.read_i32_2(v4)
+                let v41: u32 = v40 + v31_nbytes
+                Kernel.write_i32_2(v41, v4)
+                continue(42, 34)
+            }
+            42 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_poly1305_blocks(v0: u64, v1_inp: u64, v2_len: u32, v3_padbit: u32) needs { Kernel } {
+    let v14: u64 = 0
+    let v73: u32 = 0
+    let v74_inp: u64 = 0
+    let v75_bytes: u32 = 0
+    let v77: u64 = 0
+    let v80: u64 = 0
+    let v82: u64 = 0
+    let v85_len: u32 = 0
+    let v86_inp: u64 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                Kernel.asm_goto_1_jmp_2_l_pushsection_jump_t(Kernel.addr_poly1305_use_avx(), true)
+                match Kernel.jump_index() {
+                    0 => continue(5, 4)
+                    _ => continue(13, 4)
+                }
+            }
+            5 => {
+                let v6: bool = v2_len < 288u32
+                if v6 { continue(7, 5) } else { continue(11, 5) }
+            }
+            7 => {
+                let v8: u64 = Kernel.offset_i8(v0, 20u64)
+                let v9: u32 = Kernel.read_i32_3(v8)
+                let v10: bool = v9 == 0u32
+                if v10 { continue(13, 7) } else { continue(11, 7) }
+            }
+            11 => {
+                let v12: bool = Kernel.call_irq_fpu_usable()
+                if v12 { continue(72, 11) } else { continue(13, 11) }
+            }
+            13 => {
+                v14 = Kernel.offset_i8(v0, 20u64)
+                let v15: u32 = Kernel.read_i32_3(v14)
+                let v16: bool = v15 == 0u32
+                if v16 { continue(70, 13) } else { continue(17, 13) }
+            }
+            17 => {
+                let v18: u32 = Kernel.read_i32_2(v0)
+                let v19: u32 = v18 >> 26u32
+                let v20: u32 = v18 & 67108863u32
+                let v21: u64 = Kernel.offset_i8(v0, 4u64)
+                let v22: u32 = Kernel.read_i32_3(v21)
+                let v23: u32 = v22 + v19
+                let v24: u32 = v23 >> 26u32
+                let v25: u32 = v23 & 67108863u32
+                let v26: u64 = Kernel.offset_i8(v0, 8u64)
+                let v27: u32 = Kernel.read_i32_2(v26)
+                let v28: u32 = v24 + v27
+                let v29: u32 = v28 >> 26u32
+                let v30: u64 = Kernel.offset_i8(v0, 12u64)
+                let v31: u32 = Kernel.read_i32_3(v30)
+                let v32: u32 = v29 + v31
+                let v33: u32 = v32 >> 26u32
+                let v34: u32 = v32 & 67108863u32
+                let v35: u64 = Kernel.offset_i8(v0, 16u64)
+                let v36: u32 = Kernel.read_i32_2(v35)
+                let v37: u32 = v33 + v36
+                let v38: u64 = v28.to_u64()
+                let v39: u64 = v38 << 52u64
+                let v40: u64 = v25.to_u64()
+                let v41: u64 = v40 << 26u64
+                let v42: u64 = v20.to_u64()
+                let v43: u64 = v41 | v42
+                let v44: u64 = v43 | v39
+                let v45: u64 = v37.to_u64()
+                let v46: u64 = v45 << 40u64
+                let v47: u64 = v34.to_u64()
+                let v48: u64 = v47 << 14u64
+                let v49: u32 = v28 >> 12u32
+                let v50: u32 = v49 & 16383u32
+                let v51: u64 = v50.to_u64()
+                let v52: u64 = v48 | v51
+                let v53: u64 = v52 | v46
+                let v54: u32 = v37 >> 24u32
+                let v55: u32 = v37 >> 26u32
+                let v56: u32 = v54 & 252u32
+                let v57: u32 = v56 + v55
+                let v58: u32 = v54 & 3u32
+                let v59: u64 = v58.to_u64()
+                let v60: u64 = v57.to_u64()
+                let v61: u64 = v44 + v60
+                Kernel.write_i64(v61, v0)
+                let v62: u64 = v61 ^ 18446744073709551615u64
+                let v63: u64 = v39 & v62
+                let v64: u64 = v63 >> 63u64
+                let v65: u64 = v53 + v64
+                Kernel.write_i64(v65, v26)
+                let v66: u64 = v65 ^ 18446744073709551615u64
+                let v67: u64 = v46 & v66
+                let v68: u64 = v67 >> 63u64
+                let v69: u64 = v68 + v59
+                Kernel.write_i64(v69, v35)
+                Kernel.write_i32(0u32, v14)
+                continue(70, 17)
+            }
+            70 => {
+                let v71: u64 = v2_len.to_u64()
+                Kernel.call_poly1305_blocks_x86_64(v0, v1_inp, v71, v3_padbit)
+                continue(88, 70)
+            }
+            72 => {
+                let t73: u32 = match prev { 83 => v85_len, 11 => v2_len, _ => 0 }
+                let t74: u64 = match prev { 83 => v86_inp, 11 => v1_inp, _ => 0 }
+                v73 = t73
+                v74_inp = t74
+                v75_bytes = Kernel.call_llvm_umin_i32(v73, 4096u32)
+                Kernel.call_kernel_fpu_begin_mask(2u32)
+                Kernel.asm_goto_1_jmp_2_l_pushsection_jump_t(Kernel.addr_poly1305_use_avx512(), true)
+                match Kernel.jump_index() {
+                    0 => continue(76, 72)
+                    _ => continue(78, 72)
+                }
+            }
+            76 => {
+                v77 = v75_bytes.to_u64()
+                Kernel.call_poly1305_blocks_avx512(v0, v74_inp, v77, v3_padbit)
+                continue(83, 76)
+            }
+            78 => {
+                Kernel.asm_goto_1_jmp_2_l_pushsection_jump_t(Kernel.addr_poly1305_use_avx2(), true)
+                match Kernel.jump_index() {
+                    0 => continue(79, 78)
+                    _ => continue(81, 78)
+                }
+            }
+            79 => {
+                v80 = v75_bytes.to_u64()
+                Kernel.call_poly1305_blocks_avx2(v0, v74_inp, v80, v3_padbit)
+                continue(83, 79)
+            }
+            81 => {
+                v82 = v75_bytes.to_u64()
+                Kernel.call_poly1305_blocks_avx(v0, v74_inp, v82, v3_padbit)
+                continue(83, 81)
+            }
+            83 => {
+                let t84: u64 = match prev { 79 => v80, 81 => v82, 76 => v77, _ => 0 }
+                let v84: u64 = t84
+                Kernel.call_kernel_fpu_end()
+                v85_len = v73 - v75_bytes
+                v86_inp = Kernel.offset_i8(v74_inp, v84)
+                let v87: bool = v85_len == 0u32
+                if v87 { continue(88, 83) } else { continue(72, 83) }
+            }
+            88 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_poly1305_final(v0_desc: u64, v1_dst: u64) needs { Kernel } {
+    let v3: u64 = 0
+    let v4: u32 = 0
+    let v17: u64 = 0
+    let v18: u64 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = Kernel.offset_i8(v0_desc, 16u64)
+                v4 = Kernel.read_i32_2(v3)
+                let v5: bool = v4 == 0u32
+                if v5 { continue(16, 2) } else { continue(6, 2) }
+            }
+            6 => {
+                let v7: u32 = v4 + 1u32
+                Kernel.write_i32_2(v7, v3)
+                let v8: u64 = v4.to_u64()
+                let v9: u64 = Kernel.offset_16_x_i8(v0_desc, 0u64, v8)
+                Kernel.write_i8(1u8, v9)
+                let v10: u32 = Kernel.read_i32_2(v3)
+                let v11: u32 = 16u32 - v10
+                let v12_fortify_size: u64 = v11.to_u64()
+                let v13: u64 = v10.to_u64()
+                let v14: u64 = Kernel.offset_i8(v0_desc, v13)
+                Kernel.call_llvm_memset_p0_i64(v14, 0u8, v12_fortify_size, false)
+                let v15: u64 = Kernel.offset_i8(v0_desc, 40u64)
+                Kernel.call_poly1305_blocks(v15, v0_desc, 16u32, 0u32)
+                continue(16, 6)
+            }
+            16 => {
+                v17 = Kernel.offset_i8(v0_desc, 40u64)
+                v18 = Kernel.offset_i8(v0_desc, 20u64)
+                Kernel.asm_goto_1_jmp_2_l_pushsection_jump_t(Kernel.addr_poly1305_use_avx(), true)
+                match Kernel.jump_index() {
+                    0 => continue(20, 16)
+                    _ => continue(19, 16)
+                }
+            }
+            19 => {
+                Kernel.call_poly1305_emit_x86_64(v17, v1_dst, v18)
+                continue(21, 19)
+            }
+            20 => {
+                Kernel.call_poly1305_emit_avx(v17, v1_dst, v18)
+                continue(21, 20)
+            }
+            21 => {
+                Kernel.call_llvm_memset_p0_i64_2(v0_desc, 0u8, 328u64, false)
+                Kernel.asm_anon_2(v0_desc)
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_poly1305_mod_init() -> u32 needs { Kernel } {
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                let v1: u64 = Kernel.read_volatile_i64(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c())
+                let v2: u64 = v1 & 268435456u64
+                let v3: bool = v2 == 0u64
+                if v3 { continue(8, 0) } else { continue(4, 0) }
+            }
+            4 => {
+                let v5: u32 = Kernel.call_cpu_has_xfeatures(6u64, Kernel.const_null())
+                let v6: bool = v5 == 0u32
+                if v6 { continue(8, 4) } else { continue(7, 4) }
+            }
+            7 => {
+                Kernel.call_static_key_enable(Kernel.addr_poly1305_use_avx())
+                continue(8, 7)
+            }
+            8 => {
+                let v9: u64 = Kernel.read_volatile_i64(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c())
+                let v10: u64 = v9 & 268435456u64
+                let v11: bool = v10 == 0u64
+                if v11 { continue(20, 8) } else { continue(12, 8) }
+            }
+            12 => {
+                let v13: u64 = Kernel.read_volatile_i64(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c_2())
+                let v14: u64 = v13 & 137438953472u64
+                let v15: bool = v14 == 0u64
+                if v15 { continue(20, 12) } else { continue(16, 12) }
+            }
+            16 => {
+                let v17: u32 = Kernel.call_cpu_has_xfeatures(6u64, Kernel.const_null())
+                let v18: bool = v17 == 0u32
+                if v18 { continue(20, 16) } else { continue(19, 16) }
+            }
+            19 => {
+                Kernel.call_static_key_enable(Kernel.addr_poly1305_use_avx2())
+                continue(20, 19)
+            }
+            20 => {
+                let v21: u64 = Kernel.read_volatile_i64(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c())
+                let v22: u64 = v21 & 268435456u64
+                let v23: bool = v22 == 0u64
+                if v23 { continue(39, 20) } else { continue(24, 20) }
+            }
+            24 => {
+                let v25: u64 = Kernel.read_volatile_i64(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c_2())
+                let v26: u64 = v25 & 137438953472u64
+                let v27: bool = v26 == 0u64
+                if v27 { continue(39, 24) } else { continue(28, 24) }
+            }
+            28 => {
+                let v29: u64 = Kernel.read_volatile_i64(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c_2())
+                let v30: u64 = v29 & 281474976710656u64
+                let v31: bool = v30 == 0u64
+                if v31 { continue(39, 28) } else { continue(32, 28) }
+            }
+            32 => {
+                let v33: u32 = Kernel.call_cpu_has_xfeatures(230u64, Kernel.const_null())
+                let v34: bool = v33 != 0u32
+                let v35: u32 = Kernel.read_i32_2(Kernel.addr_boot_cpu_data())
+                let v36: bool = v35 != 1621u32
+                let v37: bool = if v34 { v36 } else { false }
+                if v37 { continue(38, 32) } else { continue(39, 32) }
+            }
+            38 => {
+                Kernel.call_static_key_enable(Kernel.addr_poly1305_use_avx512())
+                continue(39, 38)
+            }
+            39 => {
+                return 0u32
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_poly1305_mod_exit() {
+    return
+}
+

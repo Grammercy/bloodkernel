@@ -1,0 +1,436 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2021, MediaTek Inc.
+// Copyright (c) 2021-2022, Intel Corporation.
+//
+// Authors:
+//  Haijun Liu <haijun.liu@mediatek.com>
+//  Moises Veleta <moises.veleta@intel.com>
+//  Ricardo Martinez <ricardo.martinez@linux.intel.com>
+//
+// Contributors:
+//  Amir Hanania <amir.hanania@intel.com>
+//  Andy Shevchenko <andriy.shevchenko@linux.intel.com>
+//  Eliot Lee <eliot.lee@intel.com>
+//  Sreehari Kancharla <sreehari.kancharla@intel.com>
+// drivers/net/wwan/t7xx/t7xx_cldma.c
+
+namespace unit_fb2e24f6f618b788
+
+extern service Kernel {
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn call_ioread32(a0: u64) -> u32 = "bk_call_ioread32"
+    fn call_iowrite32(a0: u32, a1: u64) = "bk_call_iowrite32"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn call_const_udelay(a0: u64) = "bk_call_const_udelay"
+}
+
+@overflow(wrap)
+pub fn k_t7xx_cldma_clear_ip_busy(v0_hw_info: u64) needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_hw_info, 16u64)
+    let v3: u64 = Kernel.read_ptr(v2)
+    let v4: u64 = Kernel.offset_i8(v3, 2228u64)
+    let v5_val: u32 = Kernel.call_ioread32(v4)
+    let v6_val: u32 = v5_val | 1u32
+    let v7: u64 = Kernel.read_ptr(v2)
+    let v8: u64 = Kernel.offset_i8(v7, 2228u64)
+    Kernel.call_iowrite32(v6_val, v8)
+    return
+}
+
+@overflow(wrap)
+pub fn k_t7xx_cldma_hw_restore(v0_hw_info: u64) needs { Kernel } {
+    let v2: u64 = 0
+    let v6_ul_cfg: u32 = 0
+    let v9_ul_cfg: u32 = 0
+    let v11_ul_cfg: u32 = 0
+    let v13_ul_cfg: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2 = Kernel.offset_i8(v0_hw_info, 16u64)
+                let v3: u64 = Kernel.read_ptr(v2)
+                let v4: u64 = Kernel.offset_i8(v3, 152u64)
+                let v5_ul_cfg: u32 = Kernel.call_ioread32(v4)
+                v6_ul_cfg = v5_ul_cfg & 4294967071u32
+                let v7: u32 = Kernel.read_i32(v0_hw_info)
+                match v7 {
+                    3 => continue(8, 1)
+                    2 => continue(10, 1)
+                    1 => continue(12, 1)
+                    _ => continue(14, 1)
+                }
+            }
+            8 => {
+                v9_ul_cfg = v6_ul_cfg | 128u32
+                continue(14, 8)
+            }
+            10 => {
+                v11_ul_cfg = v6_ul_cfg | 64u32
+                continue(14, 10)
+            }
+            12 => {
+                v13_ul_cfg = v6_ul_cfg | 32u32
+                continue(14, 12)
+            }
+            14 => {
+                let t15: u32 = match prev { 8 => v9_ul_cfg, 10 => v11_ul_cfg, 12 => v13_ul_cfg, 1 => v6_ul_cfg, _ => 0 }
+                let v15_ul_cfg: u32 = t15
+                let v16: u64 = Kernel.read_ptr(v2)
+                let v17: u64 = Kernel.offset_i8(v16, 152u64)
+                Kernel.call_iowrite32(v15_ul_cfg, v17)
+                let v18: u64 = Kernel.read_ptr(v2)
+                let v19: u64 = Kernel.offset_i8(v18, 156u64)
+                Kernel.call_iowrite32(1u32, v19)
+                let v20: u64 = Kernel.read_ptr(v2)
+                let v21: u64 = Kernel.offset_i8(v20, 1288u64)
+                Kernel.call_iowrite32(1u32, v21)
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_t7xx_cldma_hw_start_queue(v0_hw_info: u64, v1_qno: u32, v2_tx_rx: u32) needs { Kernel } {
+    let v4: bool = v2_tx_rx == 1u32
+    let v5: u64 = Kernel.offset_i8(v0_hw_info, 16u64)
+    let v6: u64 = Kernel.read_ptr(v5)
+    let v7: u64 = if v4 { 1468u64 } else { 136u64 }
+    let v8_reg: u64 = Kernel.offset_i8(v6, v7)
+    let v9: u64 = v1_qno.to_u64()
+    let v10: bool = v1_qno == 255u32
+    let v11: u64 = 1u64 << v9
+    let v12: u32 = v11.to_u32()
+    let v13_val: u32 = if v10 { 255u32 } else { v12 }
+    Kernel.call_iowrite32(v13_val, v8_reg)
+    return
+}
+
+@overflow(wrap)
+pub fn k_t7xx_cldma_hw_start(v0_hw_info: u64) needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_hw_info, 16u64)
+    let v3: u64 = Kernel.read_ptr(v2)
+    let v4: u64 = Kernel.offset_i8(v3, 2080u64)
+    Kernel.call_iowrite32(255u32, v4)
+    let v5: u64 = Kernel.offset_i8(v0_hw_info, 8u64)
+    let v6: u64 = Kernel.read_ptr(v5)
+    let v7: u64 = Kernel.offset_i8(v6, 2144u64)
+    Kernel.call_iowrite32(255u32, v7)
+    let v8: u64 = Kernel.read_ptr(v2)
+    let v9: u64 = Kernel.offset_i8(v8, 2080u64)
+    Kernel.call_iowrite32(65280u32, v9)
+    let v10: u64 = Kernel.read_ptr(v5)
+    let v11: u64 = Kernel.offset_i8(v10, 2144u64)
+    Kernel.call_iowrite32(65280u32, v11)
+    return
+}
+
+@overflow(wrap)
+pub fn k_t7xx_cldma_hw_reset(v0_ao_base: u64) needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_ao_base, 320u64)
+    let v3_val: u32 = Kernel.call_ioread32(v2)
+    let v4_val: u32 = v3_val | 262144u32
+    Kernel.call_iowrite32(v4_val, v2)
+    let v5: u64 = Kernel.offset_i8(v0_ao_base, 1840u64)
+    let v6_val: u32 = Kernel.call_ioread32(v5)
+    let v7_val: u32 = v6_val | 1048576u32
+    Kernel.call_iowrite32(v7_val, v5)
+    Kernel.call_const_udelay(4295u64)
+    let v8: u64 = Kernel.offset_i8(v0_ao_base, 1844u64)
+    let v9_val: u32 = Kernel.call_ioread32(v8)
+    let v10_val: u32 = v9_val | 1048576u32
+    Kernel.call_iowrite32(v10_val, v8)
+    let v11: u64 = Kernel.offset_i8(v0_ao_base, 324u64)
+    let v12_val: u32 = Kernel.call_ioread32(v11)
+    let v13_val: u32 = v12_val | 262144u32
+    Kernel.call_iowrite32(v13_val, v11)
+    return
+}
+
+@overflow(wrap)
+pub fn k_t7xx_cldma_tx_addr_is_set(v0_hw_info: u64, v1_qno: u32) -> bool needs { Kernel } {
+    let v3: u32 = v1_qno << 3u32
+    let v4_offset: u32 = v3 | 4u32
+    let v5: u64 = Kernel.offset_i8(v0_hw_info, 16u64)
+    let v6: u64 = Kernel.read_ptr(v5)
+    let v7: u64 = v4_offset.to_u64()
+    let v8: u64 = Kernel.offset_i8(v6, v7)
+    let v9: u32 = Kernel.call_ioread32(v8)
+    let v10: u64 = Kernel.offset_i8(v8, 4u64)
+    let v11: u32 = Kernel.call_ioread32(v10)
+    let v12: u32 = v11 | v9
+    let v13: bool = v12 != 0u32
+    return v13
+}
+
+@overflow(wrap)
+pub fn k_t7xx_cldma_hw_set_start_addr(v0_hw_info: u64, v1_qno: u32, v2_address: u64, v3_tx_rx: u32) needs { Kernel } {
+    let v5: bool = v3_tx_rx == 1u32
+    let v6: u64 = if v5 { 8u64 } else { 16u64 }
+    let v7: u64 = if v5 { 1144u64 } else { 4u64 }
+    let v8: u64 = Kernel.offset_i8(v0_hw_info, v6)
+    let v9: u64 = Kernel.read_ptr(v8)
+    let v10_reg: u64 = Kernel.offset_i8(v9, v7)
+    let v11_offset: u32 = v1_qno << 3u32
+    let v12: u64 = v11_offset.to_u64()
+    let v13: u64 = Kernel.offset_i8(v10_reg, v12)
+    let v14: u32 = v2_address.to_u32()
+    Kernel.call_iowrite32(v14, v13)
+    let v15: u64 = v2_address >> 32u64
+    let v16: u32 = v15.to_u32()
+    let v17: u64 = Kernel.offset_i8(v13, 4u64)
+    Kernel.call_iowrite32(v16, v17)
+    return
+}
+
+@overflow(wrap)
+pub fn k_t7xx_cldma_hw_resume_queue(v0_hw_info: u64, v1_qno: u32, v2_tx_rx: u32) needs { Kernel } {
+    let v4: u64 = Kernel.offset_i8(v0_hw_info, 16u64)
+    let v5_base: u64 = Kernel.read_ptr(v4)
+    let v6: bool = v2_tx_rx == 1u32
+    let v7: u64 = v1_qno.to_u64()
+    let v8: u64 = 1u64 << v7
+    let v9: u32 = v8.to_u32()
+    let v10: u64 = if v6 { 1472u64 } else { 140u64 }
+    let v11: u64 = Kernel.offset_i8(v5_base, v10)
+    Kernel.call_iowrite32(v9, v11)
+    return
+}
+
+@overflow(wrap)
+pub fn k_t7xx_cldma_hw_queue_status(v0_hw_info: u64, v1_qno: u32, v2_tx_rx: u32) -> u32 needs { Kernel } {
+    let v4: bool = v2_tx_rx == 1u32
+    let v5: u64 = if v4 { 8u64 } else { 16u64 }
+    let v6: u64 = if v4 { 1272u64 } else { 132u64 }
+    let v7: u64 = Kernel.offset_i8(v0_hw_info, v5)
+    let v8: u64 = Kernel.read_ptr(v7)
+    let v9_reg: u64 = Kernel.offset_i8(v8, v6)
+    let v10: u64 = v1_qno.to_u64()
+    let v11: u64 = 1u64 << v10
+    let v12: bool = v1_qno == 255u32
+    let v13: u32 = v11.to_u32()
+    let v14_mask: u32 = if v12 { 255u32 } else { v13 }
+    let v15_val: u32 = Kernel.call_ioread32(v9_reg)
+    let v16: u32 = v15_val & v14_mask
+    return v16
+}
+
+@overflow(wrap)
+pub fn k_t7xx_cldma_hw_tx_done(v0_hw_info: u64, v1_bitmask: u32) needs { Kernel } {
+    let v3: u64 = Kernel.offset_i8(v0_hw_info, 16u64)
+    let v4: u64 = Kernel.read_ptr(v3)
+    let v5: u64 = Kernel.offset_i8(v4, 2064u64)
+    let v6_ch_id: u32 = Kernel.call_ioread32(v5)
+    let v7_ch_id: u32 = v6_ch_id & v1_bitmask
+    let v8: u64 = Kernel.read_ptr(v3)
+    let v9: u64 = Kernel.offset_i8(v8, 2064u64)
+    Kernel.call_iowrite32(v7_ch_id, v9)
+    let v10: u64 = Kernel.read_ptr(v3)
+    let v11: u64 = Kernel.offset_i8(v10, 2064u64)
+    let v12: u32 = Kernel.call_ioread32(v11)
+    return
+}
+
+@overflow(wrap)
+pub fn k_t7xx_cldma_hw_rx_done(v0_hw_info: u64, v1_bitmask: u32) needs { Kernel } {
+    let v3: u64 = Kernel.offset_i8(v0_hw_info, 16u64)
+    let v4: u64 = Kernel.read_ptr(v3)
+    let v5: u64 = Kernel.offset_i8(v4, 2128u64)
+    let v6_ch_id: u32 = Kernel.call_ioread32(v5)
+    let v7_ch_id: u32 = v6_ch_id & v1_bitmask
+    let v8: u64 = Kernel.read_ptr(v3)
+    let v9: u64 = Kernel.offset_i8(v8, 2128u64)
+    Kernel.call_iowrite32(v7_ch_id, v9)
+    let v10: u64 = Kernel.read_ptr(v3)
+    let v11: u64 = Kernel.offset_i8(v10, 2128u64)
+    let v12: u32 = Kernel.call_ioread32(v11)
+    return
+}
+
+@overflow(wrap)
+pub fn k_t7xx_cldma_hw_int_status(v0_hw_info: u64, v1_bitmask: u32, v2_tx_rx: u32) -> u32 needs { Kernel } {
+    let v4: bool = v2_tx_rx == 1u32
+    let v5: u64 = Kernel.offset_i8(v0_hw_info, 16u64)
+    let v6: u64 = Kernel.read_ptr(v5)
+    let v7: u64 = if v4 { 2128u64 } else { 2064u64 }
+    let v8_reg: u64 = Kernel.offset_i8(v6, v7)
+    let v9_val: u32 = Kernel.call_ioread32(v8_reg)
+    let v10: u32 = v9_val & v1_bitmask
+    return v10
+}
+
+@overflow(wrap)
+pub fn k_t7xx_cldma_hw_irq_dis_txrx(v0_hw_info: u64, v1_qno: u32, v2_tx_rx: u32) needs { Kernel } {
+    let v4: bool = v2_tx_rx == 1u32
+    let v5: u64 = if v4 { 8u64 } else { 16u64 }
+    let v6: u64 = if v4 { 2152u64 } else { 2088u64 }
+    let v7: u64 = Kernel.offset_i8(v0_hw_info, v5)
+    let v8: u64 = Kernel.read_ptr(v7)
+    let v9_reg: u64 = Kernel.offset_i8(v8, v6)
+    let v10: u64 = v1_qno.to_u64()
+    let v11: bool = v1_qno == 255u32
+    let v12: u64 = 1u64 << v10
+    let v13: u32 = v12.to_u32()
+    let v14_val: u32 = if v11 { 255u32 } else { v13 }
+    Kernel.call_iowrite32(v14_val, v9_reg)
+    return
+}
+
+@overflow(wrap)
+pub fn k_t7xx_cldma_hw_irq_dis_eq(v0_hw_info: u64, v1_qno: u32, v2_tx_rx: u32) needs { Kernel } {
+    let v4: bool = v2_tx_rx == 1u32
+    let v5: u64 = if v4 { 8u64 } else { 16u64 }
+    let v6: u64 = if v4 { 2152u64 } else { 2088u64 }
+    let v7: u64 = Kernel.offset_i8(v0_hw_info, v5)
+    let v8: u64 = Kernel.read_ptr(v7)
+    let v9_reg: u64 = Kernel.offset_i8(v8, v6)
+    let v10: u64 = v1_qno.to_u64()
+    let v11: bool = v1_qno == 255u32
+    let v12: u64 = 1u64 << v10
+    let v13: u32 = v12.to_u32()
+    let v14: u32 = v13 << 8u32
+    let v15: u32 = if v11 { 65280u32 } else { v14 }
+    Kernel.call_iowrite32(v15, v9_reg)
+    return
+}
+
+@overflow(wrap)
+pub fn k_t7xx_cldma_hw_irq_en_txrx(v0_hw_info: u64, v1_qno: u32, v2_tx_rx: u32) needs { Kernel } {
+    let v4: bool = v2_tx_rx == 1u32
+    let v5: u64 = if v4 { 8u64 } else { 16u64 }
+    let v6: u64 = if v4 { 2144u64 } else { 2080u64 }
+    let v7: u64 = Kernel.offset_i8(v0_hw_info, v5)
+    let v8: u64 = Kernel.read_ptr(v7)
+    let v9_reg: u64 = Kernel.offset_i8(v8, v6)
+    let v10: u64 = v1_qno.to_u64()
+    let v11: bool = v1_qno == 255u32
+    let v12: u64 = 1u64 << v10
+    let v13: u32 = v12.to_u32()
+    let v14_val: u32 = if v11 { 255u32 } else { v13 }
+    Kernel.call_iowrite32(v14_val, v9_reg)
+    return
+}
+
+@overflow(wrap)
+pub fn k_t7xx_cldma_hw_irq_en_eq(v0_hw_info: u64, v1_qno: u32, v2_tx_rx: u32) needs { Kernel } {
+    let v4: bool = v2_tx_rx == 1u32
+    let v5: u64 = if v4 { 8u64 } else { 16u64 }
+    let v6: u64 = if v4 { 2144u64 } else { 2080u64 }
+    let v7: u64 = Kernel.offset_i8(v0_hw_info, v5)
+    let v8: u64 = Kernel.read_ptr(v7)
+    let v9_reg: u64 = Kernel.offset_i8(v8, v6)
+    let v10: u64 = v1_qno.to_u64()
+    let v11: bool = v1_qno == 255u32
+    let v12: u64 = 1u64 << v10
+    let v13: u32 = v12.to_u32()
+    let v14: u32 = v13 << 8u32
+    let v15: u32 = if v11 { 65280u32 } else { v14 }
+    Kernel.call_iowrite32(v15, v9_reg)
+    return
+}
+
+@overflow(wrap)
+pub fn k_t7xx_cldma_hw_init(v0_hw_info: u64) needs { Kernel } {
+    let v2: u64 = 0
+    let v6: u64 = 0
+    let v10_ul_cfg: u32 = 0
+    let v11_dl_cfg: u32 = 0
+    let v14_ul_cfg: u32 = 0
+    let v15_dl_cfg: u32 = 0
+    let v17_ul_cfg: u32 = 0
+    let v18_dl_cfg: u32 = 0
+    let v20_ul_cfg: u32 = 0
+    let v21_dl_cfg: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2 = Kernel.offset_i8(v0_hw_info, 16u64)
+                let v3: u64 = Kernel.read_ptr(v2)
+                let v4: u64 = Kernel.offset_i8(v3, 152u64)
+                let v5_ul_cfg: u32 = Kernel.call_ioread32(v4)
+                v6 = Kernel.offset_i8(v0_hw_info, 8u64)
+                let v7: u64 = Kernel.read_ptr(v6)
+                let v8: u64 = Kernel.offset_i8(v7, 1028u64)
+                let v9_dl_cfg: u32 = Kernel.call_ioread32(v8)
+                v10_ul_cfg = v5_ul_cfg & 4294967071u32
+                v11_dl_cfg = v9_dl_cfg & 4294960127u32
+                let v12: u32 = Kernel.read_i32(v0_hw_info)
+                match v12 {
+                    3 => continue(13, 1)
+                    2 => continue(16, 1)
+                    1 => continue(19, 1)
+                    _ => continue(22, 1)
+                }
+            }
+            13 => {
+                v14_ul_cfg = v10_ul_cfg | 128u32
+                v15_dl_cfg = v11_dl_cfg | 4096u32
+                continue(22, 13)
+            }
+            16 => {
+                v17_ul_cfg = v10_ul_cfg | 64u32
+                v18_dl_cfg = v11_dl_cfg | 2048u32
+                continue(22, 16)
+            }
+            19 => {
+                v20_ul_cfg = v10_ul_cfg | 32u32
+                v21_dl_cfg = v11_dl_cfg | 1024u32
+                continue(22, 19)
+            }
+            22 => {
+                let t23: u32 = match prev { 13 => v14_ul_cfg, 16 => v17_ul_cfg, 19 => v20_ul_cfg, 1 => v10_ul_cfg, _ => 0 }
+                let t24: u32 = match prev { 13 => v15_dl_cfg, 16 => v18_dl_cfg, 19 => v21_dl_cfg, 1 => v11_dl_cfg, _ => 0 }
+                let v23_ul_cfg: u32 = t23
+                let v24_dl_cfg: u32 = t24
+                let v25: u64 = Kernel.read_ptr(v2)
+                let v26: u64 = Kernel.offset_i8(v25, 152u64)
+                Kernel.call_iowrite32(v23_ul_cfg, v26)
+                let v27_dl_cfg: u32 = v24_dl_cfg | 4u32
+                let v28: u64 = Kernel.read_ptr(v6)
+                let v29: u64 = Kernel.offset_i8(v28, 1028u64)
+                Kernel.call_iowrite32(v27_dl_cfg, v29)
+                let v30: u64 = Kernel.read_ptr(v6)
+                let v31: u64 = Kernel.offset_i8(v30, 2400u64)
+                Kernel.call_iowrite32(0u32, v31)
+                let v32: u64 = Kernel.read_ptr(v6)
+                let v33: u64 = Kernel.offset_i8(v32, 2388u64)
+                Kernel.call_iowrite32(4u32, v33)
+                let v34: u64 = Kernel.read_ptr(v2)
+                let v35: u64 = Kernel.offset_i8(v34, 156u64)
+                Kernel.call_iowrite32(1u32, v35)
+                let v36: u64 = Kernel.read_ptr(v2)
+                let v37: u64 = Kernel.offset_i8(v36, 1288u64)
+                Kernel.call_iowrite32(1u32, v37)
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_t7xx_cldma_hw_stop_all_qs(v0_hw_info: u64, v1_tx_rx: u32) needs { Kernel } {
+    let v3: bool = v1_tx_rx == 1u32
+    let v4: u64 = Kernel.offset_i8(v0_hw_info, 16u64)
+    let v5: u64 = Kernel.read_ptr(v4)
+    let v6: u64 = if v3 { 1476u64 } else { 144u64 }
+    let v7_reg: u64 = Kernel.offset_i8(v5, v6)
+    Kernel.call_iowrite32(255u32, v7_reg)
+    return
+}
+
+@overflow(wrap)
+pub fn k_t7xx_cldma_hw_stop(v0_hw_info: u64, v1_tx_rx: u32) needs { Kernel } {
+    let v3: bool = v1_tx_rx == 1u32
+    let v4: u64 = if v3 { 8u64 } else { 16u64 }
+    let v5: u64 = if v3 { 2152u64 } else { 2088u64 }
+    let v6: u64 = Kernel.offset_i8(v0_hw_info, v4)
+    let v7: u64 = Kernel.read_ptr(v6)
+    let v8_reg: u64 = Kernel.offset_i8(v7, v5)
+    Kernel.call_iowrite32(255u32, v8_reg)
+    Kernel.call_iowrite32(65280u32, v8_reg)
+    return
+}
+

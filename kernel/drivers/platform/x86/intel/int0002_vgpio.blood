@@ -1,0 +1,408 @@
+// SPDX-License-Identifier: GPL-2.0
+// Intel INT0002 "Virtual GPIO" driver
+//
+// Copyright (C) 2017 Hans de Goede <hdegoede@redhat.com>
+//
+// Loosely based on android x86 kernel code which is:
+//
+// Copyright (c) 2014, Intel Corporation.
+//
+// Author: Dyut Kumar Sil <dyut.k.sil@intel.com>
+//
+// Some peripherals on Bay Trail and Cherry Trail platforms signal a Power
+// Management Event (PME) to the Power Management Controller (PMC) to wakeup
+// the system. When this happens software needs to clear the PME bus 0 status
+// bit in the GPE0a_STS register to avoid an IRQ storm on IRQ 9.
+//
+// This is modelled in ACPI through the INT0002 ACPI device, which is
+// called a "Virtual GPIO controller" in ACPI because it defines the event
+// handler to call when the PME triggers through _AEI and _L02 / _E02
+// methods as would be done for a real GPIO interrupt in ACPI. Note this
+// is a hack to define an AML event handler for the PME while using existing
+// ACPI mechanisms, this is not a real GPIO at all.
+//
+// This driver will bind to the INT0002 device, and register as a GPIO
+// controller, letting gpiolib-acpi call the _L02 handler as it would
+// for a real GPIO controller.
+// drivers/platform/x86/intel/int0002_vgpio.c
+
+namespace unit_ce3453b7350a785a
+
+pub const text_asm_inl_1_w_0: str = "inl $${1:w}, $$0"
+pub const text_asm_outl_0_1_w: str = "outl $$0, $${1:w}"
+
+extern service Kernel {
+    fn addr_int0002_driver() -> u64 = "bk_addr_int0002_driver"
+    fn addr_this_module() -> u64 = "bk_addr_this_module"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn call_platform_driver_register(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_platform_driver_register"
+    fn call_platform_driver_unregister(a0: u64) = "bk_call_platform_driver_unregister"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn addr_soc_intel_is_byt_byt_cpu_ids() -> u64 = "bk_addr_soc_intel_is_byt_byt_cpu_ids"
+    fn call_x86_match_cpu(a0: u64) -> u64 = "bk_call_x86_match_cpu"
+    fn const_null() -> u64 = "bk_const_null"
+    fn addr_soc_intel_is_cht_cht_cpu_ids() -> u64 = "bk_addr_soc_intel_is_cht_cht_cpu_ids"
+    fn call_platform_get_irq(a0: u64, a1: u32) -> u32 = "bk_call_platform_get_irq"
+    fn call_devm_kmalloc(a0: u64, a1: u64, a2: u32) -> u64 = "bk_call_devm_kmalloc"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn addr_str_1() -> u64 = "bk_addr_str_1"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn addr_int0002_gpio_get() -> u64 = "bk_addr_int0002_gpio_get"
+    fn addr_int0002_gpio_set() -> u64 = "bk_addr_int0002_gpio_set"
+    fn addr_int0002_gpio_direction_output() -> u64 = "bk_addr_int0002_gpio_direction_output"
+    fn write_i16(a0: u16, a1: u64) = "bk_write_i16"
+    fn addr_int0002_init_irq_valid_mask() -> u64 = "bk_addr_int0002_init_irq_valid_mask"
+    fn addr_int0002_irq() -> u64 = "bk_addr_int0002_irq"
+    fn addr_str_3() -> u64 = "bk_addr_str_3"
+    fn call_devm_request_threaded_irq(a0: u64, a1: u32, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64) -> u32 = "bk_call_devm_request_threaded_irq"
+    fn addr_str_4() -> u64 = "bk_addr_str_4"
+    fn call_dev_err(a0: u64, a1: u64, a2: u32, a3: u32) = "bk_call_dev_err"
+    fn addr_int0002_irqchip() -> u64 = "bk_addr_int0002_irqchip"
+    fn addr_handle_edge_irq() -> u64 = "bk_addr_handle_edge_irq"
+    fn call_devm_gpiochip_add_data_with_key(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u32 = "bk_call_devm_gpiochip_add_data_with_key"
+    fn addr_str_10() -> u64 = "bk_addr_str_10"
+    fn call_dev_err_2(a0: u64, a1: u64, a2: u32) = "bk_call_dev_err_2"
+    fn addr_int0002_check_wake() -> u64 = "bk_addr_int0002_check_wake"
+    fn call_acpi_register_wakeup_handler(a0: u32, a1: u64, a2: u64) -> u32 = "bk_call_acpi_register_wakeup_handler"
+    fn call_device_set_wakeup_capable(a0: u64, a1: bool) = "bk_call_device_set_wakeup_capable"
+    fn call_device_wakeup_enable(a0: u64) -> u32 = "bk_call_device_wakeup_enable"
+    fn call_device_wakeup_disable(a0: u64) = "bk_call_device_wakeup_disable"
+    fn call_acpi_unregister_wakeup_handler(a0: u64, a1: u64) = "bk_call_acpi_unregister_wakeup_handler"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn write_i64(a0: u64, a1: u64) = "bk_write_i64"
+    fn asm_inl_1_w_0(a0: u16) -> u32 = "bk_asm_inl_1_w_0"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn call_generic_handle_domain_irq_safe(a0: u64, a1: u64) -> u32 = "bk_call_generic_handle_domain_irq_safe"
+    fn call_pm_wakeup_dev_event(a0: u64, a1: u32, a2: bool) = "bk_call_pm_wakeup_dev_event"
+    fn asm_outl_0_1_w(a0: u32, a1: u16) = "bk_asm_outl_0_1_w"
+    fn call_gpiochip_disable_irq(a0: u64, a1: u32) = "bk_call_gpiochip_disable_irq"
+    fn call_gpiochip_enable_irq(a0: u64, a1: u32) = "bk_call_gpiochip_enable_irq"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn write_i32_2(a0: u32, a1: u64) = "bk_write_i32_2"
+    fn addr_pm_suspend_global_flags() -> u64 = "bk_addr_pm_suspend_global_flags"
+    fn read_i32_2(a0: u64) -> u32 = "bk_read_i32_2"
+    fn call_irq_set_irq_wake(a0: u32, a1: u32) -> u32 = "bk_call_irq_set_irq_wake"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_mod_device_table_kmod_intel_int0002_vgpio_acpi_int0002_acpi_ids: (str, u64, u32, u32, Fill) = ("INT0002\x00\x00\x00\x00\x00\x00\x00\x00\x00", 0, 0, 0, Fill.zero)
+pub const init_unique_id_addressable_init_module_520: str = "init_module"
+pub const init_unique_id_addressable_cleanup_module_521: str = "cleanup_module"
+pub const init_unique_id_modinfo_522: str = "author=Hans de Goede <hdegoede@redhat.com>\x00"
+pub const init_unique_id_modinfo_523: str = "description=Intel INT0002 Virtual GPIO driver\x00"
+pub const init_unique_id_modinfo_524: str = "license=GPL v2\x00"
+pub const init_str: str = "intel_int0002_vgpio\x00"
+pub const init_str_1: str = "INT0002 Virtual GPIO\x00"
+pub const init_int0002_pm_ops: (u64, u64, str, str, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64) = (0, 0, "int0002_suspend", "int0002_resume", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+pub const init_int0002_driver: (str, str, u64, u64, u64, str, u64, u64, u64, u8, Fill, u32, u64, str, u64, u64, u64, u64, u64, u64, u64, u64, str, u64, u64, Fill, u64, u8, u8, Fill) = ("int0002_probe", "int0002_remove", 0, 0, 0, ".str.1", 0, 0, 0, 0, Fill.zero, 0, 0, "__mod_device_table__kmod_intel_int0002_vgpio__acpi__int0002_acpi_ids", 0, 0, 0, 0, 0, 0, 0, 0, "int0002_pm_ops", 0, 0, Fill.zero, 0, 0, 0, Fill.zero)
+pub const init_str_3: str = "INT0002\x00"
+pub const init_int0002_probe_entry: (str, str, str, u32, str, str) = (".str.4", ".str.5", ".str.6", 212, ".str.7", ".str.8")
+pub const init_str_4: str = "Error requesting IRQ %d: %d\x0A\x00"
+pub const init_str_5: str = "int0002_probe\x00"
+pub const init_str_6: str = "drivers/platform/x86/intel/int0002_vgpio.c\x00"
+pub const init_str_7: str = "\x013\x00"
+pub const init_str_8: str = "%s %s: \x00"
+pub const init_int0002_probe_entry_ptr: str = "int0002_probe._entry"
+pub fn init_int0002_irqchip() -> (str, u64, u64, u64, u64, str, str, u64, str, u64, u64, u64, u64, u64, str, u64, u64, u64, u64, u64, u64, u64, str, str, u64, u64, u64, u64, u64, u64, u64, u64) { (".str.1", 0, 0, 0, 0, "int0002_irq_ack", "int0002_irq_mask", 0, "int0002_irq_unmask", 0, 0, 0, 0, 0, "int0002_irq_set_wake", 0, 0, 0, 0, 0, 0, 0, "gpiochip_irq_reqres", "gpiochip_irq_relres", 0, 0, 0, 0, 0, 0, 0, 0) }
+pub fn init_int0002_irqchip_at_32() -> Vec<u64> { [0, 0, 2048] }
+pub const init_int0002_probe_entry_9: (str, str, str, u32, str, str) = (".str.10", ".str.5", ".str.6", 227, ".str.7", ".str.8")
+pub const init_str_10: str = "Error adding gpio chip: %d\x0A\x00"
+pub const init_int0002_probe_entry_ptr_11: str = "int0002_probe._entry.9"
+pub const init_soc_intel_is_byt_byt_cpu_ids: (u16, u16, u16, u16, u16, u16, u8, u8, Fill, u64, Fill) = (0, 6, 55, 0, 0, 1, 0, 0, Fill.zero, 0, Fill.zero)
+pub const init_soc_intel_is_cht_cht_cpu_ids: (u16, u16, u16, u16, u16, u16, u8, u8, Fill, u64, Fill) = (0, 6, 76, 0, 0, 1, 0, 0, Fill.zero, 0, Fill.zero)
+
+@overflow(wrap)
+pub fn k_init_module() -> u32 needs { Kernel } {
+    let v1: u32 = Kernel.call_platform_driver_register(Kernel.addr_int0002_driver(), Kernel.addr_this_module(), Kernel.addr_str())
+    return v1
+}
+
+@overflow(wrap)
+pub fn k_cleanup_module() needs { Kernel } {
+    Kernel.call_platform_driver_unregister(Kernel.addr_int0002_driver())
+    return
+}
+
+@overflow(wrap)
+pub fn k_int0002_probe(v0_pdev: u64) -> u32 needs { Kernel } {
+    let v2_dev: u64 = 0
+    let v9_irq: u32 = 0
+    let v12: u64 = 0
+    let v25_ret: u32 = 0
+    let v35_ret: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2_dev = Kernel.offset_i8(v0_pdev, 16u64)
+                let v3: u64 = Kernel.call_x86_match_cpu(Kernel.addr_soc_intel_is_byt_byt_cpu_ids())
+                let v4: bool = v3 == Kernel.const_null()
+                if v4 { continue(5, 1) } else { continue(8, 1) }
+            }
+            5 => {
+                let v6: u64 = Kernel.call_x86_match_cpu(Kernel.addr_soc_intel_is_cht_cht_cpu_ids())
+                let v7: bool = v6 == Kernel.const_null()
+                if v7 { continue(42, 5) } else { continue(8, 5) }
+            }
+            8 => {
+                v9_irq = Kernel.call_platform_get_irq(v0_pdev, 0u32)
+                let v10: bool = v9_irq.to_i32() < 0u32.to_i32()
+                if v10 { continue(42, 8) } else { continue(11, 8) }
+            }
+            11 => {
+                v12 = Kernel.call_devm_kmalloc(v2_dev, 488u64, 3520u32)
+                let v13: bool = v12 == Kernel.const_null()
+                if v13 { continue(42, 11) } else { continue(14, 11) }
+            }
+            14 => {
+                let v15: u64 = Kernel.offset_i8(v12, 480u64)
+                Kernel.write_i32(v9_irq, v15)
+                Kernel.write_ptr(Kernel.addr_str_1(), v12)
+                let v16: u64 = Kernel.offset_i8(v12, 16u64)
+                Kernel.write_ptr(v2_dev, v16)
+                let v17: u64 = Kernel.offset_i8(v12, 32u64)
+                Kernel.write_ptr(Kernel.addr_this_module(), v17)
+                let v18: u64 = Kernel.offset_i8(v12, 80u64)
+                Kernel.write_ptr(Kernel.addr_int0002_gpio_get(), v18)
+                let v19: u64 = Kernel.offset_i8(v12, 96u64)
+                Kernel.write_ptr(Kernel.addr_int0002_gpio_set(), v19)
+                let v20: u64 = Kernel.offset_i8(v12, 64u64)
+                Kernel.write_ptr(Kernel.addr_int0002_gpio_get(), v20)
+                let v21: u64 = Kernel.offset_i8(v12, 72u64)
+                Kernel.write_ptr(Kernel.addr_int0002_gpio_direction_output(), v21)
+                let v22: u64 = Kernel.offset_i8(v12, 168u64)
+                Kernel.write_i32(4294967295u32, v22)
+                let v23: u64 = Kernel.offset_i8(v12, 172u64)
+                Kernel.write_i16(3u16, v23)
+                let v24: u64 = Kernel.offset_i8(v12, 424u64)
+                Kernel.write_ptr(Kernel.addr_int0002_init_irq_valid_mask(), v24)
+                v25_ret = Kernel.call_devm_request_threaded_irq(v2_dev, v9_irq, Kernel.addr_int0002_irq(), Kernel.const_null(), 2097280u64, Kernel.addr_str_3(), v12)
+                let v26: bool = v25_ret == 0u32
+                if v26 { continue(28, 14) } else { continue(27, 14) }
+            }
+            27 => {
+                Kernel.call_dev_err(v2_dev, Kernel.addr_str_4(), v9_irq, v25_ret)
+                continue(42, 27)
+            }
+            28 => {
+                let v29_girq: u64 = Kernel.offset_i8(v12, 192u64)
+                Kernel.write_ptr(Kernel.addr_int0002_irqchip(), v29_girq)
+                let v30: u64 = Kernel.offset_i8(v12, 368u64)
+                Kernel.write_ptr(Kernel.const_null(), v30)
+                let v31: u64 = Kernel.offset_i8(v12, 384u64)
+                Kernel.write_i32(0u32, v31)
+                let v32: u64 = Kernel.offset_i8(v12, 392u64)
+                Kernel.write_ptr(Kernel.const_null(), v32)
+                let v33: u64 = Kernel.offset_i8(v12, 344u64)
+                Kernel.write_i32(0u32, v33)
+                let v34: u64 = Kernel.offset_i8(v12, 336u64)
+                Kernel.write_ptr(Kernel.addr_handle_edge_irq(), v34)
+                v35_ret = Kernel.call_devm_gpiochip_add_data_with_key(v2_dev, v12, Kernel.const_null(), Kernel.const_null(), Kernel.const_null())
+                let v36: bool = v35_ret == 0u32
+                if v36 { continue(38, 28) } else { continue(37, 28) }
+            }
+            37 => {
+                Kernel.call_dev_err_2(v2_dev, Kernel.addr_str_10(), v35_ret)
+                continue(42, 37)
+            }
+            38 => {
+                let v39: u32 = Kernel.call_acpi_register_wakeup_handler(v9_irq, Kernel.addr_int0002_check_wake(), Kernel.const_null())
+                Kernel.call_device_set_wakeup_capable(v2_dev, true)
+                let v40: u32 = Kernel.call_device_wakeup_enable(v2_dev)
+                let v41: u64 = Kernel.offset_i8(v0_pdev, 136u64)
+                Kernel.write_ptr(v12, v41)
+                continue(42, 38)
+            }
+            42 => {
+                let t43: u32 = match prev { 27 => v25_ret, 37 => v35_ret, 38 => 0u32, 5 => 4294967277u32, 8 => v9_irq, 11 => 4294967284u32, _ => 0 }
+                let v43: u32 = t43
+                return v43
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_int0002_remove(v0_pdev: u64) needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_pdev, 16u64)
+    Kernel.call_device_wakeup_disable(v2)
+    Kernel.call_device_set_wakeup_capable(v2, false)
+    Kernel.call_acpi_unregister_wakeup_handler(Kernel.addr_int0002_check_wake(), Kernel.const_null())
+    return
+}
+
+@overflow(wrap)
+pub fn k_int0002_gpio_get(v0: u64, v1: u32) -> u32 {
+    return 0u32
+}
+
+@overflow(wrap)
+pub fn k_int0002_gpio_set(v0: u64, v1: u32, v2: u32) -> u32 {
+    return 0u32
+}
+
+@overflow(wrap)
+pub fn k_int0002_gpio_direction_output(v0: u64, v1: u32, v2: u32) -> u32 {
+    return 0u32
+}
+
+@overflow(wrap)
+pub fn k_int0002_init_irq_valid_mask(v0: u64, v1_valid_mask: u64, v2: u32) needs { Kernel } {
+    let v4: u64 = Kernel.read_i64(v1_valid_mask)
+    let v5: u64 = v4 & 18446744073709551612u64
+    Kernel.write_i64(v5, v1_valid_mask)
+    return
+}
+
+@overflow(wrap)
+pub fn k_int0002_irq(v0: u32, v1: u64) -> u32 needs { Kernel } {
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3_gpe_sts_reg: u32 = Kernel.asm_inl_1_w_0(1056u16)
+                let v4: u32 = v3_gpe_sts_reg & 8192u32
+                let v5: bool = v4 == 0u32
+                if v5 { continue(12, 2) } else { continue(6, 2) }
+            }
+            6 => {
+                let v7: u64 = Kernel.offset_i8(v1, 200u64)
+                let v8: u64 = Kernel.read_ptr(v7)
+                let v9: u32 = Kernel.call_generic_handle_domain_irq_safe(v8, 2u64)
+                let v10: u64 = Kernel.offset_i8(v1, 16u64)
+                let v11: u64 = Kernel.read_ptr(v10)
+                Kernel.call_pm_wakeup_dev_event(v11, 0u32, true)
+                continue(12, 6)
+            }
+            12 => {
+                let t13: u32 = match prev { 6 => 1u32, 2 => 0u32, _ => 0 }
+                let v13: u32 = t13
+                return v13
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_int0002_check_wake(v0: u64) -> bool needs { Kernel } {
+    let v2_gpe_sts_reg: u32 = Kernel.asm_inl_1_w_0(1056u16)
+    let v3: u32 = v2_gpe_sts_reg & 8192u32
+    let v4: bool = v3 != 0u32
+    return v4
+}
+
+@overflow(wrap)
+pub fn k_int0002_irq_ack(v0: u64) needs { Kernel } {
+    Kernel.asm_outl_0_1_w(8192u32, 1056u16)
+    return
+}
+
+@overflow(wrap)
+pub fn k_int0002_irq_mask(v0_data: u64) needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_data, 48u64)
+    let v3_gc: u64 = Kernel.read_ptr(v2)
+    let v4: u64 = Kernel.offset_i8(v0_data, 8u64)
+    let v5_hwirq: u64 = Kernel.read_i64(v4)
+    let v6_gpe_en_reg: u32 = Kernel.asm_inl_1_w_0(1064u16)
+    let v7_gpe_en_reg: u32 = v6_gpe_en_reg & 4294959103u32
+    Kernel.asm_outl_0_1_w(v7_gpe_en_reg, 1064u16)
+    let v8: u32 = v5_hwirq.to_u32()
+    Kernel.call_gpiochip_disable_irq(v3_gc, v8)
+    return
+}
+
+@overflow(wrap)
+pub fn k_int0002_irq_unmask(v0_data: u64) needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_data, 48u64)
+    let v3_gc: u64 = Kernel.read_ptr(v2)
+    let v4: u64 = Kernel.offset_i8(v0_data, 8u64)
+    let v5_hwirq: u64 = Kernel.read_i64(v4)
+    let v6: u32 = v5_hwirq.to_u32()
+    Kernel.call_gpiochip_enable_irq(v3_gc, v6)
+    let v7_gpe_en_reg: u32 = Kernel.asm_inl_1_w_0(1064u16)
+    let v8_gpe_en_reg: u32 = v7_gpe_en_reg | 8192u32
+    Kernel.asm_outl_0_1_w(v8_gpe_en_reg, 1064u16)
+    return
+}
+
+@overflow(wrap)
+pub fn k_int0002_irq_set_wake(v0_data: u64, v1_on: u32) -> u32 needs { Kernel } {
+    let v3: u64 = Kernel.offset_i8(v0_data, 48u64)
+    let v4: u64 = Kernel.read_ptr(v3)
+    let v5: bool = v1_on == 0u32
+    let v6: u64 = Kernel.offset_i8(v4, 484u64)
+    let v7: u32 = Kernel.read_i32(v6)
+    let v8: u32 = if v5 { 4294967295u32 } else { 1u32 }
+    let v9: u32 = v7 + v8
+    Kernel.write_i32_2(v9, v6)
+    return 0u32
+}
+
+@overflow(wrap)
+pub fn k_int0002_suspend(v0_dev: u64) -> u32 needs { Kernel } {
+    let v3_int0002: u64 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.offset_i8(v0_dev, 120u64)
+                v3_int0002 = Kernel.read_ptr(v2)
+                let v4: u32 = Kernel.read_i32(Kernel.addr_pm_suspend_global_flags())
+                let v5: u32 = v4 & 1u32
+                let v6: bool = v5 == 0u32
+                if v6 { continue(7, 1) } else { continue(15, 1) }
+            }
+            7 => {
+                let v8: u64 = Kernel.offset_i8(v3_int0002, 484u64)
+                let v9: u32 = Kernel.read_i32(v8)
+                let v10: bool = v9 == 0u32
+                if v10 { continue(15, 7) } else { continue(11, 7) }
+            }
+            11 => {
+                let v12: u64 = Kernel.offset_i8(v3_int0002, 480u64)
+                let v13: u32 = Kernel.read_i32_2(v12)
+                let v14: u32 = Kernel.call_irq_set_irq_wake(v13, 1u32)
+                continue(15, 11)
+            }
+            15 => {
+                return 0u32
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_int0002_resume(v0_dev: u64) -> u32 needs { Kernel } {
+    let v3_int0002: u64 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.offset_i8(v0_dev, 120u64)
+                v3_int0002 = Kernel.read_ptr(v2)
+                let v4: u32 = Kernel.read_i32(Kernel.addr_pm_suspend_global_flags())
+                let v5: u32 = v4 & 1u32
+                let v6: bool = v5 == 0u32
+                if v6 { continue(7, 1) } else { continue(15, 1) }
+            }
+            7 => {
+                let v8: u64 = Kernel.offset_i8(v3_int0002, 484u64)
+                let v9: u32 = Kernel.read_i32(v8)
+                let v10: bool = v9 == 0u32
+                if v10 { continue(15, 7) } else { continue(11, 7) }
+            }
+            11 => {
+                let v12: u64 = Kernel.offset_i8(v3_int0002, 480u64)
+                let v13: u32 = Kernel.read_i32_2(v12)
+                let v14: u32 = Kernel.call_irq_set_irq_wake(v13, 0u32)
+                continue(15, 11)
+            }
+            15 => {
+                return 0u32
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

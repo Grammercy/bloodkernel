@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// bebob_yamaha.c - a part of driver for BeBoB based devices
+//
+// Copyright (c) 2013-2014 Takashi Sakamoto
+// sound/firewire/bebob/bebob_yamaha_terratec.c
+
+namespace unit_5707b49bb203471c
+
+extern service Kernel {
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn call_avc_audio_get_selector(a0: u64, a1: u32, a2: u32, a3: u64) -> u32 = "bk_call_avc_audio_get_selector"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub fn init_rate_spec() -> Vec<str> { ["snd_bebob_stream_get_rate", "snd_bebob_stream_set_rate"] }
+pub const init_yamaha_terratec_spec: (str, str, u64) = ("clock_spec", "rate_spec", 0)
+pub fn init_clk_src_types() -> Vec<u32> { [0, 1] }
+pub const init_clock_spec: (u32, Fill, u64, str, str) = (2, Fill.zero, 0, "clk_src_types", "clk_src_get")
+
+@overflow(wrap)
+pub fn k_clk_src_get(v0_bebob: u64, v1_id: u64) -> u32 needs { Kernel } {
+    let v5_err: u32 = 0
+    let v10: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3: u64 = Kernel.offset_i8(v0_bebob, 8u64)
+                let v4: u64 = Kernel.read_ptr(v3)
+                v5_err = Kernel.call_avc_audio_get_selector(v4, 0u32, 4u32, v1_id)
+                let v6: bool = v5_err.to_i32() < 0u32.to_i32()
+                if v6 { continue(11, 2) } else { continue(7, 2) }
+            }
+            7 => {
+                let v8: u32 = Kernel.read_i32(v1_id)
+                let v9: bool = v8 > 1u32
+                v10 = if v9 { 4294967291u32 } else { 0u32 }
+                continue(11, 7)
+            }
+            11 => {
+                let t12: u32 = match prev { 2 => v5_err, 7 => v10, _ => 0 }
+                let v12: u32 = t12
+                return v12
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

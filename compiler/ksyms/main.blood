@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// From scripts/kallsyms.c, Copyright 2002 by Kai Germaschewski
+namespace ksyms
+
+priv fn label(mut out: str, name: str) {
+    out.push(".globl kallsyms_$name\n\t.balign 4\nkallsyms_$name:\n")
+}
+
+priv fn size(mut out: str, name: str) {
+    out.push(".size kallsyms_$name, . - kallsyms_$name\n\n")
+}
+
+priv fn comment(mut out: str, row: Symbol) {
+    out.push("\t/* ")
+    out.push_byte(row.kind & 127)
+    out.push(row.name)
+    out.push(" */\n")
+}
+
+priv fn hex_table() -> Vec<str> {
+    let digits = "0123456789abcdef"
+    let table: Vec<str> = []
+    for i in 0..256u64 {
+        let text = "0x"
+        text.push_byte(digits.byte(i >> 4) & 127)
+        text.push_byte(digits.byte(i & 15) & 127)
+        table.push(move text)
+    }
+    move table
+}
+
+priv fn write_names(mut out: str, rows: Vec<Symbol>, p: Packed, hex: Vec<str>) {
+    label(mut out, "names")
+    let markers: Vec<u64> = []
+    let used: u64 = 0
+    for i in 0..rows.len() {
+        if (i & 255) == 0 { markers.push(used) }
+        let s = p.names[i]
+        let n = s.end - s.start
+        out.push("\t.byte ")
+        if n < 128 {
+            out.push(hex[n])
+            used += 1
+        } else {
+            out.push(hex[128 | (n & 127)])
+            out.push(", ")
+            out.push(hex[n >> 7])
+            used += 2
+        }
+        for j in s.start..s.end {
+            out.push(", ")
+            out.push(hex[p.bytes[j].to_u64()])
+        }
+        used += n
+        comment(mut out, rows[i])
+    }
+    size(mut out, "names")
+    label(mut out, "markers")
+    for marker in markers { out.push("\t.long\t$marker\n") }
+    size(mut out, "markers")
+    label(mut out, "token_table")
+    let indices: Vec<u64> = []
+    used = 0
+    for token in p.tokens {
+        indices.push(used)
+        out.push("\t.asciz\t\"$token\"\n")
+        used += token.len() + 1
+    }
+    size(mut out, "token_table")
+    label(mut out, "token_index")
+    for pos in indices { out.push("\t.short\t$pos\n") }
+    out.push("\n")
+}
+
+priv fn render(map: Symbols) -> str fails { BadMap } {
+    let pool = compress(map.rows)
+    let hex = hex_table()
+    let out = std.text.with_capacity(8192 + 240 * map.rows.len())
+    out.push("\t.section .rodata, \"a\"\n")
+    label(mut out, "num_syms")
+    out.push("\t.long\t${map.rows.len()}\n\n")
+    write_names(mut out, map.rows, pool, hex)
+    label(mut out, "offsets")
+    let order: Vec<u64> = []
+    for i in 0..map.rows.len() {
+        let delta = offset(map.rows[i].addr, map.base)?
+        out.push("\t.long\t_text - . + ($delta)")
+        comment(mut out, map.rows[i])
+        order.push(i)
+    }
+    size(mut out, "offsets")
+    label(mut out, "seqs_of_names")
+    order.sort_by(|a: u64, b: u64| -> std.Ordering {
+        map.rows[a].name.cmp(map.rows[b].name)
+            .then(map.rows[a].addr.value.cmp(map.rows[b].addr.value)).then(a.cmp(b))
+    })
+    for seq in order {
+        out.push("\t.byte ${hex[seq >> 16]}, ${hex[(seq >> 8) & 255]}, ${hex[seq & 255]}")
+        comment(mut out, map.rows[seq])
+    }
+    out.push("\n")
+    move out
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        if args.len() != 1 {
+            std.sys.Stdio.eprintln("usage: ksyms System.map")
+            return 2
+        }
+        try {
+            let map = read_map(std.sys.Fs.read_text(args[0])?)?
+            let result = render(map)?
+            std.sys.Stdio.write_out(std.bytes.of_str(result))?
+            0
+        } catch {
+            BadMap { detail } => { std.sys.Stdio.eprintln("invalid symbol map entry $detail"); 1 }
+            std.sys.IoError { kind, path } => { std.sys.Stdio.eprintln("$path: ${std.sys.IoKind.message(kind)}"); 1 }
+            std.Malformed { .. } => { std.sys.Stdio.eprintln("invalid symbol encoding"); 1 }
+        }
+    }
+}

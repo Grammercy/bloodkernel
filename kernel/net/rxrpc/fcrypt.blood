@@ -1,0 +1,1183 @@
+// FCrypt encryption algorithm
+//
+// Copyright (C) 2006 Red Hat, Inc. All Rights Reserved.
+// Written by David Howells (dhowells@redhat.com)
+//
+// This program is free software; you can redistribute it and/or
+// modify it under the terms of the GNU General Public License
+// as published by the Free Software Foundation; either version
+// 2 of the License, or (at your option) any later version.
+//
+// Based on code:
+//
+// Copyright (c) 1995 - 2000 Kungliga Tekniska Högskolan
+// (Royal Institute of Technology, Stockholm, Sweden).
+// All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions
+// are met:
+//
+// 1. Redistributions of source code must retain the above copyright
+//    notice, this list of conditions and the following disclaimer.
+//
+// 2. Redistributions in binary form must reproduce the above copyright
+//    notice, this list of conditions and the following disclaimer in the
+//    documentation and/or other materials provided with the distribution.
+//
+// 3. Neither the name of the Institute nor the names of its contributors
+//    may be used to endorse or promote products derived from this software
+//    without specific prior written permission.
+//
+// THIS SOFTWARE IS PROVIDED BY THE INSTITUTE AND CONTRIBUTORS ``AS IS'' AND
+// ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+// IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+// ARE DISCLAIMED.  IN NO EVENT SHALL THE INSTITUTE OR CONTRIBUTORS BE LIABLE
+// FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+// DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+// OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+// HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+// LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+// OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+// SUCH DAMAGE.
+// net/rxrpc/fcrypt.c
+
+namespace unit_4b751b20d9abe666
+
+extern service Kernel {
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn call_llvm_bswap_i32(a0: u32) -> u32 = "bk_call_llvm_bswap_i32"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn addr_sbox0() -> u64 = "bk_addr_sbox0"
+    fn offset_256_x_i32(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_256_x_i32"
+    fn addr_sbox1() -> u64 = "bk_addr_sbox1"
+    fn addr_sbox2() -> u64 = "bk_addr_sbox2"
+    fn addr_sbox3() -> u64 = "bk_addr_sbox3"
+    fn write_i64(a0: u64, a1: u64) = "bk_write_i64"
+}
+
+pub fn init_sbox0() -> Vec<u32> { [1342636032, 4160946176, 2416246784, 537067520, 3892576256, 2147811328, 3355836416, 2281701376, 1745223680, 805568512, 805568512, 2281963520, 1342177280, 2416246784, 2550398976, 805306368, 1879048192, 805306368, 2416312320, 671285248, 2550333440, 671481856, 1073807360, 196608, 2416377856, 65536, 2818899968, 3221291008, 4026728448, 3490054144, 4161011712, 403111936, 2416312320, 2013659136, 537264128, 3758161920, 134414336, 4161208320, 1342308352] }
+pub fn init_sbox0_at_39() -> Vec<u32> { [1342308352, 2818637824, 1610940416, 1342504960, 4160880640, 1476460544, 3624206336, 3758424064, 2550267904, 1879179264, 3892576256, 3221422080, 402980864, 3758489600, 1207959552, 2415984640, 2147483648, 805699584, 2013462528, 805502976, 2953183232, 1476722688, 1208287232, 2013593600, 3892772864, 3623944192, 2818834432, 1074200576, 2684420096, 3489923072, 134479872, 2416115712, 262144, 3758358528, 2550595584, 1611071488, 3490054144, 4161011712, 805371904, 2952986624, 2818572288, 4026597376, 2818703360, 1744961536, 4026925056, 537133056, 1879506944, 1745158144, 939917312, 2282160128, 1476591616, 3892379648, 2550530048, 536870912, 1208090624, 1342504960, 536936448, 1476395008, 1342439424, 402915328, 3489988608, 3490119680, 671350784, 327680, 1074069504, 2282029056, 2684747776, 134217728, 3221618688, 2147680256, 537067520, 2147942400, 2281832448, 2416312320, 403046400, 939851776, 2818768896, 1610874880, 671416320, 537067520, 2013724672, 2147483648, 1879179264, 3087335424, 805699584, 134414336, 402653184, 1476853760, 537001984, 3892379648, 671547392, 2550464512, 3624009728, 1879375872, 2818965504, 1745158144, 3892314112, 3490119680, 3489792000, 4026531840, 2550202368, 1476722688, 2550398976, 268763136, 3087335424, 939982848, 1074069504, 671219712, 537198592, 1745223680, 1208025088, 402849792, 537001984, 2953117696, 1208156160, 4026728448, 1879113728, 268632064, 402653184, 1074135040, 458752, 3087007744, 3624206336, 939917312, 2550595584, 4160815104, 2952855552, 3489988608] }
+pub fn init_sbox0_at_167() -> Vec<u32> { [2281897984, 1879310336, 3087269888, 671285248, 196608, 1208156160, 2953117696, 2953248768, 805765120, 1879244800, 458752, 134479872, 3355574272, 1074200576, 2013593600, 3892707328, 2818834432, 268500992, 3355705344, 3892772864, 402849792, 3355443200, 2684551168, 134414336, 2282029056, 2953117696, 3624009728, 1879375872, 2684485632, 2550464512, 2147680256, 4161208320, 805699584, 3623944192, 4026597376, 134610944, 3087400960, 134676480, 1879048192, 2952986624, 671547392, 2952855552, 2013396992, 3355574272, 939917312, 1073741824, 1879244800, 268697600, 805634048, 2550398976, 537264128, 1342504960, 805371904, 1208090624, 458752, 134283264, 537067520, 939524096, 4161011712, 537067520, 134479872, 3758358528, 4161077248, 3355901952, 2282094592, 402784256, 3221684224, 2953117696, 3355770880, 2282160128, 536936448, 2818768896, 402653184, 537329664, 2147811328, 3355705344, 805437440, 3892379648, 2819031040, 2282094592, 3355508736, 2416115712, 2415919104, 2953248768, 3489988608, 1610612736, 1744830464, 268566528, 1879113728] }
+pub fn init_sbox1() -> Vec<u32> { [50331832, 160, 83886128, 117440752, 83886224, 33554672, 67108960, 16777456, 50331704, 50331744, 83886088, 104, 100663312, 83886096, 100663304, 67108904, 50331744, 50331864, 50331704, 100663344, 16777240, 117440536, 117440656, 67108936, 33554560, 67109088, 24, 83886264, 50331800, 117440560, 117440520, 16777416, 16777352, 16777312, 16777272, 67109112, 83886120, 50331720, 33554464, 100663472, 16777240, 67108888, 67109056, 50331880, 16777440, 83886240, 16777320, 67109064, 224, 248, 67108960, 16777216, 24, 50331872, 33554680, 83886184, 117440672, 117440720, 67109032, 100663376, 50331824, 33554464, 100663400, 83886256, 83886272, 83886088] }
+pub fn init_sbox1_at_66() -> Vec<u32> { [83886088, 83886320, 67109104, 33554592, 67108984, 88, 176, 50331808, 16777352, 67108944, 16777240, 184, 32, 117440720, 50331848, 67108896, 83886216, 117440680, 152, 83886168, 83886248, 16777328, 83886160, 96, 50331648, 50331736, 33554648, 100663328, 33554520, 83886304, 117440528, 83886200, 33554472, 50331800, 117440720, 100663368, 33554504, 100663400, 0, 67109008, 50331880, 67109048, 50331856, 192, 50331648, 16777448, 100663416, 33554648, 100663536, 100663344, 117440528, 117440560, 83886296, 67108952, 48, 100663504, 64, 168, 216, 67108928, 50331728, 184, 67108936, 100663424, 83886152, 100663304, 100663368, 50331776, 50331736, 117440552, 33554456, 117440672, 50331712, 100663360, 100663448, 67108896, 16777280, 80, 33554576, 50331696, 83886104, 100663376, 117440656, 117440536, 50331896, 50331856, 16777352, 117440696, 67108928, 67109024, 33554672, 67109088, 50331672, 100663464, 16777248, 50331696, 117440736, 83886232, 33554616, 16777256, 83886320, 67108936, 33554464, 100663328, 117440512, 67108984, 16777240, 16777440, 144, 33554576, 117440680, 240, 117440672, 100663384, 192, 16777368, 248, 117440704, 50331720, 128, 67109096, 100663448, 117440696, 16777280, 117440704, 16777344, 40, 33554672] }
+pub fn init_sbox1_at_194() -> Vec<u32> { [16777360, 100663296, 100663464, 200, 83886312, 33554472, 67108952, 33554648, 117440744, 83886304, 117440528, 33554656, 83886152, 67109040, 117440632, 50331776, 100663416, 100663312, 16777296, 83886232, 50331656, 83886184, 67108864, 33554496, 67108872, 83886264, 232, 33554456, 100663496, 100663480, 33554472, 117440640, 100663488, 67108944, 33554632, 50331872, 33554616, 100663304, 50331848, 100663352, 16777376, 100663472, 33554456, 100663544, 117440544, 50331840, 176, 48, 100663504, 67109008, 50331824, 33554568, 117440520, 100663456, 50331776, 24, 117440512, 16777336, 67109040, 67109000, 67108880, 67108864] }
+pub fn init_sbox2() -> Vec<u32> { [8390400, 12058880, 2097408, 9961984, 5243136, 1572864, 1573888, 3146752, 8914432, 6293248, 8389120, 8390400, 1049088, 12583680, 7864576, 6816512, 16254208, 1024, 3671040, 3670272, 11011072, 1050368, 2622976, 15204864, 13108992, 7865088, 14157312, 10487040, 2622208, 7340800, 3671808, 2097408, 4195840, 13631488, 14157056, 4719104, 11011328, 5242880, 15205120, 13108480, 4196096, 14681600, 12059904, 13108736, 2621952, 256, 14155776, 7341568, 13107712, 15205376, 5767936, 15205632, 7340032, 7865344, 1574144, 4719872, 14681344, 10486528, 3147008, 11536128, 16253696, 16253440, 8914176, 4195072, 2098176, 14681344, 4719872, 15206144, 11010560, 8389120, 4720384, 11535616, 9961472, 15729152, 3670016, 12584192, 11011072, 1048576, 1536, 8390144, 5243648, 13631488, 2622464, 15205632, 11535616, 15206144, 15730432, 12058624, 16253184, 4718592, 1574144, 6816768, 14157568, 6817536, 13633024, 15204352, 6816512, 14680064, 6292224, 524288, 13632000, 2623232, 8913664, 15728896, 5768192, 5767936, 15729920, 4718848, 5768960, 9437184, 13107200, 10486016, 6817280, 9962752, 15205632, 11010304, 5244672, 5767680, 11011584, 7341312, 5243136, 13107968, 13632000, 2622720, 9437440, 9437184, 14156544, 14681600] }
+pub fn init_sbox2_at_128() -> Vec<u32> { [6291712, 8390144, 1048832, 5767680, 8914176, 2622464, 13107712, 1024, 1536, 8388864, 16253952, 9962240, 9963008, 10485760, 4194816, 512, 3670016, 6816000, 7865344, 1024, 7864320, 7341568, 5767168, 15729152, 12059904, 15729152, 6292736, 2097408, 10486784, 5243392, 12582912, 11010048, 2621440, 4196096, 1048576, 12059392, 4719872, 3671552, 512, 2621952, 4719616, 8914432, 5244672, 15730176, 6291456, 13107968, 5243136, 13108224, 6292224, 15728896, 11011072, 15205888, 6292480, 15205120, 6817024, 7865088, 14681600, 16254720, 15206144, 1049344, 3670528, 9962752, 524544, 5243904, 6293248, 7341056, 13107200, 12582912, 10487040, 7340800, 15204608, 15206144, 10486528, 10486272, 15728640, 2097152, 2622464, 12584448, 14681344, 16252928, 11534848, 3671808, 13631744, 11534848, 3670784, 11535872, 4195840, 2622720, 9963264, 7341056, 15730176, 7341312, 12058880, 4719104, 12059904, 13633280, 4195840, 10487552, 16252928, 1792, 5243136, 14156800, 11010048, 8914432, 10486016, 7340032, 11011328, 1792, 2097664, 12583680, 2098176, 13107712, 11534848, 4195072, 12059392, 2622720, 10485760, 3145728, 11011840, 7864576, 6292480, 5243904, 9962240, 1024, 11535104, 10487040, 8388608, 3146752] }
+pub fn init_sbox3() -> Vec<u32> { [18437, 20481, 16386, 34818, 8196, 61443, 18434, 4103, 43013, 47109, 4098, 38913, 59395, 59394, 12293, 36864, 8194, 16386, 26627, 16385, 20485, 1, 26627, 47106, 45062, 22531, 59394, 36867, 32775, 36868, 53250, 55296, 38914, 4, 8193, 32771, 53252, 24582, 14341, 12291, 2053, 2048, 10245, 2050, 47108, 2050, 34817, 4100, 34823, 40960, 30726, 38914, 26624, 5, 32768, 24582, 20481, 59395, 36870, 63493, 22530, 53248, 55302, 45056, 14338, 45063, 34818, 45057, 26631, 38919, 51205, 53248, 14341, 63494, 18433, 6146, 2048, 40962, 32771, 8197, 63493, 40966, 22528, 38914, 8194, 3, 61444, 6145, 2053, 49152, 16387, 30722, 32775, 30721, 4100, 4102, 20481, 2050, 36869, 4098, 24576, 26631, 24576, 59392, 38912, 53249, 57345, 28675, 43009, 57350, 3, 10243, 10244, 18439, 8195, 4096, 53252, 63489, 63492, 14340, 45060, 63494, 61445, 36871, 22534, 10247, 24579, 40966] }
+pub fn init_sbox3_at_128() -> Vec<u32> { [53250, 6148, 63493, 36868, 55296, 40964, 0, 4098, 30726, 22530, 0, 43011, 53253, 30724, 45059, 63490, 59394, 53249, 26626, 18432, 36864, 16384, 49153, 43012, 47104, 8199, 2048, 59392, 24578, 18437, 24582, 10244, 4100, 24578, 59396, 30721, 55297, 12291, 2053, 40961, 32768, 26630, 51202, 18436, 10245, 34817, 30726, 10240, 16390, 8196, 53255, 14342, 53253, 28674, 22532, 53248, 51200, 34823, 2053, 55297, 49152, 36864, 47104, 32773, 49156, 26628, 22528, 6145, 6150, 53249, 26625, 1, 63494, 38912, 5, 16389, 24578, 26624, 24579, 30721, 14338, 38912] }
+pub fn init_sbox3_at_210() -> Vec<u32> { [38912, 36866, 63488, 26625, 43015, 51203, 59393, 4101, 40962, 59397, 18435, 16390, 22531, 38919, 10240, 16385, 34823, 45056, 12290, 2, 32773, 34816, 38918, 47109, 43012, 18434, 30726, 6150, 59392, 30724, 49158, 2055, 38915, 55302, 26629, 16390, 18438, 18437, 2053, 4102, 10246, 6151, 53253, 57351, 28672, 10241] }
+
+@overflow(wrap)
+pub fn k_fcrypt_preparekey(v0_key: u64, v1_raw_key: u64) needs { Kernel } {
+    let v3: u8 = Kernel.read_i8(v1_raw_key)
+    let v4: u8 = v3 >> 1u8
+    let v5_k: u64 = v4.to_u64()
+    let v6: u64 = Kernel.offset_i8(v1_raw_key, 1u64)
+    let v7: u8 = Kernel.read_i8(v6)
+    let v8: u8 = v7 >> 1u8
+    let v9: u64 = v8.to_u64()
+    let v10: u64 = v5_k << 14u64
+    let v11: u64 = v9 << 7u64
+    let v12: u64 = v10 | v11
+    let v13: u64 = Kernel.offset_i8(v1_raw_key, 2u64)
+    let v14: u8 = Kernel.read_i8(v13)
+    let v15: u8 = v14 >> 1u8
+    let v16: u64 = v15.to_u64()
+    let v17_k: u64 = v12 | v16
+    let v18: u64 = Kernel.offset_i8(v1_raw_key, 3u64)
+    let v19: u8 = Kernel.read_i8(v18)
+    let v20: u8 = v19 >> 1u8
+    let v21: u64 = v20.to_u64()
+    let v22: u64 = v17_k << 14u64
+    let v23: u64 = v21 << 7u64
+    let v24: u64 = v22 | v23
+    let v25: u64 = Kernel.offset_i8(v1_raw_key, 4u64)
+    let v26: u8 = Kernel.read_i8(v25)
+    let v27: u8 = v26 >> 1u8
+    let v28: u64 = v27.to_u64()
+    let v29_k: u64 = v24 | v28
+    let v30: u64 = Kernel.offset_i8(v1_raw_key, 5u64)
+    let v31: u8 = Kernel.read_i8(v30)
+    let v32: u8 = v31 >> 1u8
+    let v33: u64 = v32.to_u64()
+    let v34: u64 = v29_k << 14u64
+    let v35: u64 = v33 << 7u64
+    let v36: u64 = v34 | v35
+    let v37: u64 = Kernel.offset_i8(v1_raw_key, 6u64)
+    let v38: u8 = Kernel.read_i8(v37)
+    let v39: u8 = v38 >> 1u8
+    let v40: u64 = v39.to_u64()
+    let v41_k: u64 = v36 | v40
+    let v42: u64 = v41_k << 7u64
+    let v43: u64 = Kernel.offset_i8(v1_raw_key, 7u64)
+    let v44: u8 = Kernel.read_i8(v43)
+    let v45: u8 = v44 >> 1u8
+    let v46: u64 = v45.to_u64()
+    let v47: u64 = v42 | v46
+    let v48: u32 = v47.to_u32()
+    let v49: u32 = Kernel.call_llvm_bswap_i32(v48)
+    Kernel.write_i32(v49, v0_key)
+    let v50: u64 = v41_k >> 4u64
+    let v51: u64 = v47 << 45u64
+    let v52: u64 = v51 & 72022409665839104u64
+    let v53: u64 = v52 | v50
+    let v54: u32 = v50.to_u32()
+    let v55: u32 = Kernel.call_llvm_bswap_i32(v54)
+    let v56: u64 = Kernel.offset_i8(v0_key, 4u64)
+    Kernel.write_i32(v55, v56)
+    let v57: u64 = v53 >> 11u64
+    let v58: u64 = v50 << 45u64
+    let v59: u64 = v58 & 72022409665839104u64
+    let v60: u64 = v59 | v57
+    let v61: u32 = v57.to_u32()
+    let v62: u32 = Kernel.call_llvm_bswap_i32(v61)
+    let v63: u64 = Kernel.offset_i8(v0_key, 8u64)
+    Kernel.write_i32(v62, v63)
+    let v64: u64 = v60 >> 11u64
+    let v65: u64 = v57 << 45u64
+    let v66: u64 = v65 & 72022409665839104u64
+    let v67: u64 = v66 | v64
+    let v68: u32 = v64.to_u32()
+    let v69: u32 = Kernel.call_llvm_bswap_i32(v68)
+    let v70: u64 = Kernel.offset_i8(v0_key, 12u64)
+    Kernel.write_i32(v69, v70)
+    let v71: u64 = v67 >> 11u64
+    let v72: u64 = v64 << 45u64
+    let v73: u64 = v72 & 72022409665839104u64
+    let v74: u64 = v73 | v71
+    let v75: u32 = v71.to_u32()
+    let v76: u32 = Kernel.call_llvm_bswap_i32(v75)
+    let v77: u64 = Kernel.offset_i8(v0_key, 16u64)
+    Kernel.write_i32(v76, v77)
+    let v78: u64 = v74 >> 11u64
+    let v79: u64 = v71 << 45u64
+    let v80: u64 = v79 & 72022409665839104u64
+    let v81: u64 = v80 | v78
+    let v82: u32 = v78.to_u32()
+    let v83: u32 = Kernel.call_llvm_bswap_i32(v82)
+    let v84: u64 = Kernel.offset_i8(v0_key, 20u64)
+    Kernel.write_i32(v83, v84)
+    let v85: u64 = v81 >> 11u64
+    let v86: u64 = v78 << 45u64
+    let v87: u64 = v86 & 72022409665839104u64
+    let v88: u64 = v87 | v85
+    let v89: u32 = v85.to_u32()
+    let v90: u32 = Kernel.call_llvm_bswap_i32(v89)
+    let v91: u64 = Kernel.offset_i8(v0_key, 24u64)
+    Kernel.write_i32(v90, v91)
+    let v92: u64 = v88 >> 11u64
+    let v93: u64 = v85 << 45u64
+    let v94: u64 = v93 & 72022409665839104u64
+    let v95: u64 = v94 | v92
+    let v96: u32 = v92.to_u32()
+    let v97: u32 = Kernel.call_llvm_bswap_i32(v96)
+    let v98: u64 = Kernel.offset_i8(v0_key, 28u64)
+    Kernel.write_i32(v97, v98)
+    let v99: u64 = v95 >> 11u64
+    let v100: u64 = v92 << 45u64
+    let v101: u64 = v100 & 72022409665839104u64
+    let v102: u64 = v101 | v99
+    let v103: u32 = v99.to_u32()
+    let v104: u32 = Kernel.call_llvm_bswap_i32(v103)
+    let v105: u64 = Kernel.offset_i8(v0_key, 32u64)
+    Kernel.write_i32(v104, v105)
+    let v106: u64 = v102 >> 11u64
+    let v107: u64 = v99 << 45u64
+    let v108: u64 = v107 & 72022409665839104u64
+    let v109: u64 = v108 | v106
+    let v110: u32 = v106.to_u32()
+    let v111: u32 = Kernel.call_llvm_bswap_i32(v110)
+    let v112: u64 = Kernel.offset_i8(v0_key, 36u64)
+    Kernel.write_i32(v111, v112)
+    let v113: u64 = v109 >> 11u64
+    let v114: u64 = v106 << 45u64
+    let v115: u64 = v114 & 72022409665839104u64
+    let v116: u64 = v115 | v113
+    let v117: u32 = v113.to_u32()
+    let v118: u32 = Kernel.call_llvm_bswap_i32(v117)
+    let v119: u64 = Kernel.offset_i8(v0_key, 40u64)
+    Kernel.write_i32(v118, v119)
+    let v120: u64 = v116 >> 11u64
+    let v121: u64 = v113 << 45u64
+    let v122: u64 = v121 & 72022409665839104u64
+    let v123: u64 = v122 | v120
+    let v124: u32 = v120.to_u32()
+    let v125: u32 = Kernel.call_llvm_bswap_i32(v124)
+    let v126: u64 = Kernel.offset_i8(v0_key, 44u64)
+    Kernel.write_i32(v125, v126)
+    let v127: u64 = v123 >> 11u64
+    let v128: u64 = v120 << 45u64
+    let v129: u64 = v128 & 72022409665839104u64
+    let v130: u64 = v129 | v127
+    let v131: u32 = v127.to_u32()
+    let v132: u32 = Kernel.call_llvm_bswap_i32(v131)
+    let v133: u64 = Kernel.offset_i8(v0_key, 48u64)
+    Kernel.write_i32(v132, v133)
+    let v134: u64 = v130 >> 11u64
+    let v135: u64 = v127 << 45u64
+    let v136: u64 = v135 | v134
+    let v137: u32 = v134.to_u32()
+    let v138: u32 = Kernel.call_llvm_bswap_i32(v137)
+    let v139: u64 = Kernel.offset_i8(v0_key, 52u64)
+    Kernel.write_i32(v138, v139)
+    let v140: u64 = v130 >> 22u64
+    let v141: u32 = v140.to_u32()
+    let v142: u32 = Kernel.call_llvm_bswap_i32(v141)
+    let v143: u64 = Kernel.offset_i8(v0_key, 56u64)
+    Kernel.write_i32(v142, v143)
+    let v144: u64 = v136 >> 22u64
+    let v145: u32 = v144.to_u32()
+    let v146: u32 = Kernel.call_llvm_bswap_i32(v145)
+    let v147: u64 = Kernel.offset_i8(v0_key, 60u64)
+    Kernel.write_i32(v146, v147)
+    return
+}
+
+@overflow(wrap)
+pub fn k_fcrypt_pcbc_encrypt(v0_key: u64, v1_iv: u64, v2: u64, v3: u64, v4: u64) needs { Kernel } {
+    let (v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23) = (0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64)
+    let (v25_nblocks, v26_prev, v27_src_blocks, v28_dst_blocks, v29_nblocks, v30_src_blocks, v31, v32, v33, v34, v35, v36, v37, v38, v39, v40) = (0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32)
+    let (v41, v42, v43, v44, v45, v46, v47, v48, v49, v50, v51, v52, v53, v54, v55, v56) = (0u64, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32)
+    let (v57, v58, v59, v60, v61, v62, v63, v64, v65, v66, v67, v68, v69, v70, v71, v72) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u64, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64)
+    let (v73, v74, v75, v76, v77, v78, v79, v80, v81, v82, v83, v84, v85, v86, v87, v88) = (0u32, 0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32)
+    let (v89, v90, v91, v92, v93, v94, v95, v96, v97, v98, v99, v100, v101, v102, v103, v104) = (0u64, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32)
+    let (v105, v106, v107, v108, v109, v110, v111, v112, v113, v114, v115, v116, v117, v118, v119, v120) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u64, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64)
+    let (v121, v122, v123, v124, v125, v126, v127, v128, v129, v130, v131, v132, v133, v134, v135, v136) = (0u32, 0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32)
+    let (v137, v138, v139, v140, v141, v142, v143, v144, v145, v146, v147, v148, v149, v150, v151, v152) = (0u64, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32)
+    let (v153, v154, v155, v156, v157, v158, v159, v160, v161, v162, v163, v164, v165, v166, v167, v168) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u64, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64)
+    let (v169, v170, v171, v172, v173, v174, v175, v176, v177, v178, v179, v180, v181, v182, v183, v184) = (0u32, 0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32)
+    let (v185, v186, v187, v188, v189, v190, v191, v192, v193, v194, v195, v196, v197, v198, v199, v200) = (0u64, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32)
+    let (v201, v202, v203, v204, v205, v206, v207, v208, v209, v210, v211, v212, v213, v214, v215, v216) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u64, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64)
+    let (v217, v218, v219, v220, v221, v222, v223, v224, v225, v226, v227, v228, v229, v230, v231, v232) = (0u32, 0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32)
+    let (v233, v234, v235, v236, v237, v238, v239, v240, v241, v242, v243, v244, v245, v246, v247, v248) = (0u64, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32)
+    let (v249, v250, v251, v252, v253, v254, v255, v256, v257, v258, v259, v260, v261, v262, v263, v264) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u64, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64)
+    let (v265, v266, v267, v268, v269, v270, v271, v272, v273, v274, v275, v276, v277, v278, v279, v280) = (0u32, 0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32)
+    let (v281, v282, v283, v284, v285, v286, v287, v288, v289, v290, v291, v292, v293, v294, v295, v296) = (0u64, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32)
+    let (v297, v298, v299, v300, v301, v302, v303, v304, v305, v306, v307, v308, v309, v310, v311, v312) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u64, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64)
+    let (v313, v314, v315, v316, v317, v318, v319, v320, v321, v322, v323, v324, v325, v326, v327, v328) = (0u32, 0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32)
+    let (v329, v330, v331, v332, v333, v334, v335, v336, v337, v338, v339, v340, v341, v342, v343, v344) = (0u64, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32)
+    let (v345, v346, v347, v348, v349, v350, v351, v352, v353, v354, v355, v356, v357, v358, v359, v360) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u64, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64)
+    let (v361, v362, v363, v364, v365, v366, v367, v368, v369, v370, v371, v372, v373, v374, v375, v376) = (0u32, 0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32)
+    let (v377, v378, v379, v380, v381, v382, v383, v384, v385, v386, v387, v388, v389, v390, v391, v392) = (0u64, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32)
+    let (v393, v394, v395, v396, v397, v398, v399, v400, v401, v402, v403, v404, v405, v406, v407, v408) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u64, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64)
+    let (v409, v410, v411, v412, v413, v414, v415, v416, v417, v418, v419, v420, v421, v422, v423, v424_dst_blocks) = (0u32, 0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32, 0u32, 0u32, 0u32, 0u64, 0u64, 0u64, 0u64, 0u64)
+    let (v425_prev, v426) = (0u64, false)
+    loop (pc: u32 = 5, prev: u32 = 5) {
+        match pc {
+            5 => {
+                let v6: bool = v4 == 0u64
+                if v6 { continue(427, 5) } else { continue(7, 5) }
+            }
+            7 => {
+                v8 = Kernel.read_i64(v1_iv)
+                v9 = Kernel.offset_i8(v0_key, 4u64)
+                v10 = Kernel.offset_i8(v0_key, 8u64)
+                v11 = Kernel.offset_i8(v0_key, 12u64)
+                v12 = Kernel.offset_i8(v0_key, 16u64)
+                v13 = Kernel.offset_i8(v0_key, 20u64)
+                v14 = Kernel.offset_i8(v0_key, 24u64)
+                v15 = Kernel.offset_i8(v0_key, 28u64)
+                v16 = Kernel.offset_i8(v0_key, 32u64)
+                v17 = Kernel.offset_i8(v0_key, 36u64)
+                v18 = Kernel.offset_i8(v0_key, 40u64)
+                v19 = Kernel.offset_i8(v0_key, 44u64)
+                v20 = Kernel.offset_i8(v0_key, 48u64)
+                v21 = Kernel.offset_i8(v0_key, 52u64)
+                v22 = Kernel.offset_i8(v0_key, 56u64)
+                v23 = Kernel.offset_i8(v0_key, 60u64)
+                continue(24, 7)
+            }
+            24 => {
+                let t25: u64 = match prev { 7 => v4, 24 => v29_nblocks, _ => 0 }
+                let t26: u64 = match prev { 7 => v8, 24 => v425_prev, _ => 0 }
+                let t27: u64 = match prev { 7 => v2, 24 => v30_src_blocks, _ => 0 }
+                let t28: u64 = match prev { 7 => v3, 24 => v424_dst_blocks, _ => 0 }
+                v25_nblocks = t25
+                v26_prev = t26
+                v27_src_blocks = t27
+                v28_dst_blocks = t28
+                v29_nblocks = v25_nblocks + 18446744073709551615u64
+                v30_src_blocks = Kernel.offset_i8(v27_src_blocks, 8u64)
+                v31 = Kernel.read_i64(v27_src_blocks)
+                v32 = v31 ^ v26_prev
+                v33 = v32.to_u32()
+                v34 = v32 >> 32u64
+                v35 = v34.to_u32()
+                v36 = Kernel.read_i32(v0_key)
+                v37 = v36 ^ v35
+                v38 = v37 >> 8u32
+                v39 = v37 >> 16u32
+                v40 = v37 >> 24u32
+                v41 = v40.to_u64()
+                v42 = v37 & 255u32
+                v43 = v42.to_u64()
+                v44 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v43)
+                v45 = Kernel.read_i32(v44)
+                v46 = v38 & 255u32
+                v47 = v46.to_u64()
+                v48 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v47)
+                v49 = Kernel.read_i32(v48)
+                v50 = v39 & 255u32
+                v51 = v50.to_u64()
+                v52 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v51)
+                v53 = Kernel.read_i32(v52)
+                v54 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v41)
+                v55 = Kernel.read_i32(v54)
+                v56 = v45 ^ v33
+                v57 = v56 ^ v49
+                v58 = v57 ^ v53
+                v59 = v58 ^ v55
+                v60 = Kernel.read_i32(v9)
+                v61 = v59 ^ v60
+                v62 = v61 >> 8u32
+                v63 = v61 >> 16u32
+                v64 = v61 >> 24u32
+                v65 = v64.to_u64()
+                v66 = v61 & 255u32
+                v67 = v66.to_u64()
+                v68 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v67)
+                v69 = Kernel.read_i32(v68)
+                v70 = v62 & 255u32
+                v71 = v70.to_u64()
+                v72 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v71)
+                v73 = Kernel.read_i32(v72)
+                v74 = v63 & 255u32
+                v75 = v74.to_u64()
+                v76 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v75)
+                v77 = Kernel.read_i32(v76)
+                v78 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v65)
+                v79 = Kernel.read_i32(v78)
+                v80 = v69 ^ v73
+                v81 = v80 ^ v77
+                v82 = v81 ^ v79
+                v83 = v82 ^ v35
+                v84 = Kernel.read_i32(v10)
+                v85 = v83 ^ v84
+                v86 = v85 >> 8u32
+                v87 = v85 >> 16u32
+                v88 = v85 >> 24u32
+                v89 = v88.to_u64()
+                v90 = v85 & 255u32
+                v91 = v90.to_u64()
+                v92 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v91)
+                v93 = Kernel.read_i32(v92)
+                v94 = v86 & 255u32
+                v95 = v94.to_u64()
+                v96 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v95)
+                v97 = Kernel.read_i32(v96)
+                v98 = v87 & 255u32
+                v99 = v98.to_u64()
+                v100 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v99)
+                v101 = Kernel.read_i32(v100)
+                v102 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v89)
+                v103 = Kernel.read_i32(v102)
+                v104 = v93 ^ v97
+                v105 = v104 ^ v101
+                v106 = v105 ^ v103
+                v107 = v106 ^ v59
+                v108 = Kernel.read_i32(v11)
+                v109 = v107 ^ v108
+                v110 = v109 >> 8u32
+                v111 = v109 >> 16u32
+                v112 = v109 >> 24u32
+                v113 = v112.to_u64()
+                v114 = v109 & 255u32
+                v115 = v114.to_u64()
+                v116 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v115)
+                v117 = Kernel.read_i32(v116)
+                v118 = v110 & 255u32
+                v119 = v118.to_u64()
+                v120 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v119)
+                v121 = Kernel.read_i32(v120)
+                v122 = v111 & 255u32
+                v123 = v122.to_u64()
+                v124 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v123)
+                v125 = Kernel.read_i32(v124)
+                v126 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v113)
+                v127 = Kernel.read_i32(v126)
+                v128 = v117 ^ v121
+                v129 = v128 ^ v125
+                v130 = v129 ^ v127
+                v131 = v130 ^ v83
+                v132 = Kernel.read_i32(v12)
+                v133 = v131 ^ v132
+                v134 = v133 >> 8u32
+                v135 = v133 >> 16u32
+                v136 = v133 >> 24u32
+                v137 = v136.to_u64()
+                v138 = v133 & 255u32
+                v139 = v138.to_u64()
+                v140 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v139)
+                v141 = Kernel.read_i32(v140)
+                v142 = v134 & 255u32
+                v143 = v142.to_u64()
+                v144 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v143)
+                v145 = Kernel.read_i32(v144)
+                v146 = v135 & 255u32
+                v147 = v146.to_u64()
+                v148 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v147)
+                v149 = Kernel.read_i32(v148)
+                v150 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v137)
+                v151 = Kernel.read_i32(v150)
+                v152 = v141 ^ v145
+                v153 = v152 ^ v149
+                v154 = v153 ^ v151
+                v155 = v154 ^ v107
+                v156 = Kernel.read_i32(v13)
+                v157 = v155 ^ v156
+                v158 = v157 >> 8u32
+                v159 = v157 >> 16u32
+                v160 = v157 >> 24u32
+                v161 = v160.to_u64()
+                v162 = v157 & 255u32
+                v163 = v162.to_u64()
+                v164 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v163)
+                v165 = Kernel.read_i32(v164)
+                v166 = v158 & 255u32
+                v167 = v166.to_u64()
+                v168 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v167)
+                v169 = Kernel.read_i32(v168)
+                v170 = v159 & 255u32
+                v171 = v170.to_u64()
+                v172 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v171)
+                v173 = Kernel.read_i32(v172)
+                v174 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v161)
+                v175 = Kernel.read_i32(v174)
+                v176 = v165 ^ v169
+                v177 = v176 ^ v173
+                v178 = v177 ^ v175
+                v179 = v178 ^ v131
+                v180 = Kernel.read_i32(v14)
+                v181 = v179 ^ v180
+                v182 = v181 >> 8u32
+                v183 = v181 >> 16u32
+                v184 = v181 >> 24u32
+                v185 = v184.to_u64()
+                v186 = v181 & 255u32
+                v187 = v186.to_u64()
+                v188 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v187)
+                v189 = Kernel.read_i32(v188)
+                v190 = v182 & 255u32
+                v191 = v190.to_u64()
+                v192 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v191)
+                v193 = Kernel.read_i32(v192)
+                v194 = v183 & 255u32
+                v195 = v194.to_u64()
+                v196 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v195)
+                v197 = Kernel.read_i32(v196)
+                v198 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v185)
+                v199 = Kernel.read_i32(v198)
+                v200 = v189 ^ v193
+                v201 = v200 ^ v197
+                v202 = v201 ^ v199
+                v203 = v202 ^ v155
+                v204 = Kernel.read_i32(v15)
+                v205 = v203 ^ v204
+                v206 = v205 >> 8u32
+                v207 = v205 >> 16u32
+                v208 = v205 >> 24u32
+                v209 = v208.to_u64()
+                v210 = v205 & 255u32
+                v211 = v210.to_u64()
+                v212 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v211)
+                v213 = Kernel.read_i32(v212)
+                v214 = v206 & 255u32
+                v215 = v214.to_u64()
+                v216 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v215)
+                v217 = Kernel.read_i32(v216)
+                v218 = v207 & 255u32
+                v219 = v218.to_u64()
+                v220 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v219)
+                v221 = Kernel.read_i32(v220)
+                v222 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v209)
+                v223 = Kernel.read_i32(v222)
+                v224 = v213 ^ v217
+                v225 = v224 ^ v221
+                v226 = v225 ^ v223
+                v227 = v226 ^ v179
+                v228 = Kernel.read_i32(v16)
+                v229 = v227 ^ v228
+                v230 = v229 >> 8u32
+                v231 = v229 >> 16u32
+                v232 = v229 >> 24u32
+                v233 = v232.to_u64()
+                v234 = v229 & 255u32
+                v235 = v234.to_u64()
+                v236 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v235)
+                v237 = Kernel.read_i32(v236)
+                v238 = v230 & 255u32
+                v239 = v238.to_u64()
+                v240 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v239)
+                v241 = Kernel.read_i32(v240)
+                v242 = v231 & 255u32
+                v243 = v242.to_u64()
+                v244 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v243)
+                v245 = Kernel.read_i32(v244)
+                v246 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v233)
+                v247 = Kernel.read_i32(v246)
+                v248 = v237 ^ v241
+                v249 = v248 ^ v245
+                v250 = v249 ^ v247
+                v251 = v250 ^ v203
+                v252 = Kernel.read_i32(v17)
+                v253 = v251 ^ v252
+                v254 = v253 >> 8u32
+                v255 = v253 >> 16u32
+                v256 = v253 >> 24u32
+                v257 = v256.to_u64()
+                v258 = v253 & 255u32
+                v259 = v258.to_u64()
+                v260 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v259)
+                v261 = Kernel.read_i32(v260)
+                v262 = v254 & 255u32
+                v263 = v262.to_u64()
+                v264 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v263)
+                v265 = Kernel.read_i32(v264)
+                v266 = v255 & 255u32
+                v267 = v266.to_u64()
+                v268 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v267)
+                v269 = Kernel.read_i32(v268)
+                v270 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v257)
+                v271 = Kernel.read_i32(v270)
+                v272 = v261 ^ v265
+                v273 = v272 ^ v269
+                v274 = v273 ^ v271
+                v275 = v274 ^ v227
+                v276 = Kernel.read_i32(v18)
+                v277 = v275 ^ v276
+                v278 = v277 >> 8u32
+                v279 = v277 >> 16u32
+                v280 = v277 >> 24u32
+                v281 = v280.to_u64()
+                v282 = v277 & 255u32
+                v283 = v282.to_u64()
+                v284 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v283)
+                v285 = Kernel.read_i32(v284)
+                v286 = v278 & 255u32
+                v287 = v286.to_u64()
+                v288 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v287)
+                v289 = Kernel.read_i32(v288)
+                v290 = v279 & 255u32
+                v291 = v290.to_u64()
+                v292 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v291)
+                v293 = Kernel.read_i32(v292)
+                v294 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v281)
+                v295 = Kernel.read_i32(v294)
+                v296 = v285 ^ v289
+                v297 = v296 ^ v293
+                v298 = v297 ^ v295
+                v299 = v298 ^ v251
+                v300 = Kernel.read_i32(v19)
+                v301 = v299 ^ v300
+                v302 = v301 >> 8u32
+                v303 = v301 >> 16u32
+                v304 = v301 >> 24u32
+                v305 = v304.to_u64()
+                v306 = v301 & 255u32
+                v307 = v306.to_u64()
+                v308 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v307)
+                v309 = Kernel.read_i32(v308)
+                v310 = v302 & 255u32
+                v311 = v310.to_u64()
+                v312 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v311)
+                v313 = Kernel.read_i32(v312)
+                v314 = v303 & 255u32
+                v315 = v314.to_u64()
+                v316 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v315)
+                v317 = Kernel.read_i32(v316)
+                v318 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v305)
+                v319 = Kernel.read_i32(v318)
+                v320 = v309 ^ v313
+                v321 = v320 ^ v317
+                v322 = v321 ^ v319
+                v323 = v322 ^ v275
+                v324 = Kernel.read_i32(v20)
+                v325 = v323 ^ v324
+                v326 = v325 >> 8u32
+                v327 = v325 >> 16u32
+                v328 = v325 >> 24u32
+                v329 = v328.to_u64()
+                v330 = v325 & 255u32
+                v331 = v330.to_u64()
+                v332 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v331)
+                v333 = Kernel.read_i32(v332)
+                v334 = v326 & 255u32
+                v335 = v334.to_u64()
+                v336 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v335)
+                v337 = Kernel.read_i32(v336)
+                v338 = v327 & 255u32
+                v339 = v338.to_u64()
+                v340 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v339)
+                v341 = Kernel.read_i32(v340)
+                v342 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v329)
+                v343 = Kernel.read_i32(v342)
+                v344 = v333 ^ v337
+                v345 = v344 ^ v341
+                v346 = v345 ^ v343
+                v347 = v346 ^ v299
+                v348 = Kernel.read_i32(v21)
+                v349 = v347 ^ v348
+                v350 = v349 >> 8u32
+                v351 = v349 >> 16u32
+                v352 = v349 >> 24u32
+                v353 = v352.to_u64()
+                v354 = v349 & 255u32
+                v355 = v354.to_u64()
+                v356 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v355)
+                v357 = Kernel.read_i32(v356)
+                v358 = v350 & 255u32
+                v359 = v358.to_u64()
+                v360 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v359)
+                v361 = Kernel.read_i32(v360)
+                v362 = v351 & 255u32
+                v363 = v362.to_u64()
+                v364 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v363)
+                v365 = Kernel.read_i32(v364)
+                v366 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v353)
+                v367 = Kernel.read_i32(v366)
+                v368 = v357 ^ v361
+                v369 = v368 ^ v365
+                v370 = v369 ^ v367
+                v371 = v370 ^ v323
+                v372 = Kernel.read_i32(v22)
+                v373 = v371 ^ v372
+                v374 = v373 >> 8u32
+                v375 = v373 >> 16u32
+                v376 = v373 >> 24u32
+                v377 = v376.to_u64()
+                v378 = v373 & 255u32
+                v379 = v378.to_u64()
+                v380 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v379)
+                v381 = Kernel.read_i32(v380)
+                v382 = v374 & 255u32
+                v383 = v382.to_u64()
+                v384 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v383)
+                v385 = Kernel.read_i32(v384)
+                v386 = v375 & 255u32
+                v387 = v386.to_u64()
+                v388 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v387)
+                v389 = Kernel.read_i32(v388)
+                v390 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v377)
+                v391 = Kernel.read_i32(v390)
+                v392 = v381 ^ v385
+                v393 = v392 ^ v389
+                v394 = v393 ^ v391
+                v395 = v394 ^ v347
+                v396 = Kernel.read_i32(v23)
+                v397 = v395 ^ v396
+                v398 = v397 >> 8u32
+                v399 = v397 >> 16u32
+                v400 = v397 >> 24u32
+                v401 = v400.to_u64()
+                v402 = v397 & 255u32
+                v403 = v402.to_u64()
+                v404 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v403)
+                v405 = Kernel.read_i32(v404)
+                v406 = v398 & 255u32
+                v407 = v406.to_u64()
+                v408 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v407)
+                v409 = Kernel.read_i32(v408)
+                v410 = v399 & 255u32
+                v411 = v410.to_u64()
+                v412 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v411)
+                v413 = Kernel.read_i32(v412)
+                v414 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v401)
+                v415 = Kernel.read_i32(v414)
+                v416 = v405 ^ v409
+                v417 = v416 ^ v413
+                v418 = v417 ^ v415
+                v419 = v418 ^ v371
+                v420 = v419.to_u64()
+                v421 = v420 << 32u64
+                v422 = v395.to_u64()
+                v423 = v421 | v422
+                v424_dst_blocks = Kernel.offset_i8(v28_dst_blocks, 8u64)
+                Kernel.write_i64(v423, v28_dst_blocks)
+                v425_prev = v423 ^ v31
+                v426 = v29_nblocks == 0u64
+                if v426 { continue(427, 24) } else { continue(24, 24) }
+            }
+            427 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_fcrypt_pcbc_decrypt(v0_key: u64, v1_iv: u64, v2: u64, v3: u64, v4: u64) needs { Kernel } {
+    let (v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23) = (0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64)
+    let (v25_nblocks, v26_prev, v27_src_blocks, v28_dst_blocks, v29_nblocks, v30_src_blocks, v31, v32, v33, v34, v35, v36, v37, v38, v39, v40) = (0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u64)
+    let (v41, v42, v43, v44, v45, v46, v47, v48, v49, v50, v51, v52, v53, v54, v55, v56) = (0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32, 0u32)
+    let (v57, v58, v59, v60, v61, v62, v63, v64, v65, v66, v67, v68, v69, v70, v71, v72) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u64, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32)
+    let (v73, v74, v75, v76, v77, v78, v79, v80, v81, v82, v83, v84, v85, v86, v87, v88) = (0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u64)
+    let (v89, v90, v91, v92, v93, v94, v95, v96, v97, v98, v99, v100, v101, v102, v103, v104) = (0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32, 0u32)
+    let (v105, v106, v107, v108, v109, v110, v111, v112, v113, v114, v115, v116, v117, v118, v119, v120) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u64, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32)
+    let (v121, v122, v123, v124, v125, v126, v127, v128, v129, v130, v131, v132, v133, v134, v135, v136) = (0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u64)
+    let (v137, v138, v139, v140, v141, v142, v143, v144, v145, v146, v147, v148, v149, v150, v151, v152) = (0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32, 0u32)
+    let (v153, v154, v155, v156, v157, v158, v159, v160, v161, v162, v163, v164, v165, v166, v167, v168) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u64, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32)
+    let (v169, v170, v171, v172, v173, v174, v175, v176, v177, v178, v179, v180, v181, v182, v183, v184) = (0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u64)
+    let (v185, v186, v187, v188, v189, v190, v191, v192, v193, v194, v195, v196, v197, v198, v199, v200) = (0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32, 0u32)
+    let (v201, v202, v203, v204, v205, v206, v207, v208, v209, v210, v211, v212, v213, v214, v215, v216) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u64, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32)
+    let (v217, v218, v219, v220, v221, v222, v223, v224, v225, v226, v227, v228, v229, v230, v231, v232) = (0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u64)
+    let (v233, v234, v235, v236, v237, v238, v239, v240, v241, v242, v243, v244, v245, v246, v247, v248) = (0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32, 0u32)
+    let (v249, v250, v251, v252, v253, v254, v255, v256, v257, v258, v259, v260, v261, v262, v263, v264) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u64, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32)
+    let (v265, v266, v267, v268, v269, v270, v271, v272, v273, v274, v275, v276, v277, v278, v279, v280) = (0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u64)
+    let (v281, v282, v283, v284, v285, v286, v287, v288, v289, v290, v291, v292, v293, v294, v295, v296) = (0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32, 0u32)
+    let (v297, v298, v299, v300, v301, v302, v303, v304, v305, v306, v307, v308, v309, v310, v311, v312) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u64, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32)
+    let (v313, v314, v315, v316, v317, v318, v319, v320, v321, v322, v323, v324, v325, v326, v327, v328) = (0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u64)
+    let (v329, v330, v331, v332, v333, v334, v335, v336, v337, v338, v339, v340, v341, v342, v343, v344) = (0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32, 0u32)
+    let (v345, v346, v347, v348, v349, v350, v351, v352, v353, v354, v355, v356, v357, v358, v359, v360) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u64, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32)
+    let (v361, v362, v363, v364, v365, v366, v367, v368, v369, v370, v371, v372, v373, v374, v375, v376) = (0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u64)
+    let (v377, v378, v379, v380, v381, v382, v383, v384, v385, v386, v387, v388, v389, v390, v391, v392) = (0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32, 0u32)
+    let (v393, v394, v395, v396, v397, v398, v399, v400, v401, v402, v403, v404, v405, v406, v407, v408) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u64, 0u32, 0u64, 0u64, 0u32, 0u32, 0u64, 0u64, 0u32)
+    let (v409, v410, v411, v412, v413, v414, v415, v416, v417, v418, v419, v420, v421, v422, v423, v424_dst_blocks) = (0u32, 0u64, 0u64, 0u32, 0u64, 0u32, 0u32, 0u32, 0u32, 0u32, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64)
+    let (v425_prev, v426) = (0u64, false)
+    loop (pc: u32 = 5, prev: u32 = 5) {
+        match pc {
+            5 => {
+                let v6: bool = v4 == 0u64
+                if v6 { continue(427, 5) } else { continue(7, 5) }
+            }
+            7 => {
+                v8 = Kernel.read_i64(v1_iv)
+                v9 = Kernel.offset_i8(v0_key, 60u64)
+                v10 = Kernel.offset_i8(v0_key, 56u64)
+                v11 = Kernel.offset_i8(v0_key, 52u64)
+                v12 = Kernel.offset_i8(v0_key, 48u64)
+                v13 = Kernel.offset_i8(v0_key, 44u64)
+                v14 = Kernel.offset_i8(v0_key, 40u64)
+                v15 = Kernel.offset_i8(v0_key, 36u64)
+                v16 = Kernel.offset_i8(v0_key, 32u64)
+                v17 = Kernel.offset_i8(v0_key, 28u64)
+                v18 = Kernel.offset_i8(v0_key, 24u64)
+                v19 = Kernel.offset_i8(v0_key, 20u64)
+                v20 = Kernel.offset_i8(v0_key, 16u64)
+                v21 = Kernel.offset_i8(v0_key, 12u64)
+                v22 = Kernel.offset_i8(v0_key, 8u64)
+                v23 = Kernel.offset_i8(v0_key, 4u64)
+                continue(24, 7)
+            }
+            24 => {
+                let t25: u64 = match prev { 7 => v4, 24 => v29_nblocks, _ => 0 }
+                let t26: u64 = match prev { 7 => v8, 24 => v425_prev, _ => 0 }
+                let t27: u64 = match prev { 7 => v2, 24 => v30_src_blocks, _ => 0 }
+                let t28: u64 = match prev { 7 => v3, 24 => v424_dst_blocks, _ => 0 }
+                v25_nblocks = t25
+                v26_prev = t26
+                v27_src_blocks = t27
+                v28_dst_blocks = t28
+                v29_nblocks = v25_nblocks + 18446744073709551615u64
+                v30_src_blocks = Kernel.offset_i8(v27_src_blocks, 8u64)
+                v31 = Kernel.read_i64(v27_src_blocks)
+                v32 = v31.to_u32()
+                v33 = v31 >> 32u64
+                v34 = v33.to_u32()
+                v35 = Kernel.read_i32(v9)
+                v36 = v35 ^ v32
+                v37 = v36 >> 8u32
+                v38 = v36 >> 16u32
+                v39 = v36 >> 24u32
+                v40 = v39.to_u64()
+                v41 = v36 & 255u32
+                v42 = v41.to_u64()
+                v43 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v42)
+                v44 = Kernel.read_i32(v43)
+                v45 = v37 & 255u32
+                v46 = v45.to_u64()
+                v47 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v46)
+                v48 = Kernel.read_i32(v47)
+                v49 = v38 & 255u32
+                v50 = v49.to_u64()
+                v51 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v50)
+                v52 = Kernel.read_i32(v51)
+                v53 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v40)
+                v54 = Kernel.read_i32(v53)
+                v55 = v44 ^ v34
+                v56 = v55 ^ v48
+                v57 = v56 ^ v52
+                v58 = v57 ^ v54
+                v59 = Kernel.read_i32(v10)
+                v60 = v58 ^ v59
+                v61 = v60 >> 8u32
+                v62 = v60 >> 16u32
+                v63 = v60 >> 24u32
+                v64 = v63.to_u64()
+                v65 = v60 & 255u32
+                v66 = v65.to_u64()
+                v67 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v66)
+                v68 = Kernel.read_i32(v67)
+                v69 = v61 & 255u32
+                v70 = v69.to_u64()
+                v71 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v70)
+                v72 = Kernel.read_i32(v71)
+                v73 = v62 & 255u32
+                v74 = v73.to_u64()
+                v75 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v74)
+                v76 = Kernel.read_i32(v75)
+                v77 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v64)
+                v78 = Kernel.read_i32(v77)
+                v79 = v68 ^ v72
+                v80 = v79 ^ v76
+                v81 = v80 ^ v78
+                v82 = v81 ^ v32
+                v83 = Kernel.read_i32(v11)
+                v84 = v82 ^ v83
+                v85 = v84 >> 8u32
+                v86 = v84 >> 16u32
+                v87 = v84 >> 24u32
+                v88 = v87.to_u64()
+                v89 = v84 & 255u32
+                v90 = v89.to_u64()
+                v91 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v90)
+                v92 = Kernel.read_i32(v91)
+                v93 = v85 & 255u32
+                v94 = v93.to_u64()
+                v95 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v94)
+                v96 = Kernel.read_i32(v95)
+                v97 = v86 & 255u32
+                v98 = v97.to_u64()
+                v99 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v98)
+                v100 = Kernel.read_i32(v99)
+                v101 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v88)
+                v102 = Kernel.read_i32(v101)
+                v103 = v92 ^ v96
+                v104 = v103 ^ v100
+                v105 = v104 ^ v102
+                v106 = v105 ^ v58
+                v107 = Kernel.read_i32(v12)
+                v108 = v106 ^ v107
+                v109 = v108 >> 8u32
+                v110 = v108 >> 16u32
+                v111 = v108 >> 24u32
+                v112 = v111.to_u64()
+                v113 = v108 & 255u32
+                v114 = v113.to_u64()
+                v115 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v114)
+                v116 = Kernel.read_i32(v115)
+                v117 = v109 & 255u32
+                v118 = v117.to_u64()
+                v119 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v118)
+                v120 = Kernel.read_i32(v119)
+                v121 = v110 & 255u32
+                v122 = v121.to_u64()
+                v123 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v122)
+                v124 = Kernel.read_i32(v123)
+                v125 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v112)
+                v126 = Kernel.read_i32(v125)
+                v127 = v116 ^ v120
+                v128 = v127 ^ v124
+                v129 = v128 ^ v126
+                v130 = v129 ^ v82
+                v131 = Kernel.read_i32(v13)
+                v132 = v130 ^ v131
+                v133 = v132 >> 8u32
+                v134 = v132 >> 16u32
+                v135 = v132 >> 24u32
+                v136 = v135.to_u64()
+                v137 = v132 & 255u32
+                v138 = v137.to_u64()
+                v139 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v138)
+                v140 = Kernel.read_i32(v139)
+                v141 = v133 & 255u32
+                v142 = v141.to_u64()
+                v143 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v142)
+                v144 = Kernel.read_i32(v143)
+                v145 = v134 & 255u32
+                v146 = v145.to_u64()
+                v147 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v146)
+                v148 = Kernel.read_i32(v147)
+                v149 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v136)
+                v150 = Kernel.read_i32(v149)
+                v151 = v140 ^ v144
+                v152 = v151 ^ v148
+                v153 = v152 ^ v150
+                v154 = v153 ^ v106
+                v155 = Kernel.read_i32(v14)
+                v156 = v154 ^ v155
+                v157 = v156 >> 8u32
+                v158 = v156 >> 16u32
+                v159 = v156 >> 24u32
+                v160 = v159.to_u64()
+                v161 = v156 & 255u32
+                v162 = v161.to_u64()
+                v163 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v162)
+                v164 = Kernel.read_i32(v163)
+                v165 = v157 & 255u32
+                v166 = v165.to_u64()
+                v167 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v166)
+                v168 = Kernel.read_i32(v167)
+                v169 = v158 & 255u32
+                v170 = v169.to_u64()
+                v171 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v170)
+                v172 = Kernel.read_i32(v171)
+                v173 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v160)
+                v174 = Kernel.read_i32(v173)
+                v175 = v164 ^ v168
+                v176 = v175 ^ v172
+                v177 = v176 ^ v174
+                v178 = v177 ^ v130
+                v179 = Kernel.read_i32(v15)
+                v180 = v178 ^ v179
+                v181 = v180 >> 8u32
+                v182 = v180 >> 16u32
+                v183 = v180 >> 24u32
+                v184 = v183.to_u64()
+                v185 = v180 & 255u32
+                v186 = v185.to_u64()
+                v187 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v186)
+                v188 = Kernel.read_i32(v187)
+                v189 = v181 & 255u32
+                v190 = v189.to_u64()
+                v191 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v190)
+                v192 = Kernel.read_i32(v191)
+                v193 = v182 & 255u32
+                v194 = v193.to_u64()
+                v195 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v194)
+                v196 = Kernel.read_i32(v195)
+                v197 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v184)
+                v198 = Kernel.read_i32(v197)
+                v199 = v188 ^ v192
+                v200 = v199 ^ v196
+                v201 = v200 ^ v198
+                v202 = v201 ^ v154
+                v203 = Kernel.read_i32(v16)
+                v204 = v202 ^ v203
+                v205 = v204 >> 8u32
+                v206 = v204 >> 16u32
+                v207 = v204 >> 24u32
+                v208 = v207.to_u64()
+                v209 = v204 & 255u32
+                v210 = v209.to_u64()
+                v211 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v210)
+                v212 = Kernel.read_i32(v211)
+                v213 = v205 & 255u32
+                v214 = v213.to_u64()
+                v215 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v214)
+                v216 = Kernel.read_i32(v215)
+                v217 = v206 & 255u32
+                v218 = v217.to_u64()
+                v219 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v218)
+                v220 = Kernel.read_i32(v219)
+                v221 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v208)
+                v222 = Kernel.read_i32(v221)
+                v223 = v212 ^ v216
+                v224 = v223 ^ v220
+                v225 = v224 ^ v222
+                v226 = v225 ^ v178
+                v227 = Kernel.read_i32(v17)
+                v228 = v226 ^ v227
+                v229 = v228 >> 8u32
+                v230 = v228 >> 16u32
+                v231 = v228 >> 24u32
+                v232 = v231.to_u64()
+                v233 = v228 & 255u32
+                v234 = v233.to_u64()
+                v235 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v234)
+                v236 = Kernel.read_i32(v235)
+                v237 = v229 & 255u32
+                v238 = v237.to_u64()
+                v239 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v238)
+                v240 = Kernel.read_i32(v239)
+                v241 = v230 & 255u32
+                v242 = v241.to_u64()
+                v243 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v242)
+                v244 = Kernel.read_i32(v243)
+                v245 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v232)
+                v246 = Kernel.read_i32(v245)
+                v247 = v236 ^ v240
+                v248 = v247 ^ v244
+                v249 = v248 ^ v246
+                v250 = v249 ^ v202
+                v251 = Kernel.read_i32(v18)
+                v252 = v250 ^ v251
+                v253 = v252 >> 8u32
+                v254 = v252 >> 16u32
+                v255 = v252 >> 24u32
+                v256 = v255.to_u64()
+                v257 = v252 & 255u32
+                v258 = v257.to_u64()
+                v259 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v258)
+                v260 = Kernel.read_i32(v259)
+                v261 = v253 & 255u32
+                v262 = v261.to_u64()
+                v263 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v262)
+                v264 = Kernel.read_i32(v263)
+                v265 = v254 & 255u32
+                v266 = v265.to_u64()
+                v267 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v266)
+                v268 = Kernel.read_i32(v267)
+                v269 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v256)
+                v270 = Kernel.read_i32(v269)
+                v271 = v260 ^ v264
+                v272 = v271 ^ v268
+                v273 = v272 ^ v270
+                v274 = v273 ^ v226
+                v275 = Kernel.read_i32(v19)
+                v276 = v274 ^ v275
+                v277 = v276 >> 8u32
+                v278 = v276 >> 16u32
+                v279 = v276 >> 24u32
+                v280 = v279.to_u64()
+                v281 = v276 & 255u32
+                v282 = v281.to_u64()
+                v283 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v282)
+                v284 = Kernel.read_i32(v283)
+                v285 = v277 & 255u32
+                v286 = v285.to_u64()
+                v287 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v286)
+                v288 = Kernel.read_i32(v287)
+                v289 = v278 & 255u32
+                v290 = v289.to_u64()
+                v291 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v290)
+                v292 = Kernel.read_i32(v291)
+                v293 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v280)
+                v294 = Kernel.read_i32(v293)
+                v295 = v284 ^ v288
+                v296 = v295 ^ v292
+                v297 = v296 ^ v294
+                v298 = v297 ^ v250
+                v299 = Kernel.read_i32(v20)
+                v300 = v298 ^ v299
+                v301 = v300 >> 8u32
+                v302 = v300 >> 16u32
+                v303 = v300 >> 24u32
+                v304 = v303.to_u64()
+                v305 = v300 & 255u32
+                v306 = v305.to_u64()
+                v307 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v306)
+                v308 = Kernel.read_i32(v307)
+                v309 = v301 & 255u32
+                v310 = v309.to_u64()
+                v311 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v310)
+                v312 = Kernel.read_i32(v311)
+                v313 = v302 & 255u32
+                v314 = v313.to_u64()
+                v315 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v314)
+                v316 = Kernel.read_i32(v315)
+                v317 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v304)
+                v318 = Kernel.read_i32(v317)
+                v319 = v308 ^ v312
+                v320 = v319 ^ v316
+                v321 = v320 ^ v318
+                v322 = v321 ^ v274
+                v323 = Kernel.read_i32(v21)
+                v324 = v322 ^ v323
+                v325 = v324 >> 8u32
+                v326 = v324 >> 16u32
+                v327 = v324 >> 24u32
+                v328 = v327.to_u64()
+                v329 = v324 & 255u32
+                v330 = v329.to_u64()
+                v331 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v330)
+                v332 = Kernel.read_i32(v331)
+                v333 = v325 & 255u32
+                v334 = v333.to_u64()
+                v335 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v334)
+                v336 = Kernel.read_i32(v335)
+                v337 = v326 & 255u32
+                v338 = v337.to_u64()
+                v339 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v338)
+                v340 = Kernel.read_i32(v339)
+                v341 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v328)
+                v342 = Kernel.read_i32(v341)
+                v343 = v332 ^ v336
+                v344 = v343 ^ v340
+                v345 = v344 ^ v342
+                v346 = v345 ^ v298
+                v347 = Kernel.read_i32(v22)
+                v348 = v346 ^ v347
+                v349 = v348 >> 8u32
+                v350 = v348 >> 16u32
+                v351 = v348 >> 24u32
+                v352 = v351.to_u64()
+                v353 = v348 & 255u32
+                v354 = v353.to_u64()
+                v355 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v354)
+                v356 = Kernel.read_i32(v355)
+                v357 = v349 & 255u32
+                v358 = v357.to_u64()
+                v359 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v358)
+                v360 = Kernel.read_i32(v359)
+                v361 = v350 & 255u32
+                v362 = v361.to_u64()
+                v363 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v362)
+                v364 = Kernel.read_i32(v363)
+                v365 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v352)
+                v366 = Kernel.read_i32(v365)
+                v367 = v356 ^ v360
+                v368 = v367 ^ v364
+                v369 = v368 ^ v366
+                v370 = v369 ^ v322
+                v371 = Kernel.read_i32(v23)
+                v372 = v370 ^ v371
+                v373 = v372 >> 8u32
+                v374 = v372 >> 16u32
+                v375 = v372 >> 24u32
+                v376 = v375.to_u64()
+                v377 = v372 & 255u32
+                v378 = v377.to_u64()
+                v379 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v378)
+                v380 = Kernel.read_i32(v379)
+                v381 = v373 & 255u32
+                v382 = v381.to_u64()
+                v383 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v382)
+                v384 = Kernel.read_i32(v383)
+                v385 = v374 & 255u32
+                v386 = v385.to_u64()
+                v387 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v386)
+                v388 = Kernel.read_i32(v387)
+                v389 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v376)
+                v390 = Kernel.read_i32(v389)
+                v391 = v380 ^ v384
+                v392 = v391 ^ v388
+                v393 = v392 ^ v390
+                v394 = v393 ^ v346
+                v395 = Kernel.read_i32(v0_key)
+                v396 = v394 ^ v395
+                v397 = v396 >> 8u32
+                v398 = v396 >> 16u32
+                v399 = v396 >> 24u32
+                v400 = v399.to_u64()
+                v401 = v396 & 255u32
+                v402 = v401.to_u64()
+                v403 = Kernel.offset_256_x_i32(Kernel.addr_sbox0(), 0u64, v402)
+                v404 = Kernel.read_i32(v403)
+                v405 = v397 & 255u32
+                v406 = v405.to_u64()
+                v407 = Kernel.offset_256_x_i32(Kernel.addr_sbox1(), 0u64, v406)
+                v408 = Kernel.read_i32(v407)
+                v409 = v398 & 255u32
+                v410 = v409.to_u64()
+                v411 = Kernel.offset_256_x_i32(Kernel.addr_sbox2(), 0u64, v410)
+                v412 = Kernel.read_i32(v411)
+                v413 = Kernel.offset_256_x_i32(Kernel.addr_sbox3(), 0u64, v400)
+                v414 = Kernel.read_i32(v413)
+                v415 = v404 ^ v408
+                v416 = v415 ^ v412
+                v417 = v416 ^ v414
+                v418 = v417 ^ v370
+                v419 = v394.to_u64()
+                v420 = v419 << 32u64
+                v421 = v418.to_u64()
+                v422 = v420 | v421
+                v423 = v422 ^ v26_prev
+                v424_dst_blocks = Kernel.offset_i8(v28_dst_blocks, 8u64)
+                Kernel.write_i64(v423, v28_dst_blocks)
+                v425_prev = v423 ^ v31
+                v426 = v29_nblocks == 0u64
+                if v426 { continue(427, 24) } else { continue(24, 24) }
+            }
+            427 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+

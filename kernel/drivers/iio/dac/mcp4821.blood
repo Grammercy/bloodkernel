@@ -1,0 +1,381 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2023 Anshul Dalal <anshulusr@gmail.com>
+//
+// Driver for Microchip MCP4801, MCP4802, MCP4811, MCP4812, MCP4821 and MCP4822
+//
+// Based on the work of:
+// 	Michael Welling (MCP4922 Driver)
+//
+// Datasheet:
+// 	MCP48x1: https://ww1.microchip.com/downloads/en/DeviceDoc/22244B.pdf
+// 	MCP48x2: https://ww1.microchip.com/downloads/en/DeviceDoc/20002249B.pdf
+//
+// TODO:
+// 	- Regulator control
+// drivers/iio/dac/mcp4821.c
+
+namespace unit_f52a12c5e618f991
+
+extern service Kernel {
+    fn addr_this_module() -> u64 = "bk_addr_this_module"
+    fn addr_mcp4821_driver() -> u64 = "bk_addr_mcp4821_driver"
+    fn call_spi_register_driver(a0: u64, a1: u64) -> u32 = "bk_call_spi_register_driver"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_mcp482() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_mcp482"
+    fn call_driver_unregister(a0: u64) = "bk_call_driver_unregister"
+    fn call_spi_get_device_match_data(a0: u64) -> u64 = "bk_call_spi_get_device_match_data"
+    fn const_null() -> u64 = "bk_const_null"
+    fn call_devm_iio_device_alloc(a0: u64, a1: u32) -> u64 = "bk_call_devm_iio_device_alloc"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn addr_mcp4821_info() -> u64 = "bk_addr_mcp4821_info"
+    fn write_i32_2(a0: u32, a1: u64) = "bk_write_i32_2"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn call_devm_iio_device_register(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_devm_iio_device_register"
+    fn read_i32_2(a0: u64) -> u32 = "bk_read_i32_2"
+    fn op_sext_i64(a0: u32) -> u64 = "bk_op_sext_i64"
+    fn offset_2_x_i16(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_2_x_i16"
+    fn read_i16(a0: u64) -> u16 = "bk_read_i16"
+    fn stack_struct_spi_message(a0: u32) -> u64 = "bk_stack_struct_spi_message"
+    fn stack_struct_spi_transfer(a0: u32) -> u64 = "bk_stack_struct_spi_transfer"
+    fn stack_i16(a0: u32) -> u64 = "bk_stack_i16"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn call_llvm_bswap_i16(a0: u16) -> u16 = "bk_call_llvm_bswap_i16"
+    fn write_i16(a0: u16, a1: u64) = "bk_write_i16"
+    fn offset_i8_2(a0: u64, a1: u64) -> u64 = "bk_offset_i8_2"
+    fn call_llvm_memset_p0_i64(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64"
+    fn call_llvm_memset_p0_i64_2(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64_2"
+    fn write_volatile_ptr(a0: u64, a1: u64) = "bk_write_volatile_ptr"
+    fn call_spi_sync(a0: u64, a1: u64) -> u32 = "bk_call_spi_sync"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+    fn addr_str_8() -> u64 = "bk_addr_str_8"
+    fn call_dev_err(a0: u64, a1: u64, a2: u32) = "bk_call_dev_err"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_mod_device_table_kmod_mcp4821_of_mcp4821_of_table: (Fill, Fill, str, str, Fill, Fill, str, str, Fill, Fill, str, str, Fill, Fill, str, str, Fill, Fill, str, str, Fill, Fill, str, str, Fill) = (Fill.zero, Fill.zero, "microchip\x2Cmcp4801\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", "mcp4821_chip_info_table", Fill.zero, Fill.zero, "microchip\x2Cmcp4802\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", "mcp4821_chip_info_table", Fill.zero, Fill.zero, "microchip\x2Cmcp4811\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", "mcp4821_chip_info_table", Fill.zero, Fill.zero, "microchip\x2Cmcp4812\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", "mcp4821_chip_info_table", Fill.zero, Fill.zero, "microchip\x2Cmcp4821\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", "mcp4821_chip_info_table", Fill.zero, Fill.zero, "microchip\x2Cmcp4822\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", "mcp4821_chip_info_table", Fill.zero)
+pub const init_mod_device_table_kmod_mcp4821_spi_mcp4821_id_table: (str, str, str, str, str, str, str, str, str, str, str, str, Fill) = ("mcp4801\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", "mcp4821_chip_info_table", "mcp4802\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", "mcp4821_chip_info_table", "mcp4811\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", "mcp4821_chip_info_table", "mcp4812\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", "mcp4821_chip_info_table", "mcp4821\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", "mcp4821_chip_info_table", "mcp4822\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", "mcp4821_chip_info_table", Fill.zero)
+pub const init_unique_id_addressable_init_module_393: str = "init_module"
+pub const init_unique_id_addressable_cleanup_module_394: str = "cleanup_module"
+pub const init_unique_id_modinfo_395: str = "author=Anshul Dalal <anshulusr@gmail.com>\x00"
+pub const init_unique_id_modinfo_396: str = "description=Microchip MCP4821 DAC Driver\x00"
+pub const init_unique_id_modinfo_397: str = "license=GPL\x00"
+pub const init_str: str = "mcp4801\x00"
+pub const init_str_1: str = "mcp4802\x00"
+pub const init_str_2: str = "mcp4811\x00"
+pub const init_str_3: str = "mcp4812\x00"
+pub const init_str_4: str = "mcp4821\x00"
+pub const init_str_5: str = "mcp4822\x00"
+pub fn init_mcp4821_chip_info_table() -> (str, u32, Fill, u32, u32, u32, Fill, u64, u32, Fill, Fill, u8, u8, u8, u8, Fill, u32, Fill, u64, u64, u64, u64, u64, u64, u64, u64, u64, u32, Fill, u64, u64, u64) { (".str", 1, Fill.zero, 0, 0, 0, Fill.zero, 0, 0, Fill.zero, Fill.zero, 8, 0, 4, 0, Fill.zero, 0, Fill.zero, 1, 0, 4, 4, 0, 0, 0, 0, 0, 0, Fill.zero, 0, 0, 0) }
+pub fn init_mcp4821_chip_info_table_at_32() -> (u8, Fill, Fill, str, u32, Fill, u32, u32, u32, Fill, u64, u32, Fill, Fill, u8, u8, u8, u8, Fill, u32, Fill, u64, u64, u64, u64, u64, u64, u64, u64, u64, u32, Fill) { (6, Fill.zero, Fill.zero, ".str.1", 2, Fill.zero, 0, 0, 0, Fill.zero, 0, 0, Fill.zero, Fill.zero, 8, 0, 4, 0, Fill.zero, 0, Fill.zero, 1, 0, 4, 4, 0, 0, 0, 0, 0, 0, Fill.zero) }
+pub fn init_mcp4821_chip_info_table_at_64() -> (u64, u64, u64, u8, Fill, u32, u32, u32, Fill, u64, u32, Fill, Fill, u8, u8, u8, u8, Fill, u32, Fill, u64, u64, u64, u64, u64, u64, u64, u64, u64, u32, Fill, u64) { (0, 0, 0, 6, Fill.zero, 0, 1, 0, Fill.zero, 0, 0, Fill.zero, Fill.zero, 8, 0, 4, 0, Fill.zero, 0, Fill.zero, 1, 0, 4, 4, 0, 0, 0, 0, 0, 0, Fill.zero, 0) }
+pub fn init_mcp4821_chip_info_table_at_96() -> (u64, u64, u8, Fill, str, u32, Fill, u32, u32, u32, Fill, u64, u32, Fill, Fill, u8, u8, u8, u8, Fill, u32, Fill, u64, u64, u64, u64, u64, u64, u64, u64, u64, u32) { (0, 0, 6, Fill.zero, ".str.2", 1, Fill.zero, 0, 0, 0, Fill.zero, 0, 0, Fill.zero, Fill.zero, 10, 0, 2, 0, Fill.zero, 0, Fill.zero, 1, 0, 4, 4, 0, 0, 0, 0, 0, 0) }
+pub fn init_mcp4821_chip_info_table_at_128() -> (Fill, u64, u64, u64, u8, Fill, Fill, str, u32, Fill, u32, u32, u32, Fill, u64, u32, Fill, Fill, u8, u8, u8, u8, Fill, u32, Fill, u64, u64, u64, u64, u64, u64, u64) { (Fill.zero, 0, 0, 0, 6, Fill.zero, Fill.zero, ".str.3", 2, Fill.zero, 0, 0, 0, Fill.zero, 0, 0, Fill.zero, Fill.zero, 10, 0, 2, 0, Fill.zero, 0, Fill.zero, 1, 0, 4, 4, 0, 0, 0) }
+pub fn init_mcp4821_chip_info_table_at_160() -> (u64, u64, u32, Fill, u64, u64, u64, u8, Fill, u32, u32, u32, Fill, u64, u32, Fill, Fill, u8, u8, u8, u8, Fill, u32, Fill, u64, u64, u64, u64, u64, u64, u64, u64) { (0, 0, 0, Fill.zero, 0, 0, 0, 6, Fill.zero, 0, 1, 0, Fill.zero, 0, 0, Fill.zero, Fill.zero, 10, 0, 2, 0, Fill.zero, 0, Fill.zero, 1, 0, 4, 4, 0, 0, 0, 0) }
+pub fn init_mcp4821_chip_info_table_at_192() -> (u64, u32, Fill, u64, u64, u64, u8, Fill, str, u32, Fill, u32, u32, u32, Fill, u64, u32, Fill, Fill, u8, u8, u8, u8, Fill, u32, Fill, u64, u64, u64, u64, u64, u64) { (0, 0, Fill.zero, 0, 0, 0, 6, Fill.zero, ".str.4", 1, Fill.zero, 0, 0, 0, Fill.zero, 0, 0, Fill.zero, Fill.zero, 12, 0, 0, 0, Fill.zero, 0, Fill.zero, 1, 0, 4, 4, 0, 0) }
+pub fn init_mcp4821_chip_info_table_at_224() -> (u64, u64, u64, u32, Fill, u64, u64, u64, u8, Fill, Fill, str, u32, Fill, u32, u32, u32, Fill, u64, u32, Fill, Fill, u8, u8, u8, u8, Fill, u32, Fill, u64, u64, u64) { (0, 0, 0, 0, Fill.zero, 0, 0, 0, 6, Fill.zero, Fill.zero, ".str.5", 2, Fill.zero, 0, 0, 0, Fill.zero, 0, 0, Fill.zero, Fill.zero, 12, 0, 0, 0, Fill.zero, 0, Fill.zero, 1, 0, 4) }
+pub fn init_mcp4821_chip_info_table_at_256() -> (u64, u64, u64, u64, u64, u64, u32, Fill, u64, u64, u64, u8, Fill, u32, u32, u32, Fill, u64, u32, Fill, Fill, u8, u8, u8, u8, Fill, u32, Fill, u64, u64, u64, u64, u64) { (4, 0, 0, 0, 0, 0, 0, Fill.zero, 0, 0, 0, 6, Fill.zero, 0, 1, 0, Fill.zero, 0, 0, Fill.zero, Fill.zero, 12, 0, 0, 0, Fill.zero, 0, Fill.zero, 1, 0, 4, 4, 0) }
+pub fn init_mcp4821_chip_info_table_at_289() -> (u64, u64, u64, u64, u32, Fill, u64, u64, u64, u8, Fill) { (0, 0, 0, 0, 0, Fill.zero, 0, 0, 0, 6, Fill.zero) }
+pub const init_mcp4821_driver: (str, str, u64, u64, str, u64, u64, u64, u8, Fill, u32, str, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, Fill) = ("__mod_device_table__kmod_mcp4821__spi__mcp4821_id_table", "mcp4821_probe", 0, 0, ".str.4", 0, 0, 0, 0, Fill.zero, 0, "__mod_device_table__kmod_mcp4821__of__mcp4821_of_table", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero)
+pub const init_mcp4821_info: (u64, u64, str, u64, str, str, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64) = (0, 0, "mcp4821_read_raw", 0, "mcp4821_read_avail", "mcp4821_write_raw", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+pub const init_mcp4821_write_raw_entry: (str, str, str, u32, str, str) = (".str.8", ".str.9", ".str.10", 197, ".str.11", ".str.12")
+pub const init_str_8: str = "Failed to write to device: %d\x00"
+pub const init_str_9: str = "mcp4821_write_raw\x00"
+pub const init_str_10: str = "drivers/iio/dac/mcp4821.c\x00"
+pub const init_str_11: str = "\x013\x00"
+pub const init_str_12: str = "%s %s: \x00"
+pub const init_mcp4821_write_raw_entry_ptr: str = "mcp4821_write_raw._entry"
+
+@overflow(wrap)
+pub fn k_init_module() -> u32 needs { Kernel } {
+    let v1: u32 = Kernel.call_spi_register_driver(Kernel.addr_this_module(), Kernel.addr_mcp4821_driver())
+    return v1
+}
+
+@overflow(wrap)
+pub fn k_cleanup_module() needs { Kernel } {
+    Kernel.call_driver_unregister(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_mcp482())
+    return
+}
+
+@overflow(wrap)
+pub fn k_mcp4821_probe(v0_spi: u64) -> u32 needs { Kernel } {
+    let v2_info: u64 = 0
+    let v5_indio_dev: u64 = 0
+    let v26: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2_info = Kernel.call_spi_get_device_match_data(v0_spi)
+                let v3: bool = v2_info == Kernel.const_null()
+                if v3 { continue(27, 1) } else { continue(4, 1) }
+            }
+            4 => {
+                v5_indio_dev = Kernel.call_devm_iio_device_alloc(v0_spi, 32u32)
+                let v6: bool = v5_indio_dev == Kernel.const_null()
+                if v6 { continue(27, 4) } else { continue(7, 4) }
+            }
+            7 => {
+                let v8: u64 = Kernel.offset_i8(v5_indio_dev, 944u64)
+                let v9_state: u64 = Kernel.read_ptr(v8)
+                Kernel.write_ptr(v0_spi, v9_state)
+                let v10: u64 = Kernel.offset_i8(v9_state, 12u64)
+                Kernel.write_i32(2u32, v10)
+                let v11: u64 = Kernel.read_ptr(v2_info)
+                let v12: u64 = Kernel.offset_i8(v5_indio_dev, 912u64)
+                Kernel.write_ptr(v11, v12)
+                let v13: u64 = Kernel.offset_i8(v5_indio_dev, 928u64)
+                Kernel.write_ptr(Kernel.addr_mcp4821_info(), v13)
+                Kernel.write_i32_2(1u32, v5_indio_dev)
+                let v14: u64 = Kernel.offset_i8(v2_info, 16u64)
+                let v15: u64 = Kernel.offset_i8(v5_indio_dev, 896u64)
+                Kernel.write_ptr(v14, v15)
+                let v16: u64 = Kernel.offset_i8(v2_info, 8u64)
+                let v17: u32 = Kernel.read_i32(v16)
+                let v18: u64 = Kernel.offset_i8(v5_indio_dev, 904u64)
+                Kernel.write_i32_2(v17, v18)
+                let v19: u64 = Kernel.offset_i8(v2_info, 49u64)
+                let v20: u8 = Kernel.read_i8(v19)
+                let v21: u32 = v20.to_u32()
+                let v22: u64 = Kernel.offset_i8(v9_state, 16u64)
+                Kernel.write_i32_2(2048u32, v22)
+                let v23: u64 = Kernel.offset_i8(v9_state, 20u64)
+                Kernel.write_i32(v21, v23)
+                let v24: u64 = Kernel.offset_i8(v9_state, 24u64)
+                Kernel.write_i32_2(4096u32, v24)
+                let v25: u64 = Kernel.offset_i8(v9_state, 28u64)
+                Kernel.write_i32(v21, v25)
+                v26 = Kernel.call_devm_iio_device_register(v0_spi, v5_indio_dev, Kernel.addr_this_module())
+                continue(27, 7)
+            }
+            27 => {
+                let t28: u32 = match prev { 7 => v26, 1 => 4294967235u32, 4 => 4294967284u32, _ => 0 }
+                let v28: u32 = t28
+                return v28
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_mcp4821_read_raw(v0_indio_dev: u64, v1_chan: u64, v2_val: u64, v3_val2: u64, v4_mask: u64) -> u32 needs { Kernel } {
+    let v7_state: u64 = 0
+    loop (pc: u32 = 5, prev: u32 = 5) {
+        match pc {
+            5 => {
+                let v6: u64 = Kernel.offset_i8(v0_indio_dev, 944u64)
+                v7_state = Kernel.read_ptr(v6)
+                match v4_mask {
+                    0 => continue(8, 5)
+                    2 => continue(16, 5)
+                    _ => continue(23, 5)
+                }
+            }
+            8 => {
+                let v9: u64 = Kernel.offset_i8(v7_state, 8u64)
+                let v10: u64 = Kernel.offset_i8(v1_chan, 4u64)
+                let v11: u32 = Kernel.read_i32_2(v10)
+                let v12: u64 = Kernel.op_sext_i64(v11)
+                let v13: u64 = Kernel.offset_2_x_i16(v9, 0u64, v12)
+                let v14: u16 = Kernel.read_i16(v13)
+                let v15: u32 = v14.to_u32()
+                Kernel.write_i32(v15, v2_val)
+                continue(23, 8)
+            }
+            16 => {
+                let v17: u64 = Kernel.offset_i8(v7_state, 12u64)
+                let v18: u32 = Kernel.read_i32_2(v17)
+                let v19: u32 = v18 << 11u32
+                Kernel.write_i32(v19, v2_val)
+                let v20: u64 = Kernel.offset_i8(v1_chan, 33u64)
+                let v21: u8 = Kernel.read_i8(v20)
+                let v22: u32 = v21.to_u32()
+                Kernel.write_i32(v22, v3_val2)
+                continue(23, 16)
+            }
+            23 => {
+                let t24: u32 = match prev { 8 => 1u32, 16 => 11u32, 5 => 4294967274u32, _ => 0 }
+                let v24: u32 = t24
+                return v24
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_mcp4821_read_avail(v0_indio_dev: u64, v1: u64, v2_vals: u64, v3_type: u64, v4_length: u64, v5_info: u64) -> u32 needs { Kernel } {
+    loop (pc: u32 = 6, prev: u32 = 6) {
+        match pc {
+            6 => {
+                let v7: bool = v5_info == 2u64
+                if v7 { continue(8, 6) } else { continue(12, 6) }
+            }
+            8 => {
+                let v9: u64 = Kernel.offset_i8(v0_indio_dev, 944u64)
+                let v10_state: u64 = Kernel.read_ptr(v9)
+                let v11: u64 = Kernel.offset_i8(v10_state, 16u64)
+                Kernel.write_ptr(v11, v2_vals)
+                Kernel.write_i32(11u32, v3_type)
+                Kernel.write_i32(4u32, v4_length)
+                continue(12, 8)
+            }
+            12 => {
+                let t13: u32 = match prev { 8 => 0u32, 6 => 4294967274u32, _ => 0 }
+                let v13: u32 = t13
+                return v13
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_mcp4821_write_raw(v0_indio_dev: u64, v1_chan: u64, v2_val: u32, v3_val2: u32, v4_mask: u64) -> u32 needs { Kernel } {
+    let v6: u64 = 0
+    let v7: u64 = 0
+    let v8: u64 = 0
+    let v10_state: u64 = 0
+    let v28: u64 = 0
+    let v48_ret: u32 = 0
+    let v61: u64 = 0
+    loop (pc: u32 = 5, prev: u32 = 5) {
+        match pc {
+            5 => {
+                v6 = Kernel.stack_struct_spi_message(1u32)
+                v7 = Kernel.stack_struct_spi_transfer(1u32)
+                v8 = Kernel.stack_i16(1u32)
+                let v9: u64 = Kernel.offset_i8(v0_indio_dev, 944u64)
+                v10_state = Kernel.read_ptr(v9)
+                Kernel.call_llvm_lifetime_start_p0(2u64, v8)
+                match v4_mask {
+                    0 => continue(11, 5)
+                    2 => continue(58, 5)
+                    _ => continue(81, 5)
+                }
+            }
+            11 => {
+                let v12: bool = v3_val2 != 0u32
+                let v13: bool = v2_val.to_i32() < 0u32.to_i32()
+                let v14: bool = v13 || v12
+                if v14 { continue(81, 11) } else { continue(15, 11) }
+            }
+            15 => {
+                let v16: u64 = v2_val.to_u64()
+                let v17: u64 = Kernel.offset_i8(v1_chan, 33u64)
+                let v18: u8 = Kernel.read_i8(v17)
+                let v19: u64 = v18.to_u64()
+                let v20: u64 = v16 >> v19
+                let v21: bool = v20 == 0u64
+                if v21 { continue(22, 15) } else { continue(81, 15) }
+            }
+            22 => {
+                let v23: u64 = Kernel.offset_i8(v1_chan, 35u64)
+                let v24: u8 = Kernel.read_i8(v23)
+                let v25: u32 = v24.to_u32()
+                let v26: u32 = v2_val << v25
+                let v27: u16 = v26.to_u16()
+                v28 = Kernel.offset_i8(v1_chan, 4u64)
+                let v29: u32 = Kernel.read_i32_2(v28)
+                let v30: bool = v29 == 0u32
+                let v31: u16 = if v30 { 4096u16 } else { 36864u16 }
+                let v32_write_val: u16 = v31 | v27
+                let v33: u64 = Kernel.offset_i8(v10_state, 12u64)
+                let v34: u32 = Kernel.read_i32_2(v33)
+                let v35: bool = v34 == 1u32
+                let v36: u16 = v32_write_val | 8192u16
+                let v37_write_val: u16 = if v35 { v36 } else { v32_write_val }
+                let v38: u16 = Kernel.call_llvm_bswap_i16(v37_write_val)
+                Kernel.write_i16(v38, v8)
+                let v39: u64 = Kernel.read_ptr(v10_state)
+                Kernel.call_llvm_lifetime_start_p0(136u64, v7)
+                let v40: u64 = Kernel.offset_i8_2(v7, 8u64)
+                Kernel.call_llvm_memset_p0_i64(v40, 0u8, 112u64, false)
+                Kernel.write_ptr(v8, v7)
+                let v41: u64 = Kernel.offset_i8_2(v7, 16u64)
+                Kernel.write_i32_2(2u32, v41)
+                Kernel.call_llvm_lifetime_start_p0(112u64, v6)
+                let v42: u64 = Kernel.offset_i8_2(v6, 16u64)
+                Kernel.call_llvm_memset_p0_i64_2(v42, 0u8, 80u64, false)
+                Kernel.write_volatile_ptr(v6, v6)
+                let v43: u64 = Kernel.offset_i8_2(v6, 8u64)
+                Kernel.write_volatile_ptr(v6, v43)
+                let v44: u64 = Kernel.offset_i8_2(v6, 96u64)
+                Kernel.write_volatile_ptr(v44, v44)
+                let v45: u64 = Kernel.offset_i8_2(v6, 104u64)
+                Kernel.write_volatile_ptr(v44, v45)
+                let v46: u64 = Kernel.offset_i8_2(v7, 120u64)
+                Kernel.write_ptr(v46, v43)
+                Kernel.write_ptr(v6, v46)
+                let v47: u64 = Kernel.offset_i8_2(v7, 128u64)
+                Kernel.write_ptr(v6, v47)
+                Kernel.write_volatile_ptr(v46, v6)
+                v48_ret = Kernel.call_spi_sync(v39, v6)
+                Kernel.call_llvm_lifetime_end_p0(112u64, v6)
+                Kernel.call_llvm_lifetime_end_p0(136u64, v7)
+                let v49: bool = v48_ret == 0u32
+                if v49 { continue(52, 22) } else { continue(50, 22) }
+            }
+            50 => {
+                let v51: u64 = Kernel.read_ptr(v10_state)
+                Kernel.call_dev_err(v51, Kernel.addr_str_8(), v48_ret)
+                continue(81, 50)
+            }
+            52 => {
+                let v53: u16 = v2_val.to_u16()
+                let v54: u64 = Kernel.offset_i8(v10_state, 8u64)
+                let v55: u32 = Kernel.read_i32_2(v28)
+                let v56: u64 = Kernel.op_sext_i64(v55)
+                let v57: u64 = Kernel.offset_2_x_i16(v54, 0u64, v56)
+                Kernel.write_i16(v53, v57)
+                continue(81, 52)
+            }
+            58 => {
+                let v59: u64 = Kernel.offset_i8(v1_chan, 33u64)
+                let v60: u8 = Kernel.read_i8(v59)
+                v61 = v60.to_u64()
+                let v62: u64 = 2048000000u64 >> v61
+                let v63: u32 = v62.to_u32()
+                let v64_v2: u32 = v63 % 1000000u32
+                let v65_v: u32 = v63 / 1000000u32
+                let v66: bool = v2_val == v65_v
+                let v67: bool = v3_val2 == v64_v2
+                let v68: bool = v66 && v67
+                if v68 { continue(69, 58) } else { continue(71, 58) }
+            }
+            69 => {
+                let v70: u64 = Kernel.offset_i8(v10_state, 12u64)
+                Kernel.write_i32(1u32, v70)
+                continue(81, 69)
+            }
+            71 => {
+                let v72: u64 = 4096000000u64 >> v61
+                let v73: u32 = v72.to_u32()
+                let v74_v2: u32 = v73 % 1000000u32
+                let v75_v: u32 = v73 / 1000000u32
+                let v76: bool = v2_val == v75_v
+                let v77: bool = v3_val2 == v74_v2
+                let v78: bool = v76 && v77
+                if v78 { continue(79, 71) } else { continue(81, 71) }
+            }
+            79 => {
+                let v80: u64 = Kernel.offset_i8(v10_state, 12u64)
+                Kernel.write_i32(2u32, v80)
+                continue(81, 79)
+            }
+            81 => {
+                let t82: u32 = match prev { 50 => v48_ret, 52 => 0u32, 69 => 0u32, 79 => 0u32, 11 => 4294967274u32, 15 => 4294967274u32, 71 => 4294967274u32, 5 => 4294967274u32, _ => 0 }
+                let v82: u32 = t82
+                Kernel.call_llvm_lifetime_end_p0(2u64, v8)
+                return v82
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

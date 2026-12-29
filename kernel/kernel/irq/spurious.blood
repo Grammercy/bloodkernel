@@ -1,0 +1,700 @@
+// SPDX-License-Identifier: GPL-2.0
+// Copyright (C) 1992, 1998-2004 Linus Torvalds, Ingo Molnar
+//
+// This file contains spurious interrupt handling.
+// kernel/irq/spurious.c
+
+namespace unit_9a8538547a4db1be
+
+pub const text_asm_lock_xaddl_0_1: str = "lock xaddl $$0, $$1"
+pub const text_asm_movl_gs_1_0: str = "movl %gs:$$1, $$0"
+pub const text_asm_lock_decl_0: str = "lock decl $$0"
+pub const text_asm_alt_oldinstr_771_alt_oldinst: str = "# ALT: oldinstr\n771:\n\t# ALT: oldinstr\n771:\n\t911: .pushsection .discard.annotate_insn, \x22M\x22, @progbits, 8; .long 911b - ., 2; .popsection\n\tcall *$$2\n772:\n# ALT: padding\n.skip -(((775f-774f)-(772b-771b)) > 0) * ((775f-774f)-(772b-771b)),0x90\n773:\n.pushsection .altinstructions, \x22aM\x22, @progbits, 14\n .long 771b - .\n .long 774f - .\n .4byte (((1 << 1) << 16) $$| (( 3*32+21)))\n .byte 773b-771b\n .byte 775f-774f\n.popsection\n.pushsection .altinstr_replacement, \x22ax\x22\n912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n# ALT: replacement\n774:\n\tcall BUG_func\n775:\n.popsection\n\n772:\n# ALT: padding\n.skip -(((775f-774f)-(772b-771b)) > 0) * ((775f-774f)-(772b-771b)),0x90\n773:\n.pushsection .altinstructions, \x22aM\x22, @progbits, 14\n .long 771b - .\n .long 774f - .\n .4byte (((1 << 0) << 16) $$| (( 8*32+16)))\n .byte 773b-771b\n .byte 775f-774f\n.popsection\n.pushsection .altinstr_replacement, \x22ax\x22\n912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n# ALT: replacement\n774:\n\tcli\n775:\n.popsection\n"
+pub const text_asm_alt_oldinstr_771_alt_oldinst_2: str = "# ALT: oldinstr\n771:\n\t# ALT: oldinstr\n771:\n\t911: .pushsection .discard.annotate_insn, \x22M\x22, @progbits, 8; .long 911b - ., 2; .popsection\n\tcall *$$2\n772:\n# ALT: padding\n.skip -(((775f-774f)-(772b-771b)) > 0) * ((775f-774f)-(772b-771b)),0x90\n773:\n.pushsection .altinstructions, \x22aM\x22, @progbits, 14\n .long 771b - .\n .long 774f - .\n .4byte (((1 << 1) << 16) $$| (( 3*32+21)))\n .byte 773b-771b\n .byte 775f-774f\n.popsection\n.pushsection .altinstr_replacement, \x22ax\x22\n912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n# ALT: replacement\n774:\n\tcall BUG_func\n775:\n.popsection\n\n772:\n# ALT: padding\n.skip -(((775f-774f)-(772b-771b)) > 0) * ((775f-774f)-(772b-771b)),0x90\n773:\n.pushsection .altinstructions, \x22aM\x22, @progbits, 14\n .long 771b - .\n .long 774f - .\n .4byte (((1 << 0) << 16) $$| (( 8*32+16)))\n .byte 773b-771b\n .byte 775f-774f\n.popsection\n.pushsection .altinstr_replacement, \x22ax\x22\n912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n# ALT: replacement\n774:\n\tsti\n775:\n.popsection\n"
+
+extern service Kernel {
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn read_i32_2(a0: u64) -> u32 = "bk_read_i32_2"
+    fn addr_report_bad_irq_count() -> u64 = "bk_addr_report_bad_irq_count"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn call_report_bad_irq(a0: u64, a1: u32) = "bk_call_report_bad_irq"
+    fn read_volatile_i32(a0: u64) -> u32 = "bk_read_volatile_i32"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn addr_jiffies() -> u64 = "bk_addr_jiffies"
+    fn read_volatile_i64(a0: u64) -> u64 = "bk_read_volatile_i64"
+    fn addr_irqfixup() -> u64 = "bk_addr_irqfixup"
+    fn write_i64(a0: u64, a1: u64) = "bk_write_i64"
+    fn read_volatile_ptr(a0: u64) -> u64 = "bk_read_volatile_ptr"
+    fn const_null() -> u64 = "bk_const_null"
+    fn call_misrouted_irq(a0: u32) -> u32 = "bk_call_misrouted_irq"
+    fn write_i32_2(a0: u32, a1: u64) = "bk_write_i32_2"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn call_printk(a0: u64, a1: u32) -> u32 = "bk_call_printk"
+    fn read_i32_3(a0: u64) -> u32 = "bk_read_i32_3"
+    fn write_i32_3(a0: u32, a1: u64) = "bk_write_i32_3"
+    fn call_irq_disable(a0: u64) = "bk_call_irq_disable"
+    fn addr_poll_spurious_irq_timer() -> u64 = "bk_addr_poll_spurious_irq_timer"
+    fn call_mod_timer(a0: u64, a1: u64) -> u32 = "bk_call_mod_timer"
+    fn addr_irq_poll_active() -> u64 = "bk_addr_irq_poll_active"
+    fn asm_lock_xaddl_0_1(a0: u64, a1: u32, a2: u64) -> u32 = "bk_asm_lock_xaddl_0_1"
+    fn addr_cpu_number() -> u64 = "bk_addr_cpu_number"
+    fn asm_movl_gs_1_0(a0: u64) -> u32 = "bk_asm_movl_gs_1_0"
+    fn addr_irq_poll_cpu() -> u64 = "bk_addr_irq_poll_cpu"
+    fn call_irq_get_nr_irqs() -> u32 = "bk_call_irq_get_nr_irqs"
+    fn call_irq_to_desc(a0: u32) -> u64 = "bk_call_irq_to_desc"
+    fn call_try_one_irq(a0: u64, a1: bool) -> bool = "bk_call_try_one_irq"
+    fn asm_lock_decl_0(a0: u64, a1: u64) = "bk_asm_lock_decl_0"
+    fn addr_str_6() -> u64 = "bk_addr_str_6"
+    fn call_printk_2(a0: u64, a1: u32, a2: u32) -> u32 = "bk_call_printk_2"
+    fn addr_str_9() -> u64 = "bk_addr_str_9"
+    fn call_dump_stack() = "bk_call_dump_stack"
+    fn addr_str_12() -> u64 = "bk_addr_str_12"
+    fn call_printk_3(a0: u64) -> u32 = "bk_call_printk_3"
+    fn call_raw_spin_lock_irqsave(a0: u64) -> u64 = "bk_call_raw_spin_lock_irqsave"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn read_ptr_2(a0: u64) -> u64 = "bk_read_ptr_2"
+    fn addr_str_15() -> u64 = "bk_addr_str_15"
+    fn call_printk_4(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_printk_4"
+    fn read_ptr_3(a0: u64) -> u64 = "bk_read_ptr_3"
+    fn addr_str_18() -> u64 = "bk_addr_str_18"
+    fn call_printk_5(a0: u64, a1: u64, a2: u64) -> u32 = "bk_call_printk_5"
+    fn addr_str_21() -> u64 = "bk_addr_str_21"
+    fn call_raw_spin_unlock_irqrestore(a0: u64, a1: u64) = "bk_call_raw_spin_unlock_irqrestore"
+    fn addr_noirqdebug() -> u64 = "bk_addr_noirqdebug"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+    fn addr_str_3() -> u64 = "bk_addr_str_3"
+    fn addr_str_24() -> u64 = "bk_addr_str_24"
+    fn addr_str_27() -> u64 = "bk_addr_str_27"
+    fn addr_str_29() -> u64 = "bk_addr_str_29"
+    fn addr_str_32() -> u64 = "bk_addr_str_32"
+    fn call_raw_spin_lock(a0: u64) = "bk_call_raw_spin_lock"
+    fn read_ptr_4(a0: u64) -> u64 = "bk_read_ptr_4"
+    fn call_handle_irq_event(a0: u64) -> u32 = "bk_call_handle_irq_event"
+    fn call_raw_spin_unlock(a0: u64) = "bk_call_raw_spin_unlock"
+    fn call_llvm_read_register_i64() -> u64 = "bk_call_llvm_read_register_i64"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_pv_ops() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_pv_ops"
+    fn asm_alt_oldinstr_771_alt_oldinst(a0: u64, a1: u64) -> u64 = "bk_asm_alt_oldinstr_771_alt_oldinst"
+    fn op_extractvalue_i64(a0: u64) -> u64 = "bk_op_extractvalue_i64"
+    fn call_llvm_write_register_i64(a0: u64) = "bk_call_llvm_write_register_i64"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_pv_ops_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_pv_ops_2"
+    fn asm_alt_oldinstr_771_alt_oldinst_2(a0: u64, a1: u64) -> u64 = "bk_asm_alt_oldinstr_771_alt_oldinst_2"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_note_interrupt_entry: (str, str, str, u32, u64, u64) = (".str", ".str.1", ".str.2", 372, 0, 0)
+pub const init_str: str = "\x010Disabling IRQ #%d\x0A\x00"
+pub const init_str_1: str = "note_interrupt\x00"
+pub const init_str_2: str = "kernel/irq/spurious.c\x00"
+pub const init_note_interrupt_entry_ptr: str = "note_interrupt._entry"
+pub const init_noirqdebug: u8 = 0
+pub const init_noirqdebug_setup_entry: (str, str, str, u32, u64, u64) = (".str.3", ".str.4", ".str.2", 387, 0, 0)
+pub const init_str_3: str = "\x016IRQ lockup detection disabled\x0A\x00"
+pub const init_str_4: str = "noirqdebug_setup\x00"
+pub const init_noirqdebug_setup_entry_ptr: str = "noirqdebug_setup._entry"
+pub const init_setup_str_noirqdebug_setup: str = "noirqdebug\x00"
+pub const init_setup_noirqdebug_setup: (str, str, u32, Fill) = ("__setup_str_noirqdebug_setup", "noirqdebug_setup", 0, Fill.zero)
+pub const init_param_str_noirqdebug: str = "spurious.noirqdebug\x00"
+pub const init_param_noirqdebug: (str, u64, str, u16, u8, u8, Fill, str) = ("__param_str_noirqdebug", 0, "param_ops_bool", 420, 255, 0, Fill.zero, "noirqdebug")
+pub const init_unique_id_modinfo_431: str = "spurious.parmtype=noirqdebug:bool\x00"
+pub const init_unique_id_modinfo_432: str = "spurious.parm=noirqdebug:Disable irq lockup detection when true\x00"
+pub const init_setup_str_irqfixup_setup: str = "irqfixup\x00"
+pub const init_setup_irqfixup_setup: (str, str, u32, Fill) = ("__setup_str_irqfixup_setup", "irqfixup_setup", 0, Fill.zero)
+pub const init_param_str_irqfixup: str = "spurious.irqfixup\x00"
+pub const init_irqfixup: u32 = 0
+pub const init_param_irqfixup: (str, u64, str, u16, u8, u8, Fill, str) = ("__param_str_irqfixup", 0, "param_ops_int", 420, 255, 0, Fill.zero, "irqfixup")
+pub const init_unique_id_modinfo_433: str = "spurious.parmtype=irqfixup:int\x00"
+pub const init_setup_str_irqpoll_setup: str = "irqpoll\x00"
+pub const init_setup_irqpoll_setup: (str, str, u32, Fill) = ("__setup_str_irqpoll_setup", "irqpoll_setup", 0, Fill.zero)
+pub const init_irq_poll_cpu: u32 = 0
+pub const init_report_bad_irq_count: u32 = 100
+pub const init_irq_poll_active: Fill = Fill.zero
+pub const init_report_bad_irq_entry: (str, str, str, u32, u64, u64) = (".str.6", ".str.7", ".str.2", 158, 0, 0)
+pub const init_str_6: str = "\x013irq event %d: bogus return value %x\x0A\x00"
+pub const init_str_7: str = "__report_bad_irq\x00"
+pub const init_report_bad_irq_entry_ptr: str = "__report_bad_irq._entry"
+pub const init_report_bad_irq_entry_8: (str, str, str, u32, u64, u64) = (".str.9", ".str.7", ".str.2", 160, 0, 0)
+pub const init_str_9: str = "\x013irq %d: nobody cared (try booting with the \x22irqpoll\x22 option)\x0A\x00"
+pub const init_report_bad_irq_entry_ptr_10: str = "__report_bad_irq._entry.8"
+pub const init_report_bad_irq_entry_11: (str, str, str, u32, u64, u64) = (".str.12", ".str.7", ".str.2", 162, 0, 0)
+pub const init_str_12: str = "\x013handlers:\x0A\x00"
+pub const init_report_bad_irq_entry_ptr_13: str = "__report_bad_irq._entry.11"
+pub const init_report_bad_irq_entry_14: (str, str, str, u32, u64, u64) = (".str.15", ".str.7", ".str.2", 172, 0, 0)
+pub const init_str_15: str = "\x013[<%p>] %ps\x00"
+pub const init_report_bad_irq_entry_ptr_16: str = "__report_bad_irq._entry.14"
+pub const init_report_bad_irq_entry_17: (str, str, str, u32, u64, u64) = (".str.18", ".str.7", ".str.2", 174, 0, 0)
+pub const init_str_18: str = "\x01c threaded [<%p>] %ps\x00"
+pub const init_report_bad_irq_entry_ptr_19: str = "__report_bad_irq._entry.17"
+pub const init_report_bad_irq_entry_20: (str, str, str, u32, u64, u64) = (".str.21", ".str.7", ".str.2", 175, 0, 0)
+pub const init_str_21: str = "\x01c\x0A\x00"
+pub const init_report_bad_irq_entry_ptr_22: str = "__report_bad_irq._entry.20"
+pub const init_poll_spurious_irq_timer: (u64, u64, u64, str, u32, Fill) = (16045481047390946048, 0, 0, "poll_spurious_irqs", 0, Fill.zero)
+pub const init_irqfixup_setup_entry: (str, str, str, u32, u64, u64) = (".str.24", ".str.25", ".str.2", 401, 0, 0)
+pub const init_str_24: str = "\x014Misrouted IRQ fixup support enabled.\x0A\x00"
+pub const init_str_25: str = "irqfixup_setup\x00"
+pub const init_irqfixup_setup_entry_ptr: str = "irqfixup_setup._entry"
+pub const init_irqfixup_setup_entry_26: (str, str, str, u32, u64, u64) = (".str.27", ".str.25", ".str.2", 402, 0, 0)
+pub const init_str_27: str = "\x014This may impact system performance.\x0A\x00"
+pub const init_irqfixup_setup_entry_ptr_28: str = "irqfixup_setup._entry.26"
+pub const init_irqpoll_setup_entry: (str, str, str, u32, u64, u64) = (".str.29", ".str.30", ".str.2", 415, 0, 0)
+pub const init_str_29: str = "\x014Misrouted IRQ fixup and polling support enabled\x0A\x00"
+pub const init_str_30: str = "irqpoll_setup\x00"
+pub const init_irqpoll_setup_entry_ptr: str = "irqpoll_setup._entry"
+pub const init_irqpoll_setup_entry_31: (str, str, str, u32, u64, u64) = (".str.32", ".str.30", ".str.2", 416, 0, 0)
+pub const init_str_32: str = "\x014This may significantly impact system performance\x0A\x00"
+pub const init_irqpoll_setup_entry_ptr_33: str = "irqpoll_setup._entry.31"
+
+@overflow(wrap)
+pub fn k_note_interrupt(v0_desc: u64, v1_action_ret: u32) needs { Kernel } {
+    let v3: u64 = 0
+    let v15: u32 = 0
+    let v23: u64 = 0
+    let v24: u32 = 0
+    let v30_handled: u32 = 0
+    let v39: u64 = 0
+    let v45: u64 = 0
+    let v48: u32 = 0
+    let v51_irq: u32 = 0
+    let v52: u32 = 0
+    let v58_irq: u32 = 0
+    let v63_irq: u32 = 0
+    let v64: u32 = 0
+    let v67: u32 = 0
+    let v68: u32 = 0
+    let v75: u64 = 0
+    let v92: u32 = 0
+    let v93: u32 = 0
+    let v94: u64 = 0
+    let v95: u32 = 0
+    let v98: u64 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = Kernel.offset_i8(v0_desc, 124u64)
+                let v4: u32 = Kernel.read_i32(v3)
+                let v5: u32 = v4 & 8u32
+                let v6: bool = v5 == 0u32
+                if v6 { continue(7, 2) } else { continue(115, 2) }
+            }
+            7 => {
+                let v8: u64 = Kernel.offset_i8(v0_desc, 120u64)
+                let v9: u32 = Kernel.read_i32_2(v8)
+                let v10: u32 = v9 & 262144u32
+                let v11: bool = v10 == 0u32
+                if v11 { continue(12, 7) } else { continue(115, 7) }
+            }
+            12 => {
+                let v13: bool = v1_action_ret < 4u32
+                if v13 { continue(19, 12) } else { continue(14, 12) }
+            }
+            14 => {
+                v15 = Kernel.read_i32(Kernel.addr_report_bad_irq_count())
+                let v16: bool = v15.to_i32() > 0u32.to_i32()
+                if v16 { continue(17, 14) } else { continue(115, 14) }
+            }
+            17 => {
+                let v18: u32 = v15 + 4294967295u32
+                Kernel.write_i32(v18, Kernel.addr_report_bad_irq_count())
+                Kernel.call_report_bad_irq(v0_desc, v1_action_ret)
+                continue(115, 17)
+            }
+            19 => {
+                let v20: bool = v1_action_ret < 2u32
+                if v20 { continue(36, 19) } else { continue(21, 19) }
+            }
+            21 => {
+                let v22: bool = v1_action_ret == 2u32
+                v23 = Kernel.offset_i8(v0_desc, 164u64)
+                v24 = Kernel.read_i32(v23)
+                if v22 { continue(25, 21) } else { continue(34, 21) }
+            }
+            25 => {
+                let v26: bool = v24.to_i32() < 0u32.to_i32()
+                if v26 { continue(27, 25) } else { continue(32, 25) }
+            }
+            27 => {
+                let v28: u64 = Kernel.offset_i8(v0_desc, 160u64)
+                let v29_handled: u32 = Kernel.read_volatile_i32(v28)
+                v30_handled = v29_handled | 2147483648u32
+                let v31: bool = v30_handled == v24
+                if v31 { continue(38, 27) } else { continue(61, 27) }
+            }
+            32 => {
+                let v33: u32 = v24 | 2147483648u32
+                Kernel.write_i32(v33, v23)
+                continue(115, 32)
+            }
+            34 => {
+                let v35: u32 = v24 & 2147483647u32
+                Kernel.write_i32(v35, v23)
+                continue(49, 34)
+            }
+            36 => {
+                let v37: bool = v1_action_ret == 0u32
+                if v37 { continue(38, 36) } else { continue(49, 36) }
+            }
+            38 => {
+                v39 = Kernel.offset_i8(v0_desc, 144u64)
+                let v40: u64 = Kernel.read_i64(v39)
+                let v41: u64 = v40 + 100u64
+                let v42: u64 = Kernel.read_volatile_i64(Kernel.addr_jiffies())
+                let v43: u64 = v41 - v42
+                let v44: bool = v43.to_i64() < 0u64.to_i64()
+                v45 = Kernel.offset_i8(v0_desc, 156u64)
+                if v44 { continue(54, 38) } else { continue(46, 38) }
+            }
+            46 => {
+                let v47: u32 = Kernel.read_i32(v45)
+                v48 = v47 + 1u32
+                continue(54, 46)
+            }
+            49 => {
+                let v50: u64 = Kernel.offset_i8(v0_desc, 44u64)
+                v51_irq = Kernel.read_i32(v50)
+                v52 = Kernel.read_i32(Kernel.addr_irqfixup())
+                let v53: bool = v52 == 0u32
+                if v53 { continue(91, 49) } else { continue(66, 49) }
+            }
+            54 => {
+                let t55: u32 = match prev { 46 => v48, 38 => 1u32, _ => 0 }
+                let v55: u32 = t55
+                Kernel.write_i32(v55, v45)
+                let v56: u64 = Kernel.read_volatile_i64(Kernel.addr_jiffies())
+                Kernel.write_i64(v56, v39)
+                let v57: u64 = Kernel.offset_i8(v0_desc, 44u64)
+                v58_irq = Kernel.read_i32(v57)
+                let v59: u32 = Kernel.read_i32(Kernel.addr_irqfixup())
+                let v60: bool = v59 == 0u32
+                if v60 { continue(91, 54) } else { continue(86, 54) }
+            }
+            61 => {
+                Kernel.write_i32(v30_handled, v23)
+                let v62: u64 = Kernel.offset_i8(v0_desc, 44u64)
+                v63_irq = Kernel.read_i32(v62)
+                v64 = Kernel.read_i32(Kernel.addr_irqfixup())
+                let v65: bool = v64 == 0u32
+                if v65 { continue(91, 61) } else { continue(66, 61) }
+            }
+            66 => {
+                let t67: u32 = match prev { 61 => 1u32, 49 => v1_action_ret, _ => 0 }
+                let t68: u32 = match prev { 61 => v63_irq, 49 => v51_irq, _ => 0 }
+                let t69: u32 = match prev { 61 => v64, 49 => v52, _ => 0 }
+                v67 = t67
+                v68 = t68
+                let v69: u32 = t69
+                let v70: bool = v69.to_i32() < 2u32.to_i32()
+                if v70 { continue(91, 66) } else { continue(71, 66) }
+            }
+            71 => {
+                let v72: bool = v68 == 0u32
+                if v72 { continue(84, 71) } else { continue(73, 71) }
+            }
+            73 => {
+                let v74: u64 = Kernel.offset_i8(v0_desc, 112u64)
+                v75 = Kernel.read_volatile_ptr(v74)
+                let v76: bool = v75 == Kernel.const_null()
+                if v76 { continue(91, 73) } else { continue(77, 73) }
+            }
+            77 => {
+                let v78: u64 = Kernel.offset_i8(v75, 60u64)
+                let v79: u32 = Kernel.read_i32(v78)
+                let v80: u32 = v79 & 4096u32
+                let v81: bool = v80 == 0u32
+                if v81 { continue(91, 77) } else { continue(82, 77) }
+            }
+            82 => {
+                let v83_ok: u32 = Kernel.call_misrouted_irq(v68)
+                continue(91, 82)
+            }
+            84 => {
+                let v85_ok: u32 = Kernel.call_misrouted_irq(0u32)
+                continue(91, 84)
+            }
+            86 => {
+                let v87_ok: u32 = Kernel.call_misrouted_irq(v58_irq)
+                let v88: u64 = Kernel.offset_i8(v0_desc, 156u64)
+                let v89: u32 = Kernel.read_i32(v88)
+                let v90: u32 = v89 - v87_ok
+                Kernel.write_i32(v90, v88)
+                continue(91, 86)
+            }
+            91 => {
+                let t92: u32 = match prev { 84 => 0u32, 82 => v68, 86 => v58_irq, 77 => v68, 61 => v63_irq, 73 => v68, 66 => v68, 49 => v51_irq, 54 => v58_irq, _ => 0 }
+                let t93: u32 = match prev { 84 => v67, 82 => v67, 86 => 0u32, 77 => v67, 61 => 1u32, 73 => v67, 66 => v67, 49 => v1_action_ret, 54 => 0u32, _ => 0 }
+                v92 = t92
+                v93 = t93
+                v94 = Kernel.offset_i8(v0_desc, 156u64)
+                v95 = Kernel.read_i32(v94)
+                let v96: bool = v95 == 0u32
+                if v96 { continue(115, 91) } else { continue(97, 91) }
+            }
+            97 => {
+                v98 = Kernel.offset_i8(v0_desc, 152u64)
+                let v99: u32 = Kernel.read_i32_2(v98)
+                let v100: u32 = v99 + 1u32
+                Kernel.write_i32_2(v100, v98)
+                let v101: bool = v100 < 100000u32
+                if v101 { continue(115, 97) } else { continue(102, 97) }
+            }
+            102 => {
+                Kernel.write_i32_2(0u32, v98)
+                let v103: bool = v95 > 99900u32
+                if v103 { continue(104, 102) } else { continue(114, 102) }
+            }
+            104 => {
+                Kernel.call_report_bad_irq(v0_desc, v93)
+                let v105: u32 = Kernel.call_printk(Kernel.addr_str(), v92)
+                let v106: u32 = Kernel.read_i32(v3)
+                let v107: u32 = v106 | 2u32
+                Kernel.write_i32(v107, v3)
+                let v108: u64 = Kernel.offset_i8(v0_desc, 128u64)
+                let v109: u32 = Kernel.read_i32_3(v108)
+                let v110: u32 = v109 + 1u32
+                Kernel.write_i32_3(v110, v108)
+                Kernel.call_irq_disable(v0_desc)
+                let v111: u64 = Kernel.read_volatile_i64(Kernel.addr_jiffies())
+                let v112: u64 = v111 + 100u64
+                let v113: u32 = Kernel.call_mod_timer(Kernel.addr_poll_spurious_irq_timer(), v112)
+                continue(114, 104)
+            }
+            114 => {
+                Kernel.write_i32(0u32, v94)
+                continue(115, 114)
+            }
+            115 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_misrouted_irq(v0_irq: u32) -> u32 needs { Kernel } {
+    let v6_nr_irqs: u32 = 0
+    let v10_desc: u64 = 0
+    let v13_desc: u64 = 0
+    let v14_i: u32 = 0
+    let v15_ok: u32 = 0
+    let v21: u32 = 0
+    let v23_ok: u32 = 0
+    let v24_i: u32 = 0
+    let v25_desc: u64 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u32 = Kernel.asm_lock_xaddl_0_1(Kernel.addr_irq_poll_active(), 1u32, Kernel.addr_irq_poll_active())
+                let v3: bool = v2 == 0u32
+                if v3 { continue(4, 1) } else { continue(27, 1) }
+            }
+            4 => {
+                let v5: u32 = Kernel.asm_movl_gs_1_0(Kernel.addr_cpu_number())
+                Kernel.write_i32(v5, Kernel.addr_irq_poll_cpu())
+                v6_nr_irqs = Kernel.call_irq_get_nr_irqs()
+                let v7: bool = v6_nr_irqs == 0u32
+                if v7 { continue(27, 4) } else { continue(8, 4) }
+            }
+            8 => {
+                let v9_desc: u64 = Kernel.call_irq_to_desc(0u32)
+                v10_desc = Kernel.call_irq_to_desc(1u32)
+                let v11: bool = v6_nr_irqs == 1u32
+                if v11 { continue(27, 8) } else { continue(12, 8) }
+            }
+            12 => {
+                let t13: u64 = match prev { 22 => v25_desc, 8 => v10_desc, _ => 0 }
+                let t14: u32 = match prev { 22 => v24_i, 8 => 1u32, _ => 0 }
+                let t15: u32 = match prev { 22 => v23_ok, 8 => 0u32, _ => 0 }
+                v13_desc = t13
+                v14_i = t14
+                v15_ok = t15
+                let v16: bool = v13_desc == Kernel.const_null()
+                let v17: bool = v14_i == v0_irq
+                let v18: bool = v17 || v16
+                if v18 { continue(22, 12) } else { continue(19, 12) }
+            }
+            19 => {
+                let v20: bool = Kernel.call_try_one_irq(v13_desc, false)
+                v21 = if v20 { 1u32 } else { v15_ok }
+                continue(22, 19)
+            }
+            22 => {
+                let t23: u32 = match prev { 12 => v15_ok, 19 => v21, _ => 0 }
+                v23_ok = t23
+                v24_i = v14_i + 1u32
+                v25_desc = Kernel.call_irq_to_desc(v24_i)
+                let v26: bool = v24_i == v6_nr_irqs
+                if v26 { continue(27, 22) } else { continue(12, 22) }
+            }
+            27 => {
+                let t28: u32 = match prev { 1 => 0u32, 4 => 0u32, 8 => 0u32, 22 => v23_ok, _ => 0 }
+                let v28_ok: u32 = t28
+                Kernel.asm_lock_decl_0(Kernel.addr_irq_poll_active(), Kernel.addr_irq_poll_active())
+                return v28_ok
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_report_bad_irq(v0_desc: u64, v1_action_ret: u32) needs { Kernel } {
+    let v4_irq: u32 = 0
+    let v12_unique_id_unlock_429: u64 = 0
+    let v13: u64 = 0
+    let v15: u64 = 0
+    let v18: u64 = 0
+    let v22: u64 = 0
+    let v29_action: u64 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3: u64 = Kernel.offset_i8(v0_desc, 44u64)
+                v4_irq = Kernel.read_i32(v3)
+                let v5: bool = v1_action_ret < 4u32
+                if v5 { continue(8, 2) } else { continue(6, 2) }
+            }
+            6 => {
+                let v7: u32 = Kernel.call_printk_2(Kernel.addr_str_6(), v4_irq, v1_action_ret)
+                continue(10, 6)
+            }
+            8 => {
+                let v9: u32 = Kernel.call_printk(Kernel.addr_str_9(), v4_irq)
+                continue(10, 8)
+            }
+            10 => {
+                Kernel.call_dump_stack()
+                let v11: u32 = Kernel.call_printk_3(Kernel.addr_str_12())
+                v12_unique_id_unlock_429 = Kernel.offset_i8(v0_desc, 168u64)
+                v13 = Kernel.call_raw_spin_lock_irqsave(v12_unique_id_unlock_429)
+                let v14: u64 = Kernel.offset_i8(v0_desc, 112u64)
+                v15 = Kernel.read_ptr(v14)
+                let v16: bool = v15 == Kernel.const_null()
+                if v16 { continue(31, 10) } else { continue(17, 10) }
+            }
+            17 => {
+                let t18: u64 = match prev { 26 => v29_action, 10 => v15, _ => 0 }
+                v18 = t18
+                let v19: u64 = Kernel.read_ptr_2(v18)
+                let v20: u32 = Kernel.call_printk_4(Kernel.addr_str_15(), v19, v19)
+                let v21: u64 = Kernel.offset_i8(v18, 32u64)
+                v22 = Kernel.read_ptr_3(v21)
+                let v23: bool = v22 == Kernel.const_null()
+                if v23 { continue(26, 17) } else { continue(24, 17) }
+            }
+            24 => {
+                let v25: u32 = Kernel.call_printk_5(Kernel.addr_str_18(), v22, v22)
+                continue(26, 24)
+            }
+            26 => {
+                let v27: u32 = Kernel.call_printk_3(Kernel.addr_str_21())
+                let v28: u64 = Kernel.offset_i8(v18, 24u64)
+                v29_action = Kernel.read_ptr(v28)
+                let v30: bool = v29_action == Kernel.const_null()
+                if v30 { continue(31, 26) } else { continue(17, 26) }
+            }
+            31 => {
+                Kernel.call_raw_spin_unlock_irqrestore(v12_unique_id_unlock_429, v13)
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_noirqdebug_setup(v0: u64) -> u32 needs { Kernel } {
+    Kernel.write_i8(1u8, Kernel.addr_noirqdebug())
+    let v2: u32 = Kernel.call_printk_3(Kernel.addr_str_3())
+    return 1u32
+}
+
+@overflow(wrap)
+pub fn k_irqfixup_setup(v0: u64) -> u32 needs { Kernel } {
+    Kernel.write_i32(1u32, Kernel.addr_irqfixup())
+    let v2: u32 = Kernel.call_printk_3(Kernel.addr_str_24())
+    let v3: u32 = Kernel.call_printk_3(Kernel.addr_str_27())
+    return 1u32
+}
+
+@overflow(wrap)
+pub fn k_irqpoll_setup(v0: u64) -> u32 needs { Kernel } {
+    Kernel.write_i32(2u32, Kernel.addr_irqfixup())
+    let v2: u32 = Kernel.call_printk_3(Kernel.addr_str_29())
+    let v3: u32 = Kernel.call_printk_3(Kernel.addr_str_32())
+    return 1u32
+}
+
+@overflow(wrap)
+pub fn k_try_one_irq(v0_desc: u64, v1: bool) -> bool needs { Kernel } {
+    let v3: u64 = 0
+    let v11: u32 = 0
+    let v16: u64 = 0
+    let v17_action: u64 = 0
+    let v27: u64 = 0
+    let v28: u32 = 0
+    let v30: u32 = 0
+    let v37: bool = false
+    let v39: u32 = 0
+    let v45: u32 = 0
+    let v48: bool = false
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = Kernel.offset_i8(v0_desc, 168u64)
+                Kernel.call_raw_spin_lock(v3)
+                let v4: u64 = Kernel.offset_i8(v0_desc, 120u64)
+                let v5: u32 = Kernel.read_i32_2(v4)
+                let v6: u32 = v5 & 295424u32
+                let v7: bool = v6 == 0u32
+                if v7 { continue(8, 2) } else { continue(49, 2) }
+            }
+            8 => {
+                let v9: u64 = Kernel.offset_i8(v0_desc, 56u64)
+                let v10: u64 = Kernel.read_ptr(v9)
+                v11 = Kernel.read_i32_2(v10)
+                let v12: u32 = v11 & 65536u32
+                let v13: bool = v12 == 0u32
+                let v14: bool = v1 || v13
+                if v14 { continue(15, 8) } else { continue(49, 8) }
+            }
+            15 => {
+                v16 = Kernel.offset_i8(v0_desc, 112u64)
+                v17_action = Kernel.read_ptr_4(v16)
+                let v18: bool = v17_action == Kernel.const_null()
+                if v18 { continue(49, 15) } else { continue(19, 15) }
+            }
+            19 => {
+                let v20: u64 = Kernel.offset_i8(v17_action, 60u64)
+                let v21: u32 = Kernel.read_i32(v20)
+                let v22: u32 = v21 & 640u32
+                let v23: bool = v22 == 128u32
+                if v23 { continue(24, 19) } else { continue(49, 19) }
+            }
+            24 => {
+                let v25: u32 = v11 & 262144u32
+                let v26: bool = v25 == 0u32
+                v27 = Kernel.offset_i8(v0_desc, 124u64)
+                v28 = Kernel.read_i32(v27)
+                if v26 { continue(31, 24) } else { continue(29, 24) }
+            }
+            29 => {
+                v30 = v28 | 512u32
+                continue(46, 29)
+            }
+            31 => {
+                let v32: u32 = v28 | 8u32
+                Kernel.write_i32(v32, v27)
+                continue(33, 31)
+            }
+            33 => {
+                let t34: bool = match prev { 31 => false, 33 => v37, _ => false }
+                let v34: bool = t34
+                let v35: u32 = Kernel.call_handle_irq_event(v0_desc)
+                let v36: bool = v35 == 1u32
+                v37 = if v36 { true } else { v34 }
+                let v38_action: u64 = Kernel.read_ptr_4(v16)
+                v39 = Kernel.read_i32(v27)
+                let v40: u32 = v39 & 512u32
+                let v41: bool = v40 != 0u32
+                let v42: bool = v38_action != Kernel.const_null()
+                let v43: bool = if v41 { v42 } else { false }
+                if v43 { continue(33, 33) } else { continue(44, 33) }
+            }
+            44 => {
+                v45 = v39 & 4294967287u32
+                continue(46, 44)
+            }
+            46 => {
+                let t47: u32 = match prev { 44 => v45, 29 => v30, _ => 0 }
+                let t48: bool = match prev { 44 => v37, 29 => false, _ => false }
+                let v47: u32 = t47
+                v48 = t48
+                Kernel.write_i32(v47, v27)
+                continue(49, 46)
+            }
+            49 => {
+                let t50: bool = match prev { 2 => false, 8 => false, 19 => false, 15 => false, 46 => v48, _ => false }
+                let v50: bool = t50
+                Kernel.call_raw_spin_unlock(v3)
+                return v50
+            }
+            _ => { assert false; return false }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_poll_spurious_irqs(v0: u64) needs { Kernel } {
+    let v6_nr_irqs: u32 = 0
+    let v10_desc: u64 = 0
+    let v13_desc: u64 = 0
+    let v14_i: u32 = 0
+    let v30_i: u32 = 0
+    let v31_desc: u64 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u32 = Kernel.asm_lock_xaddl_0_1(Kernel.addr_irq_poll_active(), 1u32, Kernel.addr_irq_poll_active())
+                let v3: bool = v2 == 0u32
+                if v3 { continue(4, 1) } else { continue(33, 1) }
+            }
+            4 => {
+                let v5: u32 = Kernel.asm_movl_gs_1_0(Kernel.addr_cpu_number())
+                Kernel.write_i32(v5, Kernel.addr_irq_poll_cpu())
+                v6_nr_irqs = Kernel.call_irq_get_nr_irqs()
+                let v7: bool = v6_nr_irqs == 0u32
+                if v7 { continue(33, 4) } else { continue(8, 4) }
+            }
+            8 => {
+                let v9_desc: u64 = Kernel.call_irq_to_desc(0u32)
+                v10_desc = Kernel.call_irq_to_desc(1u32)
+                let v11: bool = v6_nr_irqs == 1u32
+                if v11 { continue(33, 8) } else { continue(12, 8) }
+            }
+            12 => {
+                let t13: u64 = match prev { 29 => v31_desc, 8 => v10_desc, _ => 0 }
+                let t14: u32 = match prev { 29 => v30_i, 8 => 1u32, _ => 0 }
+                v13_desc = t13
+                v14_i = t14
+                let v15: bool = v13_desc == Kernel.const_null()
+                if v15 { continue(29, 12) } else { continue(16, 12) }
+            }
+            16 => {
+                let v17: u64 = Kernel.offset_i8(v13_desc, 124u64)
+                let v18_state: u32 = Kernel.read_volatile_i32(v17)
+                let v19: u32 = v18_state & 2u32
+                let v20: bool = v19 == 0u32
+                if v20 { continue(29, 16) } else { continue(21, 16) }
+            }
+            21 => {
+                let v22: u64 = Kernel.call_llvm_read_register_i64()
+                let v23: u64 = Kernel.asm_alt_oldinstr_771_alt_oldinst(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_ops(), v22)
+                let v24: u64 = Kernel.op_extractvalue_i64(v23)
+                Kernel.call_llvm_write_register_i64(v24)
+                let v25: bool = Kernel.call_try_one_irq(v13_desc, true)
+                let v26: u64 = Kernel.call_llvm_read_register_i64()
+                let v27: u64 = Kernel.asm_alt_oldinstr_771_alt_oldinst_2(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_ops_2(), v26)
+                let v28: u64 = Kernel.op_extractvalue_i64(v27)
+                Kernel.call_llvm_write_register_i64(v28)
+                continue(29, 21)
+            }
+            29 => {
+                v30_i = v14_i + 1u32
+                v31_desc = Kernel.call_irq_to_desc(v30_i)
+                let v32: bool = v30_i == v6_nr_irqs
+                if v32 { continue(33, 29) } else { continue(12, 29) }
+            }
+            33 => {
+                Kernel.asm_lock_decl_0(Kernel.addr_irq_poll_active(), Kernel.addr_irq_poll_active())
+                let v34: u64 = Kernel.read_volatile_i64(Kernel.addr_jiffies())
+                let v35: u64 = v34 + 100u64
+                let v36: u32 = Kernel.call_mod_timer(Kernel.addr_poll_spurious_irq_timer(), v35)
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+

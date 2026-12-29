@@ -1,0 +1,111 @@
+// Copyright 2012 Red Hat Inc.
+//
+// Permission is hereby granted, free of charge, to any person obtaining a
+// copy of this software and associated documentation files (the "Software"),
+// to deal in the Software without restriction, including without limitation
+// the rights to use, copy, modify, merge, publish, distribute, sublicense,
+// and/or sell copies of the Software, and to permit persons to whom the
+// Software is furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+// THE COPYRIGHT HOLDER(S) OR AUTHOR(S) BE LIABLE FOR ANY CLAIM, DAMAGES OR
+// OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+// ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+// OTHER DEALINGS IN THE SOFTWARE.
+//
+// Authors: Ben Skeggs
+// drivers/gpu/drm/nouveau/nvkm/subdev/mmu/nv41.c
+
+namespace unit_c58bee2318020d27
+
+extern service Kernel {
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn call_nvkm_boolopt(a0: u64, a1: u64, a2: bool) -> bool = "bk_call_nvkm_boolopt"
+    fn call_nv04_mmu_new(a0: u64, a1: u32, a2: u32, a3: u64) -> u32 = "bk_call_nv04_mmu_new"
+    fn addr_nv41_mmu() -> u64 = "bk_addr_nv41_mmu"
+    fn call_nvkm_mmu_new(a0: u64, a1: u64, a2: u32, a3: u32, a4: u64) -> u32 = "bk_call_nvkm_mmu_new"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn call_iowrite32(a0: u32, a1: u64) = "bk_call_iowrite32"
+    fn call_ioread32(a0: u64) -> u32 = "bk_call_ioread32"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_str: str = "NvPCIE\x00"
+pub const init_nv41_mmu: (u64, str, u8, Fill, u32, u32, u32, Fill, u64, u64, u32, u32, u32, Fill, u64, u64, str, str, u32, u32, u32, Fill, u64, u64, str, u8, Fill, u32, u64, u8, Fill, u64) = (0, "nv41_mmu_init", 39, Fill.zero, 4294967295, 4294967295, 2147483657, Fill.zero, 0, 0, 4294967295, 4294967295, 2147483659, Fill.zero, 0, 0, "nv04_mem_new", "nv04_mem_map", 4294967295, 4294967295, 2147483661, Fill.zero, 0, 0, "nv41_vmm_new", 1, Fill.zero, 0, 0, 0, Fill.zero, 0)
+
+@overflow(wrap)
+pub fn k_nv41_mmu_new(v0_device: u64, v1_type: u32, v2_inst: u32, v3_pmmu: u64) -> u32 needs { Kernel } {
+    let v13: u32 = 0
+    let v15: u32 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                let v5: u64 = Kernel.offset_i8(v0_device, 24u64)
+                let v6: u32 = Kernel.read_i32(v5)
+                let v7: bool = v6 == 1u32
+                if v7 { continue(12, 4) } else { continue(8, 4) }
+            }
+            8 => {
+                let v9: u64 = Kernel.offset_i8(v0_device, 48u64)
+                let v10: u64 = Kernel.read_ptr(v9)
+                let v11: bool = Kernel.call_nvkm_boolopt(v10, Kernel.addr_str(), true)
+                if v11 { continue(14, 8) } else { continue(12, 8) }
+            }
+            12 => {
+                v13 = Kernel.call_nv04_mmu_new(v0_device, v1_type, v2_inst, v3_pmmu)
+                continue(16, 12)
+            }
+            14 => {
+                v15 = Kernel.call_nvkm_mmu_new(Kernel.addr_nv41_mmu(), v0_device, v1_type, v2_inst, v3_pmmu)
+                continue(16, 14)
+            }
+            16 => {
+                let t17: u32 = match prev { 12 => v13, 14 => v15, _ => 0 }
+                let v17: u32 = t17
+                return v17
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_nv41_mmu_init(v0_mmu: u64) needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_mmu, 16u64)
+    let v3_device: u64 = Kernel.read_ptr(v2)
+    let v4: u64 = Kernel.offset_i8(v0_mmu, 288u64)
+    let v5: u64 = Kernel.read_ptr(v4)
+    let v6: u64 = Kernel.offset_i8(v5, 160u64)
+    let v7: u64 = Kernel.read_ptr(v6)
+    let v8: u64 = Kernel.read_ptr(v7)
+    let v9: u64 = Kernel.offset_i8(v8, 24u64)
+    let v10: u64 = Kernel.read_i64(v9)
+    let v11: u32 = v10.to_u32()
+    let v12: u32 = v11 | 2u32
+    let v13: u64 = Kernel.offset_i8(v3_device, 112u64)
+    let v14: u64 = Kernel.read_ptr(v13)
+    let v15: u64 = Kernel.offset_i8(v14, 1050624u64)
+    Kernel.call_iowrite32(v12, v15)
+    let v16: u64 = Kernel.read_ptr(v13)
+    let v17: u64 = Kernel.offset_i8(v16, 1048716u64)
+    let v18_temp: u32 = Kernel.call_ioread32(v17)
+    let v19: u32 = v18_temp | 256u32
+    let v20: u64 = Kernel.read_ptr(v13)
+    let v21: u64 = Kernel.offset_i8(v20, 1048716u64)
+    Kernel.call_iowrite32(v19, v21)
+    let v22: u64 = Kernel.read_ptr(v13)
+    let v23: u64 = Kernel.offset_i8(v22, 1050656u64)
+    Kernel.call_iowrite32(0u32, v23)
+    return
+}
+

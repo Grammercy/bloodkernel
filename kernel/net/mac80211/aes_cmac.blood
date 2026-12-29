@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// AES-128-CMAC with TLen 16 for IEEE 802.11w BIP
+// Copyright 2008, Jouni Malinen <j@w1.fi>
+// Copyright (C) 2020 Intel Corporation
+// net/mac80211/aes_cmac.c
+
+namespace unit_7b39ca3a17358f0e
+
+pub const text_asm_anon: str = ""
+
+extern service Kernel {
+    fn stack_struct_aes_cmac_ctx(a0: u32) -> u64 = "bk_stack_struct_aes_cmac_ctx"
+    fn stack_16_x_i8(a0: u32) -> u64 = "bk_stack_16_x_i8"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn call_llvm_memset_p0_i64(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn call_llvm_memset_p0_i64_2(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64_2"
+    fn call_aes_cmac_update(a0: u64, a1: u64, a2: u64) = "bk_call_aes_cmac_update"
+    fn read_i16(a0: u64) -> u16 = "bk_read_i16"
+    fn addr_zero() -> u64 = "bk_addr_zero"
+    fn call_aes_cmac_update_2(a0: u64, a1: u64, a2: u64) = "bk_call_aes_cmac_update_2"
+    fn offset_i8_2(a0: u64, a1: u64) -> u64 = "bk_offset_i8_2"
+    fn call_aes_cmac_final(a0: u64, a1: u64) = "bk_call_aes_cmac_final"
+    fn call_fortify_panic(a0: u8, a1: u64, a2: u64) = "bk_call_fortify_panic"
+    fn asm_anon(a0: u64) -> u64 = "bk_asm_anon"
+    fn call_llvm_memcpy_p0_p0_i64(a0: u64, a1: u64, a2: u64, a3: bool) = "bk_call_llvm_memcpy_p0_p0_i64"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_zero: Fill = Fill.zero
+
+@overflow(wrap)
+pub fn k_ieee80211_aes_cmac(v0_key: u64, v1: u64, v2_data: u64, v3_data_len: u64, v4_mic: u64, v5_mic_len: u32) needs { Kernel } {
+    let v7: u64 = 0
+    let v8: u64 = 0
+    let v14: u64 = 0
+    let v15: u64 = 0
+    let v19: u64 = 0
+    loop (pc: u32 = 6, prev: u32 = 6) {
+        match pc {
+            6 => {
+                v7 = Kernel.stack_struct_aes_cmac_ctx(1u32)
+                v8 = Kernel.stack_16_x_i8(1u32)
+                Kernel.call_llvm_lifetime_start_p0(32u64, v7)
+                Kernel.call_llvm_lifetime_start_p0(16u64, v8)
+                Kernel.call_llvm_memset_p0_i64(v8, 0u8, 16u64, false)
+                Kernel.write_ptr(v0_key, v7)
+                let v9: u64 = Kernel.offset_i8(v7, 8u64)
+                Kernel.call_llvm_memset_p0_i64_2(v9, 0u8, 24u64, false)
+                Kernel.call_aes_cmac_update(v7, v1, 20u64)
+                let v10: u16 = Kernel.read_i16(v1)
+                let v11: u16 = v10 & 252u16
+                let v12: bool = v11 == 128u16
+                if v12 { continue(13, 6) } else { continue(16, 6) }
+            }
+            13 => {
+                Kernel.call_aes_cmac_update_2(v7, Kernel.addr_zero(), 8u64)
+                v14 = Kernel.offset_i8_2(v2_data, 8u64)
+                v15 = v3_data_len + 18446744073709551608u64
+                continue(16, 13)
+            }
+            16 => {
+                let t17: u64 = match prev { 13 => v15, 6 => v3_data_len, _ => 0 }
+                let t18: u64 = match prev { 13 => v14, 6 => v2_data, _ => 0 }
+                let v17: u64 = t17
+                let v18: u64 = t18
+                v19 = v5_mic_len.to_u64()
+                let v20: u64 = v17 - v19
+                Kernel.call_aes_cmac_update(v7, v18, v20)
+                Kernel.call_aes_cmac_update_2(v7, Kernel.addr_zero(), v19)
+                Kernel.call_aes_cmac_final(v7, v8)
+                let v21: bool = v5_mic_len > 16u32
+                if v21 { continue(22, 16) } else { continue(23, 16) }
+            }
+            22 => {
+                Kernel.call_fortify_panic(14u8, 16u64, v19)
+                assert false; return
+            }
+            23 => {
+                let v24_copy_size: u64 = Kernel.asm_anon(v19)
+                Kernel.call_llvm_memcpy_p0_p0_i64(v4_mic, v8, v24_copy_size, false)
+                Kernel.call_llvm_lifetime_end_p0(16u64, v8)
+                Kernel.call_llvm_lifetime_end_p0(32u64, v7)
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+

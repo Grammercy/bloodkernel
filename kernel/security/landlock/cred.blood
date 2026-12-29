@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Landlock - Credential hooks
+//
+// Copyright © 2017-2020 Mickaël Salaün <mic@digikod.net>
+// Copyright © 2018-2020 ANSSI
+// Copyright © 2024-2025 Microsoft Corporation
+// security/landlock/cred.c
+
+namespace unit_fa0ebd97722b456b
+
+pub const text_asm_lock_xaddl_0_1: str = "lock xaddl $$0, $$1"
+
+extern service Kernel {
+    fn addr_landlock_hooks() -> u64 = "bk_addr_landlock_hooks"
+    fn addr_landlock_lsmid() -> u64 = "bk_addr_landlock_lsmid"
+    fn call_security_add_hooks(a0: u64, a1: u32, a2: u64) = "bk_call_security_add_hooks"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn addr_landlock_blob_sizes() -> u64 = "bk_addr_landlock_blob_sizes"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn read_ptr_2(a0: u64) -> u64 = "bk_read_ptr_2"
+    fn const_null() -> u64 = "bk_const_null"
+    fn asm_lock_xaddl_0_1(a0: u64, a1: u32, a2: u64) -> u32 = "bk_asm_lock_xaddl_0_1"
+    fn call_refcount_warn_saturate(a0: u64, a1: u32) = "bk_call_refcount_warn_saturate"
+    fn call_llvm_memcpy_p0_p0_i64(a0: u64, a1: u64, a2: u64, a3: bool) = "bk_call_llvm_memcpy_p0_p0_i64"
+    fn call_landlock_put_domain_deferred(a0: u64) = "bk_call_landlock_put_domain_deferred"
+    fn write_i16(a0: u16, a1: u64) = "bk_write_i16"
+}
+
+pub const init_landlock_hooks: (str, str, u64, str, str, u64, str, str, u64, str, str, u64) = ("static_calls_table", "hook_cred_prepare", 0, "static_calls_table", "hook_cred_transfer", 0, "static_calls_table", "hook_cred_free", 0, "static_calls_table", "hook_bprm_creds_for_exec", 0)
+
+@overflow(wrap)
+pub fn k_landlock_add_cred_hooks() needs { Kernel } {
+    Kernel.call_security_add_hooks(Kernel.addr_landlock_hooks(), 4u32, Kernel.addr_landlock_lsmid())
+    return
+}
+
+@overflow(wrap)
+pub fn k_hook_cred_prepare(v0_new: u64, v1_old: u64, v2: u32) -> u32 needs { Kernel } {
+    let v8: u64 = 0
+    let v9: u64 = 0
+    let v12: u64 = 0
+    let v13: u32 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                let v4: u64 = Kernel.offset_i8(v1_old, 128u64)
+                let v5: u64 = Kernel.read_ptr(v4)
+                let v6: u32 = Kernel.read_i32(Kernel.addr_landlock_blob_sizes())
+                let v7: u64 = v6.to_u64()
+                v8 = Kernel.offset_i8(v5, v7)
+                v9 = Kernel.read_ptr_2(v8)
+                let v10: bool = v9 == Kernel.const_null()
+                if v10 { continue(21, 3) } else { continue(11, 3) }
+            }
+            11 => {
+                v12 = Kernel.offset_i8(v9, 32u64)
+                v13 = Kernel.asm_lock_xaddl_0_1(v12, 1u32, v12)
+                let v14: bool = v13 == 0u32
+                if v14 { continue(19, 11) } else { continue(15, 11) }
+            }
+            15 => {
+                let v16: u32 = v13 + 1u32
+                let v17: u32 = v16 | v13
+                let v18: bool = v17.to_i32() > 4294967295u32.to_i32()
+                if v18 { continue(21, 15) } else { continue(19, 15) }
+            }
+            19 => {
+                let t20: u32 = match prev { 11 => 2u32, 15 => 1u32, _ => 0 }
+                let v20: u32 = t20
+                Kernel.call_refcount_warn_saturate(v12, v20)
+                continue(21, 19)
+            }
+            21 => {
+                let v22: u64 = Kernel.offset_i8(v0_new, 128u64)
+                let v23: u64 = Kernel.read_ptr(v22)
+                let v24: u32 = Kernel.read_i32(Kernel.addr_landlock_blob_sizes())
+                let v25: u64 = v24.to_u64()
+                let v26: u64 = Kernel.offset_i8(v23, v25)
+                Kernel.call_llvm_memcpy_p0_p0_i64(v26, v8, 11u64, false)
+                return 0u32
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_hook_cred_transfer(v0_new: u64, v1_old: u64) needs { Kernel } {
+    let v7_old_llcred: u64 = 0
+    let v8: u64 = 0
+    let v11: u64 = 0
+    let v12: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3: u64 = Kernel.offset_i8(v1_old, 128u64)
+                let v4: u64 = Kernel.read_ptr(v3)
+                let v5: u32 = Kernel.read_i32(Kernel.addr_landlock_blob_sizes())
+                let v6: u64 = v5.to_u64()
+                v7_old_llcred = Kernel.offset_i8(v4, v6)
+                v8 = Kernel.read_ptr_2(v7_old_llcred)
+                let v9: bool = v8 == Kernel.const_null()
+                if v9 { continue(20, 2) } else { continue(10, 2) }
+            }
+            10 => {
+                v11 = Kernel.offset_i8(v8, 32u64)
+                v12 = Kernel.asm_lock_xaddl_0_1(v11, 1u32, v11)
+                let v13: bool = v12 == 0u32
+                if v13 { continue(18, 10) } else { continue(14, 10) }
+            }
+            14 => {
+                let v15: u32 = v12 + 1u32
+                let v16: u32 = v15 | v12
+                let v17: bool = v16.to_i32() > 4294967295u32.to_i32()
+                if v17 { continue(20, 14) } else { continue(18, 14) }
+            }
+            18 => {
+                let t19: u32 = match prev { 10 => 2u32, 14 => 1u32, _ => 0 }
+                let v19: u32 = t19
+                Kernel.call_refcount_warn_saturate(v11, v19)
+                continue(20, 18)
+            }
+            20 => {
+                let v21: u64 = Kernel.offset_i8(v0_new, 128u64)
+                let v22: u64 = Kernel.read_ptr(v21)
+                let v23: u32 = Kernel.read_i32(Kernel.addr_landlock_blob_sizes())
+                let v24: u64 = v23.to_u64()
+                let v25: u64 = Kernel.offset_i8(v22, v24)
+                Kernel.call_llvm_memcpy_p0_p0_i64(v25, v7_old_llcred, 11u64, false)
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_hook_cred_free(v0_cred: u64) needs { Kernel } {
+    let v7_dom: u64 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.offset_i8(v0_cred, 128u64)
+                let v3: u64 = Kernel.read_ptr(v2)
+                let v4: u32 = Kernel.read_i32(Kernel.addr_landlock_blob_sizes())
+                let v5: u64 = v4.to_u64()
+                let v6: u64 = Kernel.offset_i8(v3, v5)
+                v7_dom = Kernel.read_ptr_2(v6)
+                let v8: bool = v7_dom == Kernel.const_null()
+                if v8 { continue(10, 1) } else { continue(9, 1) }
+            }
+            9 => {
+                Kernel.call_landlock_put_domain_deferred(v7_dom)
+                continue(10, 9)
+            }
+            10 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_hook_bprm_creds_for_exec(v0_bprm: u64) -> u32 needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_bprm, 96u64)
+    let v3: u64 = Kernel.read_ptr(v2)
+    let v4: u64 = Kernel.offset_i8(v3, 128u64)
+    let v5: u64 = Kernel.read_ptr(v4)
+    let v6: u32 = Kernel.read_i32(Kernel.addr_landlock_blob_sizes())
+    let v7: u64 = v6.to_u64()
+    let v8: u64 = Kernel.offset_i8(v5, v7)
+    let v9: u64 = Kernel.offset_i8(v8, 8u64)
+    Kernel.write_i16(0u16, v9)
+    return 0u32
+}
+

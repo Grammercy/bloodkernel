@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+cache=${KERNEL_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/bloodkernel}
+mkdir -p "$cache" build
+cache=$(realpath "$cache")
+name=archlinux-bootstrap-2026.12.01-x86_64.tar.zst
+url=https://archive.archlinux.org/iso/2026.12.01
+for file in "$name.sig" "$name"; do
+    if [[ ! -s "$cache/$file" ]]; then
+        curl -fsSL --retry 3 "$url/$file" -o "$cache/$file.part"
+        mv "$cache/$file.part" "$cache/$file"
+    fi
+done
+gpg --batch --yes --dearmor -o build/bootstrap.gpg /usr/share/keyrings/archlinux.gpg
+gpgv --keyring "$PWD/build/bootstrap.gpg" --status-fd=1 "$cache/$name.sig" "$cache/$name" \
+    | grep -F 'VALIDSIG 3E80CA1A8B89F69CBA57D98A76A5EF9054449A5C ' >&2
+echo "9aae9261f3cbbbec396f73ca0173834f0f451e33679ad753f1a80a0dec7eeb0c  $cache/$name" | sha256sum -c - >&2
+printf '%s\n' "$cache/$name"

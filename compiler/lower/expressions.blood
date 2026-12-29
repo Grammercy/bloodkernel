@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: GPL-2.0-only
+namespace kb
+
+priv fn slot(sig: Vec<str>, id: str) -> str fails { Invalid } {
+    let n = number(id)?
+    if n >= sig.len() - 3 { fail reject("undeclared value $id in ${sig[1]}") }
+    sig[n + 3].clone()
+}
+
+priv fn type_of(expr: str, sig: Vec<str>, lib: Library) -> str fails { Invalid } {
+    if expr.starts_with("v") { return slot(sig, expr[1..expr.len()])? }
+    if expr == "true" || expr == "false" { return "i1" }
+    if expr.starts_with("Kernel.") {
+        let name = inside(expr, "Kernel.", "()")?
+        let .Some(ty) = lib.types.get_view(name) else { fail reject("unknown constant type for $name") }
+        return ty.to_owned()
+    }
+    let parts = split(expr, "u")?
+    "i${parts.after}"
+}
+
+priv fn operand(text: str, lib: Library) -> str fails { Invalid } {
+    if text.starts_with("v") {
+        let n = number(text[1..text.len()])?
+        return "%$n"
+    }
+    if text == "true" || text == "false" { return text.clone() }
+    if text.starts_with("Kernel.") {
+        let name = inside(text, "Kernel.", "()")?
+        let .Some(rule) = lib.rules.get_view(name) else { fail reject("unknown constant $name") }
+        if rule.len() != 1 || !(name.starts_with("const_") || name.starts_with("addr_")) {
+            fail reject("expected a kernel constant, got '$name'")
+        }
+        return rule[0].clone()
+    }
+    let pair = split(text, "u")?
+    let width = number(pair.after)?
+    let n = number(pair.before)?
+    if width == 0 || width > 64 || (width < 64 && n >= (1u64 << width)) {
+        fail reject("invalid literal $text")
+    }
+    pair.before.clone()
+}
+
+priv fn intrinsic(text: str, lib: Library) -> str fails { Invalid } {
+    let pair = split(inside(text, "Kernel.", ")")?, "(")?
+    let .Some(rule) = lib.rules.get_view(pair.before) else { fail reject("unknown intrinsic $text") }
+    if pair.before.starts_with("const_") || pair.before.starts_with("addr_") {
+        fail reject("expected an instruction, got '$text'")
+    }
+    let args: Vec<str> = if pair.after.is_empty() { [] } else { pair.after.split(", ") }
+    if args.len() + 1 != rule.len() { fail reject("wrong argument count in '$text'") }
+    let out = rule[0].clone()
+    for i in 0..args.len() {
+        out.push(operand(args[i], lib)?)
+        out.push(rule[i + 1])
+    }
+    move out
+}
+
+priv fn binary(parts: Vec<str>, lib: Library, sig: Vec<str>, flags: str) -> str fails { Invalid } {
+    let signed = parts[0].contains(".to_i")
+    let lhs = if signed { split(parts[0], ".to_i")?.before.clone() } else { parts[0].clone() }
+    let rhs = if signed { split(parts[2], ".to_i")?.before.clone() } else { parts[2].clone() }
+    let ty = type_of(lhs, sig, lib)?
+    if ty != type_of(rhs, sig, lib)? { fail reject("operand type mismatch in $lhs and $rhs") }
+    if signed && (!parts[0].ends_with(".to_${ty}()") || !parts[2].ends_with(".to_${ty}()")) {
+        fail reject("invalid signed operands")
+    }
+    let a = operand(lhs, lib)?
+    let b = operand(rhs, lib)?
+    let pred = if signed { "s" } else { "u" }
+    let op = match parts[1] {
+        "+" => "add"
+        "-" => "sub"
+        "*" => "mul"
+        "/" => "udiv"
+        "%" => "urem"
+        "&" | "&&" => "and"
+        "|" | "||" => "or"
+        "^" => "xor"
+        "<<" => "shl"
+        ">>" => "lshr"
+        "!=" if ty == "i1" => "xor"
+        "==" => return "icmp$flags eq $ty $a, $b"
+        "!=" => return "icmp$flags ne $ty $a, $b"
+        "<" => return "icmp$flags ${pred}lt $ty $a, $b"
+        "<=" => return "icmp$flags ${pred}le $ty $a, $b"
+        ">" => return "icmp$flags ${pred}gt $ty $a, $b"
+        ">=" => return "icmp$flags ${pred}ge $ty $a, $b"
+        _ => fail reject("unsupported operator '${parts[1]}'")
+    }
+    "$op$flags $ty $a, $b"
+}
+
+priv fn incoming(text: str, ty: str, lib: Library, flags: str) -> str fails { Invalid } {
+    let arms = inside(text, "match prev { ", " }")?.split(", ")
+    let values = Vec.new<str>()
+    for arm in arms {
+        let parts = split(arm, " => ")?
+        if parts.before == "_" { continue }
+        let label = number(parts.before)?
+        let val = operand(parts.after, lib)?
+        values.push("[ $val, %$label ]")
+    }
+    if flags.starts_with("repeat ") {
+        let order = inside(flags, "repeat ", "")?.split(",")
+        let edges = Vec.new<str>()
+        for item in order {
+            let idx = number(item)?
+            if idx >= values.len() { fail reject("invalid repeated edge") }
+            edges.push(values[idx].clone())
+        }
+        return "phi $ty ${std.text.join(edges, ", ")}"
+    }
+    "phi $ty ${std.text.join(values, ", ")}"
+}
+
+priv fn expression(text: str, ty: str, lib: Library, sig: Vec<str>, flags: str) -> str fails { Invalid } {
+    if text.starts_with("match prev ") { return incoming(text, ty, lib, flags)? }
+    if text.starts_with("if ") {
+        let cond = split(inside(text, "if ", " }")?, " { ")?
+        let arms = split(cond.after, " } else { ")?
+        let bit = operand(cond.before, lib)?
+        let a = operand(arms.before, lib)?
+        let b = operand(arms.after, lib)?
+        return "select i1 $bit, $ty $a, $ty $b"
+    }
+    if text.starts_with("Kernel.") && !text.contains(" ") && !text.contains(".to_u") {
+        return intrinsic(text, lib)?
+    }
+    if text.contains(".to_u") && !text.contains(" ") {
+        let conv = split(text, ".to_u")?
+        let src = type_of(conv.before, sig, lib)?
+        let width = inside(conv.after, "", "()")?
+        if ty != "i$width" { fail reject("conversion destination mismatches $ty") }
+        let op = if number(src[1..src.len()])? < number(width)? { "zext" } else { "trunc" }
+        return "$op$flags $src ${operand(conv.before, lib)?} to $ty"
+    }
+    if text.starts_with("Kernel.") && text.contains(", ") && !text.contains(") ") {
+        return intrinsic(text, lib)?
+    }
+    let parts = text.split(" ")
+    if parts.len() != 3 { fail reject("unsupported expression '$text'") }
+    binary(parts, lib, sig, flags)?
+}

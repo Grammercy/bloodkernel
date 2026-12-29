@@ -1,0 +1,846 @@
+// SPDX-License-Identifier: GPL-2.0+
+// HWMON driver for Lenovo ThinkStation based workstations
+// via the embedded controller registers
+//
+// Copyright (C) 2024 David Ober (Lenovo) <dober@lenovo.com>
+//
+// EC provides:
+// - CPU temperature
+// - DIMM temperature
+// - Chassis zone temperatures
+// - CPU fan RPM
+// - DIMM fan RPM
+// - Chassis fans RPM
+// drivers/hwmon/lenovo-ec-sensors.c
+
+namespace unit_c407a7ac94052e17
+
+pub const text_asm_inb_1_w_0_b: str = "inb $${1:w}, $${0:b}"
+pub const text_asm_outb_0_b_1_w: str = "outb $${0:b}, $${1:w}"
+pub const text_asm_outw_0_w_1_w: str = "outw $${0:w}, $${1:w}"
+
+extern service Kernel {
+    fn addr_mod_device_table_kmod_lenovo_ec_sensors_dmi_thinkstation_dmi_table() -> u64 = "bk_addr_mod_device_table_kmod_lenovo_ec_sensors_dmi_thinkstation_dmi_table"
+    fn call_dmi_check_system(a0: u64) -> u32 = "bk_call_dmi_check_system"
+    fn addr_lenovo_ec_sensors_platform_driver() -> u64 = "bk_addr_lenovo_ec_sensors_platform_driver"
+    fn addr_lenovo_ec_probe() -> u64 = "bk_addr_lenovo_ec_probe"
+    fn const_null() -> u64 = "bk_const_null"
+    fn addr_this_module() -> u64 = "bk_addr_this_module"
+    fn addr_str_4() -> u64 = "bk_addr_str_4"
+    fn call_platform_create_bundle(a0: u64, a1: u64, a2: u64, a3: u32, a4: u64, a5: u64, a6: u64, a7: u64) -> u64 = "bk_call_platform_create_bundle"
+    fn addr_lenovo_ec_sensors_platform_device() -> u64 = "bk_addr_lenovo_ec_sensors_platform_device"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn const_inttoptr_i64_4096_to_ptr() -> u64 = "bk_const_inttoptr_i64_4096_to_ptr"
+    fn op_icmp_i1(a0: u64, a1: u64) -> bool = "bk_op_icmp_i1"
+    fn op_ptrtoint_i64(a0: u64) -> u64 = "bk_op_ptrtoint_i64"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn call_platform_device_unregister(a0: u64) = "bk_call_platform_device_unregister"
+    fn call_platform_driver_unregister(a0: u64) = "bk_call_platform_driver_unregister"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn call_devm_kmalloc(a0: u64, a1: u64, a2: u32) -> u64 = "bk_call_devm_kmalloc"
+    fn addr_ioport_resource() -> u64 = "bk_addr_ioport_resource"
+    fn addr_str_7() -> u64 = "bk_addr_str_7"
+    fn call_devm_request_region(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 = "bk_call_devm_request_region"
+    fn addr_str_8() -> u64 = "bk_addr_str_8"
+    fn call_dev_err(a0: u64, a1: u64) = "bk_call_dev_err"
+    fn call_mutex_init_generic(a0: u64) = "bk_call_mutex_init_generic"
+    fn call_mutex_lock(a0: u64) = "bk_call_mutex_lock"
+    fn asm_inb_1_w_0_b(a0: u16) -> u8 = "bk_asm_inb_1_w_0_b"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_pv_inf() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_pv_inf"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn op_trunc_i1(a0: u8) -> bool = "bk_op_trunc_i1"
+    fn call_native_io_delay() = "bk_call_native_io_delay"
+    fn asm_outb_0_b_1_w(a0: u8, a1: u16) = "bk_asm_outb_0_b_1_w"
+    fn asm_outw_0_w_1_w(a0: u16, a1: u16) = "bk_asm_outw_0_w_1_w"
+    fn call_mutex_unlock(a0: u64) = "bk_call_mutex_unlock"
+    fn call_dmi_first_match(a0: u64) -> u64 = "bk_call_dmi_first_match"
+    fn addr_p8_ec_fan_label() -> u64 = "bk_addr_p8_ec_fan_label"
+    fn addr_p5_ec_fan_label() -> u64 = "bk_addr_p5_ec_fan_label"
+    fn addr_p7_ec_fan_label() -> u64 = "bk_addr_p7_ec_fan_label"
+    fn addr_px_ec_fan_label() -> u64 = "bk_addr_px_ec_fan_label"
+    fn addr_lenovo_p8_ec_temp_label() -> u64 = "bk_addr_lenovo_p8_ec_temp_label"
+    fn addr_lenovo_gen_ec_temp_label() -> u64 = "bk_addr_lenovo_gen_ec_temp_label"
+    fn addr_lenovo_px_ec_temp_label() -> u64 = "bk_addr_lenovo_px_ec_temp_label"
+    fn addr_p8_fan_map() -> u64 = "bk_addr_p8_fan_map"
+    fn addr_p5_fan_map() -> u64 = "bk_addr_p5_fan_map"
+    fn addr_p7_fan_map() -> u64 = "bk_addr_p7_fan_map"
+    fn addr_px_fan_map() -> u64 = "bk_addr_px_fan_map"
+    fn addr_p8_temp_map() -> u64 = "bk_addr_p8_temp_map"
+    fn addr_gen_temp_map() -> u64 = "bk_addr_gen_temp_map"
+    fn addr_px_temp_map() -> u64 = "bk_addr_px_temp_map"
+    fn addr_lenovo_ec_hwmon_info_p8() -> u64 = "bk_addr_lenovo_ec_hwmon_info_p8"
+    fn addr_lenovo_ec_hwmon_info_p5() -> u64 = "bk_addr_lenovo_ec_hwmon_info_p5"
+    fn addr_lenovo_ec_hwmon_info_p7() -> u64 = "bk_addr_lenovo_ec_hwmon_info_p7"
+    fn addr_lenovo_ec_hwmon_info_px() -> u64 = "bk_addr_lenovo_ec_hwmon_info_px"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_lenovo() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_lenovo"
+    fn addr_str_14() -> u64 = "bk_addr_str_14"
+    fn addr_lenovo_ec_chip_info() -> u64 = "bk_addr_lenovo_ec_chip_info"
+    fn call_devm_hwmon_device_register_with_info(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 = "bk_call_devm_hwmon_device_register_with_info"
+    fn op_sext_i64(a0: u32) -> u64 = "bk_op_sext_i64"
+    fn offset_i32(a0: u64, a1: u64) -> u64 = "bk_offset_i32"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn call_mutex_lock_2(a0: u64) = "bk_call_mutex_lock_2"
+    fn call_mutex_unlock_2(a0: u64) = "bk_call_mutex_unlock_2"
+    fn write_i64(a0: u64, a1: u64) = "bk_write_i64"
+    fn offset_ptr(a0: u64, a1: u64) -> u64 = "bk_offset_ptr"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub fn init_mod_device_table_kmod_lenovo_ec_sensors_dmi_thinkstation_dmi_table() -> (u64, str, u8, str, u8, str, Fill, Fill, u64, u64, str, u8, str, u8, str, Fill, Fill, u64, u64, str, u8, str, u8, str, Fill, Fill, u64, u64, str, u8, str, u8) { (0, ".str", 6, "LENOVO\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "30EU\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 0, 0, ".str", 6, "LENOVO\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "30EV\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 0, 0, ".str.1", 6, "LENOVO\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "30F2\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 1, 0, ".str.1", 6, "LENOVO\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7) }
+pub fn init_mod_device_table_kmod_lenovo_ec_sensors_dmi_thinkstation_dmi_table_at_32() -> (str, Fill, Fill, u64, u64, str, u8, str, u8, str, Fill, Fill, u64, u64, str, u8, str, u8, str, Fill, Fill, u64, u64, str, u8, str, u8, str, Fill, Fill, u64, u64) { ("30F3\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 1, 0, ".str.2", 6, "LENOVO\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "30G9\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 2, 0, ".str.2", 6, "LENOVO\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "30GA\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 2, 0, ".str.3", 6, "LENOVO\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "30HH\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 3, 0) }
+pub fn init_mod_device_table_kmod_lenovo_ec_sensors_dmi_thinkstation_dmi_table_at_64() -> (str, u8, str, u8, str, Fill, Fill, u64, Fill) { (".str.3", 6, "LENOVO\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 7, "30HJ\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, Fill.zero, 3, Fill.zero) }
+pub const init_unique_id_addressable_init_module_362: str = "init_module"
+pub const init_unique_id_addressable_cleanup_module_363: str = "cleanup_module"
+pub const init_unique_id_modinfo_364: str = "author=David Ober <dober@lenovo.com>\x00"
+pub const init_unique_id_modinfo_365: str = "description=HWMON driver for sensors accessible via EC in LENOVO motherboards\x00"
+pub const init_unique_id_modinfo_366: str = "license=GPL\x00"
+pub const init_str: str = "LENOVO_PX\x00"
+pub const init_str_1: str = "LENOVO_P7\x00"
+pub const init_str_2: str = "LENOVO_P5\x00"
+pub const init_str_3: str = "LENOVO_P8\x00"
+pub const init_str_4: str = "lenovo_ec_sensors\x00"
+pub const init_lenovo_ec_sensors_platform_device: u64 = 0
+pub const init_str_5: str = "lenovo-ec-sensors\x00"
+pub const init_lenovo_ec_sensors_platform_driver: (str, u64, u64, u64, u64, str, u64, u64, u64, u8, Fill, u32, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, Fill, u64, u8, u8, Fill) = ("lenovo_ec_probe", 0, 0, 0, 0, ".str.5", 0, 0, 0, 0, Fill.zero, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero, 0, 0, 0, Fill.zero)
+pub const init_str_7: str = "LNV-WKS\x00"
+pub const init_lenovo_ec_probe_entry: (str, str, str, u32, str, str) = (".str.8", ".str.9", ".str.10", 523, ".str.11", ".str.12")
+pub const init_str_8: str = "Failed to request I/O region\x0A\x00"
+pub const init_str_9: str = "lenovo_ec_probe\x00"
+pub const init_str_10: str = "drivers/hwmon/lenovo-ec-sensors.c\x00"
+pub const init_str_11: str = "\x013\x00"
+pub const init_str_12: str = "%s %s: \x00"
+pub const init_lenovo_ec_probe_entry_ptr: str = "lenovo_ec_probe._entry"
+pub const init_lenovo_ec_chip_info: (str, u64) = ("lenovo_ec_hwmon_ops", 0)
+pub fn init_px_ec_fan_label() -> Vec<str> { [".str.16", ".str.17", ".str.18", ".str.19", ".str.20", ".str.21", ".str.22", ".str.23", ".str.24", ".str.25", ".str.26", ".str.27", ".str.27", ".str.28", ".str.29", ".str.30"] }
+pub fn init_lenovo_px_ec_temp_label() -> Vec<str> { [".str.31", ".str.32", ".str.33", ".str.34", ".str.35", ".str.36", ".str.37", ".str.38", ".str.39", ".str.40", ".str.41", ".str.42", ".str.43", ".str.44", ".str.45", ".str.46", ".str.47"] }
+pub fn init_px_fan_map() -> Vec<u32> { [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
+pub fn init_px_temp_map() -> Vec<u32> { [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 31, 32] }
+pub const init_lenovo_ec_hwmon_info_px: (str, str, u64) = (".compoundliteral.48", ".compoundliteral.50", 0)
+pub fn init_p7_ec_fan_label() -> Vec<str> { [".str.16", ".str.51", ".str.52", ".str.53", ".str.54", ".str.22", ".str.23", ".str.24", ".str.55", ".str.56", ".str.57"] }
+pub fn init_lenovo_gen_ec_temp_label() -> Vec<str> { [".str.31", ".str.58", ".str.59", ".str.37", ".str.38", ".str.39", ".str.40", ".str.41", ".str.42", ".str.43", ".str.44", ".str.45", ".str.60"] }
+pub fn init_p7_fan_map() -> Vec<u32> { [0, 2, 3, 4, 5, 6, 7, 8, 10, 11, 14] }
+pub fn init_gen_temp_map() -> Vec<u32> { [0, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 14, 31] }
+pub const init_lenovo_ec_hwmon_info_p7: (str, str, u64) = (".compoundliteral.62", ".compoundliteral.64", 0)
+pub fn init_p5_ec_fan_label() -> Vec<str> { [".str.65", ".str.66", ".str.67", ".str.68", ".str.69", ".str.70", ".str.56", ".str.57"] }
+pub fn init_p5_fan_map() -> Vec<u32> { [0, 5, 6, 7, 8, 10, 11, 14] }
+pub const init_lenovo_ec_hwmon_info_p5: (str, str, u64) = (".compoundliteral.72", ".compoundliteral.74", 0)
+pub fn init_p8_ec_fan_label() -> Vec<str> { [".str.16", ".str.17", ".str.51", ".str.52", ".str.53", ".str.54", ".str.75", ".str.76", ".str.77", ".str.78", ".str.69", ".str.79", ".str.56", ".str.57"] }
+pub fn init_lenovo_p8_ec_temp_label() -> Vec<str> { [".str.31", ".str.80", ".str.81", ".str.40", ".str.82", ".str.83", ".str.84", ".str.41", ".str.42", ".str.43", ".str.45", ".str.85", ".str.60"] }
+pub fn init_p8_fan_map() -> Vec<u32> { [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14] }
+pub fn init_p8_temp_map() -> Vec<u32> { [0, 1, 2, 8, 9, 13, 14, 15, 16, 17, 19, 20, 33] }
+pub const init_lenovo_ec_hwmon_info_p8: (str, str, u64) = (".compoundliteral.87", ".compoundliteral.89", 0)
+pub const init_str_14: str = "lenovo_ec\x00"
+pub const init_lenovo_ec_hwmon_ops: (u16, Fill, str, str, str, u64) = (0, Fill.zero, "lenovo_ec_hwmon_is_visible", "lenovo_ec_hwmon_read", "lenovo_ec_hwmon_read_string", 0)
+pub const init_str_16: str = "CPU1_Fan\x00"
+pub const init_str_17: str = "CPU2_Fan\x00"
+pub const init_str_18: str = "Front_Fan1-1\x00"
+pub const init_str_19: str = "Front_Fan1-2\x00"
+pub const init_str_20: str = "Front_Fan2\x00"
+pub const init_str_21: str = "Front_Fan3\x00"
+pub const init_str_22: str = "MEM_Fan1\x00"
+pub const init_str_23: str = "MEM_Fan2\x00"
+pub const init_str_24: str = "Rear_Fan1\x00"
+pub const init_str_25: str = "Rear_Fan2\x00"
+pub const init_str_26: str = "Flex_Bay_Fan1\x00"
+pub const init_str_27: str = "Flex_Bay_Fan2\x00"
+pub const init_str_28: str = "PSU_HDD_Fan\x00"
+pub const init_str_29: str = "PSU1_Fan\x00"
+pub const init_str_30: str = "PSU2_Fan\x00"
+pub const init_str_31: str = "CPU1\x00"
+pub const init_str_32: str = "CPU2\x00"
+pub const init_str_33: str = "R_DIMM1\x00"
+pub const init_str_34: str = "L_DIMM1\x00"
+pub const init_str_35: str = "R_DIMM2\x00"
+pub const init_str_36: str = "L_DIMM2\x00"
+pub const init_str_37: str = "PCH\x00"
+pub const init_str_38: str = "M2_R\x00"
+pub const init_str_39: str = "M2_Z1R\x00"
+pub const init_str_40: str = "M2_Z2R\x00"
+pub const init_str_41: str = "PCI_Z1\x00"
+pub const init_str_42: str = "PCI_Z2\x00"
+pub const init_str_43: str = "PCI_Z3\x00"
+pub const init_str_44: str = "PCI_Z4\x00"
+pub const init_str_45: str = "AMB\x00"
+pub const init_str_46: str = "PSU1\x00"
+pub const init_str_47: str = "PSU2\x00"
+pub const init_compoundliteral: [u32; 17] = [2097154; 17]
+pub const init_compoundliteral_at_17: u32 = 0
+pub const init_compoundliteral_48: (u32, Fill, str) = (1, Fill.zero, ".compoundliteral")
+pub const init_compoundliteral_49: [u32; 16] = [22; 16]
+pub const init_compoundliteral_49_at_16: u32 = 0
+pub const init_compoundliteral_50: (u32, Fill, str) = (8, Fill.zero, ".compoundliteral.49")
+pub const init_str_51: str = "HP_CPU_Fan1\x00"
+pub const init_str_52: str = "HP_CPU_Fan2\x00"
+pub const init_str_53: str = "PCIE1_4_Fan\x00"
+pub const init_str_54: str = "PCIE5_7_Fan\x00"
+pub const init_str_55: str = "BCB_Fan\x00"
+pub const init_str_56: str = "Flex_Bay_Fan\x00"
+pub const init_str_57: str = "PSU_Fan\x00"
+pub const init_str_58: str = "R_DIMM\x00"
+pub const init_str_59: str = "L_DIMM\x00"
+pub const init_str_60: str = "PSU\x00"
+pub fn init_compoundliteral_61() -> Vec<u32> { [2097154, 2097154, 2097154, 2097154, 2097154, 2097154, 2097154, 2097154, 2097154, 2097154, 2097154, 2097154, 2097154, 0] }
+pub const init_compoundliteral_62: (u32, Fill, str) = (1, Fill.zero, ".compoundliteral.61")
+pub fn init_compoundliteral_63() -> Vec<u32> { [22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 0] }
+pub const init_compoundliteral_64: (u32, Fill, str) = (8, Fill.zero, ".compoundliteral.63")
+pub const init_str_65: str = "CPU_Fan\x00"
+pub const init_str_66: str = "HDD_Fan\x00"
+pub const init_str_67: str = "Duct_Fan1\x00"
+pub const init_str_68: str = "MEM_Fan\x00"
+pub const init_str_69: str = "Rear_Fan\x00"
+pub const init_str_70: str = "Front_Fan\x00"
+pub fn init_compoundliteral_71() -> Vec<u32> { [2097154, 2097154, 2097154, 2097154, 2097154, 2097154, 2097154, 2097154, 2097154, 2097154, 2097154, 2097154, 2097154, 0] }
+pub const init_compoundliteral_72: (u32, Fill, str) = (1, Fill.zero, ".compoundliteral.71")
+pub fn init_compoundliteral_73() -> Vec<u32> { [22, 22, 22, 22, 22, 22, 22, 22, 0] }
+pub const init_compoundliteral_74: (u32, Fill, str) = (8, Fill.zero, ".compoundliteral.73")
+pub const init_str_75: str = "DIMM1_Fan1\x00"
+pub const init_str_76: str = "DIMM1_Fan2\x00"
+pub const init_str_77: str = "DIMM2_Fan1\x00"
+pub const init_str_78: str = "DIMM2_Fan2\x00"
+pub const init_str_79: str = "HDD_Bay_Fan\x00"
+pub const init_str_80: str = "CPU_DIMM_BANK1\x00"
+pub const init_str_81: str = "CPU_DIMM_BANK2\x00"
+pub const init_str_82: str = "M2_Z3R\x00"
+pub const init_str_83: str = "DIMM_RIGHT\x00"
+pub const init_str_84: str = "DIMM_LEFT\x00"
+pub const init_str_85: str = "REAR_VR\x00"
+pub fn init_compoundliteral_86() -> Vec<u32> { [2097154, 2097154, 2097154, 2097154, 2097154, 2097154, 2097154, 2097154, 2097154, 2097154, 2097154, 2097154, 2097154, 0] }
+pub const init_compoundliteral_87: (u32, Fill, str) = (1, Fill.zero, ".compoundliteral.86")
+pub fn init_compoundliteral_88() -> Vec<u32> { [22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 0] }
+pub const init_compoundliteral_89: (u32, Fill, str) = (8, Fill.zero, ".compoundliteral.88")
+
+@overflow(wrap)
+pub fn k_init_module() -> u32 needs { Kernel } {
+    let v4: u64 = 0
+    let v8: u32 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                let v1: u32 = Kernel.call_dmi_check_system(Kernel.addr_mod_device_table_kmod_lenovo_ec_sensors_dmi_thinkstation_dmi_table())
+                let v2: bool = v1 == 0u32
+                if v2 { continue(9, 0) } else { continue(3, 0) }
+            }
+            3 => {
+                v4 = Kernel.call_platform_create_bundle(Kernel.addr_lenovo_ec_sensors_platform_driver(), Kernel.addr_lenovo_ec_probe(), Kernel.const_null(), 0u32, Kernel.const_null(), 0u64, Kernel.addr_this_module(), Kernel.addr_str_4())
+                Kernel.write_ptr(v4, Kernel.addr_lenovo_ec_sensors_platform_device())
+                let v5: bool = Kernel.op_icmp_i1(v4, Kernel.const_inttoptr_i64_4096_to_ptr())
+                if v5 { continue(6, 3) } else { continue(9, 3) }
+            }
+            6 => {
+                let v7: u64 = Kernel.op_ptrtoint_i64(v4)
+                v8 = v7.to_u32()
+                continue(9, 6)
+            }
+            9 => {
+                let t10: u32 = match prev { 6 => v8, 0 => 4294967277u32, 3 => 0u32, _ => 0 }
+                let v10: u32 = t10
+                return v10
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_cleanup_module() needs { Kernel } {
+    let v1: u64 = Kernel.read_ptr(Kernel.addr_lenovo_ec_sensors_platform_device())
+    Kernel.call_platform_device_unregister(v1)
+    Kernel.call_platform_driver_unregister(Kernel.addr_lenovo_ec_sensors_platform_driver())
+    return
+}
+
+@overflow(wrap)
+pub fn k_lenovo_ec_probe(v0_pdev: u64) -> u32 needs { Kernel } {
+    let v2_dev: u64 = 0
+    let v3_ec_data: u64 = 0
+    let v11: u8 = 0
+    let v26: u8 = 0
+    let v33: u8 = 0
+    let v40: u8 = 0
+    let v47: u8 = 0
+    let v71_hwdev: u64 = 0
+    let v75: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2_dev = Kernel.offset_i8(v0_pdev, 16u64)
+                v3_ec_data = Kernel.call_devm_kmalloc(v2_dev, 56u64, 3520u32)
+                let v4: bool = v3_ec_data == Kernel.const_null()
+                if v4 { continue(76, 1) } else { continue(5, 1) }
+            }
+            5 => {
+                let v6: u64 = Kernel.call_devm_request_region(v2_dev, Kernel.addr_ioport_resource(), 2304u64, 13u64, Kernel.addr_str_7())
+                let v7: bool = v6 == Kernel.const_null()
+                if v7 { continue(8, 5) } else { continue(9, 5) }
+            }
+            8 => {
+                Kernel.call_dev_err(v2_dev, Kernel.addr_str_8())
+                continue(76, 8)
+            }
+            9 => {
+                let v10: u64 = Kernel.offset_i8(v0_pdev, 136u64)
+                Kernel.write_ptr(v3_ec_data, v10)
+                Kernel.call_mutex_init_generic(v3_ec_data)
+                Kernel.call_mutex_lock(v3_ec_data)
+                v11 = Kernel.asm_inb_1_w_0_b(2316u16)
+                let v12: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_inf())
+                let v13: bool = Kernel.op_trunc_i1(v12)
+                if v13 { continue(14, 9) } else { continue(15, 9) }
+            }
+            14 => {
+                Kernel.call_native_io_delay()
+                continue(15, 14)
+            }
+            15 => {
+                let v16: bool = v11 == 0u8
+                if v16 { continue(21, 15) } else { continue(17, 15) }
+            }
+            17 => {
+                Kernel.asm_outb_0_b_1_w(v11, 2316u16)
+                let v18: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_inf())
+                let v19: bool = Kernel.op_trunc_i1(v18)
+                if v19 { continue(20, 17) } else { continue(21, 17) }
+            }
+            20 => {
+                Kernel.call_native_io_delay()
+                continue(21, 20)
+            }
+            21 => {
+                Kernel.asm_outw_0_w_1_w(0u16, 2306u16)
+                let v22: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_inf())
+                let v23: bool = Kernel.op_trunc_i1(v22)
+                if v23 { continue(24, 21) } else { continue(25, 21) }
+            }
+            24 => {
+                Kernel.call_native_io_delay()
+                continue(25, 24)
+            }
+            25 => {
+                Kernel.call_mutex_unlock(v3_ec_data)
+                v26 = Kernel.asm_inb_1_w_0_b(2308u16)
+                let v27: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_inf())
+                let v28: bool = Kernel.op_trunc_i1(v27)
+                if v28 { continue(29, 25) } else { continue(30, 25) }
+            }
+            29 => {
+                Kernel.call_native_io_delay()
+                continue(30, 29)
+            }
+            30 => {
+                let v31: bool = v26 == 77u8
+                if v31 { continue(32, 30) } else { continue(76, 30) }
+            }
+            32 => {
+                v33 = Kernel.asm_inb_1_w_0_b(2309u16)
+                let v34: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_inf())
+                let v35: bool = Kernel.op_trunc_i1(v34)
+                if v35 { continue(36, 32) } else { continue(37, 32) }
+            }
+            36 => {
+                Kernel.call_native_io_delay()
+                continue(37, 36)
+            }
+            37 => {
+                let v38: bool = v33 == 67u8
+                if v38 { continue(39, 37) } else { continue(76, 37) }
+            }
+            39 => {
+                v40 = Kernel.asm_inb_1_w_0_b(2310u16)
+                let v41: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_inf())
+                let v42: bool = Kernel.op_trunc_i1(v41)
+                if v42 { continue(43, 39) } else { continue(44, 39) }
+            }
+            43 => {
+                Kernel.call_native_io_delay()
+                continue(44, 43)
+            }
+            44 => {
+                let v45: bool = v40 == 72u8
+                if v45 { continue(46, 44) } else { continue(76, 44) }
+            }
+            46 => {
+                v47 = Kernel.asm_inb_1_w_0_b(2311u16)
+                let v48: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_inf())
+                let v49: bool = Kernel.op_trunc_i1(v48)
+                if v49 { continue(50, 46) } else { continue(51, 46) }
+            }
+            50 => {
+                Kernel.call_native_io_delay()
+                continue(51, 50)
+            }
+            51 => {
+                let v52: bool = v47 == 80u8
+                if v52 { continue(53, 51) } else { continue(76, 51) }
+            }
+            53 => {
+                let v54_dmi_id: u64 = Kernel.call_dmi_first_match(Kernel.addr_mod_device_table_kmod_lenovo_ec_sensors_dmi_thinkstation_dmi_table())
+                let v55: u64 = Kernel.offset_i8(v54_dmi_id, 336u64)
+                let v56: u64 = Kernel.read_ptr(v55)
+                let v57: u64 = Kernel.op_ptrtoint_i64(v56)
+                match v57 {
+                    0 => continue(61, 53)
+                    1 => continue(58, 53)
+                    2 => continue(59, 53)
+                    3 => continue(60, 53)
+                    _ => continue(76, 53)
+                }
+            }
+            58 => {
+                continue(61, 58)
+            }
+            59 => {
+                continue(61, 59)
+            }
+            60 => {
+                continue(61, 60)
+            }
+            61 => {
+                let t62: u64 = match prev { 60 => Kernel.addr_p8_ec_fan_label(), 59 => Kernel.addr_p5_ec_fan_label(), 58 => Kernel.addr_p7_ec_fan_label(), 53 => Kernel.addr_px_ec_fan_label(), _ => 0 }
+                let t63: u64 = match prev { 60 => Kernel.addr_lenovo_p8_ec_temp_label(), 59 => Kernel.addr_lenovo_gen_ec_temp_label(), 58 => Kernel.addr_lenovo_gen_ec_temp_label(), 53 => Kernel.addr_lenovo_px_ec_temp_label(), _ => 0 }
+                let t64: u64 = match prev { 60 => Kernel.addr_p8_fan_map(), 59 => Kernel.addr_p5_fan_map(), 58 => Kernel.addr_p7_fan_map(), 53 => Kernel.addr_px_fan_map(), _ => 0 }
+                let t65: u64 = match prev { 60 => Kernel.addr_p8_temp_map(), 59 => Kernel.addr_gen_temp_map(), 58 => Kernel.addr_gen_temp_map(), 53 => Kernel.addr_px_temp_map(), _ => 0 }
+                let t66: u64 = match prev { 60 => Kernel.addr_lenovo_ec_hwmon_info_p8(), 59 => Kernel.addr_lenovo_ec_hwmon_info_p5(), 58 => Kernel.addr_lenovo_ec_hwmon_info_p7(), 53 => Kernel.addr_lenovo_ec_hwmon_info_px(), _ => 0 }
+                let v62: u64 = t62
+                let v63: u64 = t63
+                let v64: u64 = t64
+                let v65: u64 = t65
+                let v66: u64 = t66
+                let v67: u64 = Kernel.offset_i8(v3_ec_data, 24u64)
+                Kernel.write_ptr(v62, v67)
+                let v68: u64 = Kernel.offset_i8(v3_ec_data, 32u64)
+                Kernel.write_ptr(v63, v68)
+                let v69: u64 = Kernel.offset_i8(v3_ec_data, 40u64)
+                Kernel.write_ptr(v64, v69)
+                let v70: u64 = Kernel.offset_i8(v3_ec_data, 48u64)
+                Kernel.write_ptr(v65, v70)
+                Kernel.write_ptr(v66, Kernel.const_getelementptr_inbounds_nuw_i8_ptr_lenovo())
+                v71_hwdev = Kernel.call_devm_hwmon_device_register_with_info(v2_dev, Kernel.addr_str_14(), v3_ec_data, Kernel.addr_lenovo_ec_chip_info(), Kernel.const_null())
+                let v72: bool = Kernel.op_icmp_i1(v71_hwdev, Kernel.const_inttoptr_i64_4096_to_ptr())
+                if v72 { continue(73, 61) } else { continue(76, 61) }
+            }
+            73 => {
+                let v74: u64 = Kernel.op_ptrtoint_i64(v71_hwdev)
+                v75 = v74.to_u32()
+                continue(76, 73)
+            }
+            76 => {
+                let t77: u32 = match prev { 8 => 4294967291u32, 1 => 4294967284u32, 51 => 4294967277u32, 44 => 4294967277u32, 37 => 4294967277u32, 30 => 4294967277u32, 53 => 4294967277u32, 73 => v75, 61 => 0u32, _ => 0 }
+                let v77: u32 = t77
+                return v77
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_lenovo_ec_hwmon_is_visible(v0: u64, v1_type: u32, v2_attr: u32, v3: u32) -> u16 {
+    let v9: u16 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                match v1_type {
+                    1 => continue(5, 4)
+                    8 => continue(10, 4)
+                    _ => continue(12, 4)
+                }
+            }
+            5 => {
+                let v6: bool = v2_attr == 21u32
+                let v7: bool = v2_attr == 1u32
+                let v8: bool = v6 || v7
+                v9 = if v8 { 292u16 } else { 0u16 }
+                continue(12, 5)
+            }
+            10 => {
+                match v2_attr {
+                    4 => continue(12, 10)
+                    2 => continue(12, 10)
+                    1 => continue(12, 10)
+                    _ => continue(11, 10)
+                }
+            }
+            11 => {
+                continue(12, 11)
+            }
+            12 => {
+                let t13: u16 = match prev { 11 => 0u16, 10 => 292u16, 4 => 0u16, 5 => v9, _ => 0 }
+                let v13: u16 = t13
+                return v13
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_lenovo_ec_hwmon_read(v0_dev: u64, v1_type: u32, v2_attr: u32, v3_channel: u32, v4_val: u64) -> u32 needs { Kernel } {
+    let v7_data: u64 = 0
+    let v17: u8 = 0
+    let v32: u8 = 0
+    let v45: u64 = 0
+    let v52: u32 = 0
+    let v54: u8 = 0
+    let v70: u8 = 0
+    let v79: u8 = 0
+    let v94: u8 = 0
+    let v102: u8 = 0
+    let v118: u8 = 0
+    let v127: u8 = 0
+    let v142: u8 = 0
+    let v150: u8 = 0
+    let v151: u8 = 0
+    let v158: u64 = 0
+    loop (pc: u32 = 5, prev: u32 = 5) {
+        match pc {
+            5 => {
+                let v6: u64 = Kernel.offset_i8(v0_dev, 120u64)
+                v7_data = Kernel.read_ptr(v6)
+                match v1_type {
+                    1 => continue(8, 5)
+                    8 => continue(46, 5)
+                    _ => continue(161, 5)
+                }
+            }
+            8 => {
+                let v9: bool = v2_attr == 1u32
+                if v9 { continue(10, 8) } else { continue(161, 8) }
+            }
+            10 => {
+                let v11: u64 = Kernel.offset_i8(v7_data, 48u64)
+                let v12: u64 = Kernel.read_ptr(v11)
+                let v13: u64 = Kernel.op_sext_i64(v3_channel)
+                let v14: u64 = Kernel.offset_i32(v12, v13)
+                let v15: u32 = Kernel.read_i32(v14)
+                Kernel.call_mutex_lock_2(v7_data)
+                let v16: u8 = v15.to_u8()
+                v17 = v16 + 129u8
+                Kernel.asm_outb_0_b_1_w(1u8, 2316u16)
+                let v18: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_inf())
+                let v19: bool = Kernel.op_trunc_i1(v18)
+                if v19 { continue(20, 10) } else { continue(21, 10) }
+            }
+            20 => {
+                Kernel.call_native_io_delay()
+                continue(21, 20)
+            }
+            21 => {
+                let v22: u8 = v17 & 252u8
+                let v23: u16 = v22.to_u16()
+                let v24: u16 = v23 | 512u16
+                Kernel.asm_outw_0_w_1_w(v24, 2306u16)
+                let v25: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_inf())
+                let v26: bool = Kernel.op_trunc_i1(v25)
+                if v26 { continue(27, 21) } else { continue(28, 21) }
+            }
+            27 => {
+                Kernel.call_native_io_delay()
+                continue(28, 27)
+            }
+            28 => {
+                let v29: u8 = v17 & 3u8
+                let v30: u16 = v29.to_u16()
+                let v31: u16 = v30 | 2308u16
+                v32 = Kernel.asm_inb_1_w_0_b(v31)
+                let v33: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_inf())
+                let v34: bool = Kernel.op_trunc_i1(v33)
+                if v34 { continue(35, 28) } else { continue(36, 28) }
+            }
+            35 => {
+                Kernel.call_native_io_delay()
+                continue(36, 35)
+            }
+            36 => {
+                Kernel.asm_outb_0_b_1_w(1u8, 2316u16)
+                let v37: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_inf())
+                let v38: bool = Kernel.op_trunc_i1(v37)
+                if v38 { continue(39, 36) } else { continue(40, 36) }
+            }
+            39 => {
+                Kernel.call_native_io_delay()
+                continue(40, 39)
+            }
+            40 => {
+                Kernel.call_mutex_unlock_2(v7_data)
+                let v41: bool = v32 < 65u8
+                if v41 { continue(161, 40) } else { continue(42, 40) }
+            }
+            42 => {
+                let v43: u64 = v32.to_u64()
+                let v44: u64 = v43 * 1000u64
+                v45 = v44 + 18446744073709487616u64
+                continue(159, 42)
+            }
+            46 => {
+                let v47: u64 = Kernel.offset_i8(v7_data, 40u64)
+                let v48: u64 = Kernel.read_ptr(v47)
+                let v49: u64 = Kernel.op_sext_i64(v3_channel)
+                let v50: u64 = Kernel.offset_i32(v48, v49)
+                let v51: u32 = Kernel.read_i32(v50)
+                v52 = v51 << 1u32
+                match v2_attr {
+                    1 => continue(53, 46)
+                    4 => continue(101, 46)
+                    _ => continue(161, 46)
+                }
+            }
+            53 => {
+                Kernel.call_mutex_lock_2(v7_data)
+                v54 = v52.to_u8()
+                Kernel.asm_outb_0_b_1_w(1u8, 2316u16)
+                let v55: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_inf())
+                let v56: bool = Kernel.op_trunc_i1(v55)
+                if v56 { continue(57, 53) } else { continue(58, 53) }
+            }
+            57 => {
+                Kernel.call_native_io_delay()
+                continue(58, 57)
+            }
+            58 => {
+                let v59: u8 = v54 & 252u8
+                let v60: u8 = v59 + 32u8
+                let v61: u16 = v60.to_u16()
+                let v62: u16 = v61 | 1024u16
+                Kernel.asm_outw_0_w_1_w(v62, 2306u16)
+                let v63: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_inf())
+                let v64: bool = Kernel.op_trunc_i1(v63)
+                if v64 { continue(65, 58) } else { continue(66, 58) }
+            }
+            65 => {
+                Kernel.call_native_io_delay()
+                continue(66, 65)
+            }
+            66 => {
+                let v67: u8 = v54 & 2u8
+                let v68: u16 = v67.to_u16()
+                let v69: u16 = v68 | 2308u16
+                v70 = Kernel.asm_inb_1_w_0_b(v69)
+                let v71: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_inf())
+                let v72: bool = Kernel.op_trunc_i1(v71)
+                if v72 { continue(73, 66) } else { continue(74, 66) }
+            }
+            73 => {
+                Kernel.call_native_io_delay()
+                continue(74, 73)
+            }
+            74 => {
+                Kernel.asm_outb_0_b_1_w(1u8, 2316u16)
+                let v75: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_inf())
+                let v76: bool = Kernel.op_trunc_i1(v75)
+                if v76 { continue(77, 74) } else { continue(78, 74) }
+            }
+            77 => {
+                Kernel.call_native_io_delay()
+                continue(78, 77)
+            }
+            78 => {
+                v79 = v54 + 33u8
+                Kernel.asm_outb_0_b_1_w(1u8, 2316u16)
+                let v80: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_inf())
+                let v81: bool = Kernel.op_trunc_i1(v80)
+                if v81 { continue(82, 78) } else { continue(83, 78) }
+            }
+            82 => {
+                Kernel.call_native_io_delay()
+                continue(83, 82)
+            }
+            83 => {
+                let v84: u8 = v79 & 252u8
+                let v85: u16 = v84.to_u16()
+                let v86: u16 = v85 | 1024u16
+                Kernel.asm_outw_0_w_1_w(v86, 2306u16)
+                let v87: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_inf())
+                let v88: bool = Kernel.op_trunc_i1(v87)
+                if v88 { continue(89, 83) } else { continue(90, 83) }
+            }
+            89 => {
+                Kernel.call_native_io_delay()
+                continue(90, 89)
+            }
+            90 => {
+                let v91: u8 = v79 & 3u8
+                let v92: u16 = v91.to_u16()
+                let v93: u16 = v92 | 2308u16
+                v94 = Kernel.asm_inb_1_w_0_b(v93)
+                let v95: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_inf())
+                let v96: bool = Kernel.op_trunc_i1(v95)
+                if v96 { continue(97, 90) } else { continue(98, 90) }
+            }
+            97 => {
+                Kernel.call_native_io_delay()
+                continue(98, 97)
+            }
+            98 => {
+                Kernel.asm_outb_0_b_1_w(1u8, 2316u16)
+                let v99: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_inf())
+                let v100: bool = Kernel.op_trunc_i1(v99)
+                if v100 { continue(149, 98) } else { continue(152, 98) }
+            }
+            101 => {
+                Kernel.call_mutex_lock_2(v7_data)
+                v102 = v52.to_u8()
+                Kernel.asm_outb_0_b_1_w(1u8, 2316u16)
+                let v103: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_inf())
+                let v104: bool = Kernel.op_trunc_i1(v103)
+                if v104 { continue(105, 101) } else { continue(106, 101) }
+            }
+            105 => {
+                Kernel.call_native_io_delay()
+                continue(106, 105)
+            }
+            106 => {
+                let v107: u8 = v102 & 252u8
+                let v108: u8 = v107 + 64u8
+                let v109: u16 = v108.to_u16()
+                let v110: u16 = v109 | 1024u16
+                Kernel.asm_outw_0_w_1_w(v110, 2306u16)
+                let v111: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_inf())
+                let v112: bool = Kernel.op_trunc_i1(v111)
+                if v112 { continue(113, 106) } else { continue(114, 106) }
+            }
+            113 => {
+                Kernel.call_native_io_delay()
+                continue(114, 113)
+            }
+            114 => {
+                let v115: u8 = v102 & 2u8
+                let v116: u16 = v115.to_u16()
+                let v117: u16 = v116 | 2308u16
+                v118 = Kernel.asm_inb_1_w_0_b(v117)
+                let v119: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_inf())
+                let v120: bool = Kernel.op_trunc_i1(v119)
+                if v120 { continue(121, 114) } else { continue(122, 114) }
+            }
+            121 => {
+                Kernel.call_native_io_delay()
+                continue(122, 121)
+            }
+            122 => {
+                Kernel.asm_outb_0_b_1_w(1u8, 2316u16)
+                let v123: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_inf())
+                let v124: bool = Kernel.op_trunc_i1(v123)
+                if v124 { continue(125, 122) } else { continue(126, 122) }
+            }
+            125 => {
+                Kernel.call_native_io_delay()
+                continue(126, 125)
+            }
+            126 => {
+                v127 = v102 + 65u8
+                Kernel.asm_outb_0_b_1_w(1u8, 2316u16)
+                let v128: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_inf())
+                let v129: bool = Kernel.op_trunc_i1(v128)
+                if v129 { continue(130, 126) } else { continue(131, 126) }
+            }
+            130 => {
+                Kernel.call_native_io_delay()
+                continue(131, 130)
+            }
+            131 => {
+                let v132: u8 = v127 & 252u8
+                let v133: u16 = v132.to_u16()
+                let v134: u16 = v133 | 1024u16
+                Kernel.asm_outw_0_w_1_w(v134, 2306u16)
+                let v135: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_inf())
+                let v136: bool = Kernel.op_trunc_i1(v135)
+                if v136 { continue(137, 131) } else { continue(138, 131) }
+            }
+            137 => {
+                Kernel.call_native_io_delay()
+                continue(138, 137)
+            }
+            138 => {
+                let v139: u8 = v127 & 3u8
+                let v140: u16 = v139.to_u16()
+                let v141: u16 = v140 | 2308u16
+                v142 = Kernel.asm_inb_1_w_0_b(v141)
+                let v143: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_inf())
+                let v144: bool = Kernel.op_trunc_i1(v143)
+                if v144 { continue(145, 138) } else { continue(146, 138) }
+            }
+            145 => {
+                Kernel.call_native_io_delay()
+                continue(146, 145)
+            }
+            146 => {
+                Kernel.asm_outb_0_b_1_w(1u8, 2316u16)
+                let v147: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_inf())
+                let v148: bool = Kernel.op_trunc_i1(v147)
+                if v148 { continue(149, 146) } else { continue(152, 146) }
+            }
+            149 => {
+                let t150: u8 = match prev { 98 => v94, 146 => v142, _ => 0 }
+                let t151: u8 = match prev { 98 => v70, 146 => v118, _ => 0 }
+                v150 = t150
+                v151 = t151
+                Kernel.call_native_io_delay()
+                continue(152, 149)
+            }
+            152 => {
+                let t153: u8 = match prev { 98 => v94, 146 => v142, 149 => v150, _ => 0 }
+                let t154: u8 = match prev { 98 => v70, 146 => v118, 149 => v151, _ => 0 }
+                let v153: u8 = t153
+                let v154: u8 = t154
+                Kernel.call_mutex_unlock_2(v7_data)
+                let v155: u64 = v153.to_u64()
+                let v156: u64 = v155 << 8u64
+                let v157: u64 = v154.to_u64()
+                v158 = v156 | v157
+                continue(159, 152)
+            }
+            159 => {
+                let t160: u64 = match prev { 152 => v158, 42 => v45, _ => 0 }
+                let v160: u64 = t160
+                Kernel.write_i64(v160, v4_val)
+                continue(161, 159)
+            }
+            161 => {
+                let t162: u32 = match prev { 5 => 4294967201u32, 40 => 4294967235u32, 8 => 4294967201u32, 46 => 4294967201u32, 159 => 0u32, _ => 0 }
+                let v162: u32 = t162
+                return v162
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_lenovo_ec_hwmon_read_string(v0_dev: u64, v1_type: u32, v2: u32, v3_channel: u32, v4_str: u64) -> u32 needs { Kernel } {
+    let v7_state: u64 = 0
+    loop (pc: u32 = 5, prev: u32 = 5) {
+        match pc {
+            5 => {
+                let v6: u64 = Kernel.offset_i8(v0_dev, 120u64)
+                v7_state = Kernel.read_ptr(v6)
+                match v1_type {
+                    1 => continue(9, 5)
+                    8 => continue(8, 5)
+                    _ => continue(16, 5)
+                }
+            }
+            8 => {
+                continue(9, 8)
+            }
+            9 => {
+                let t10: u64 = match prev { 8 => 24u64, 5 => 32u64, _ => 0 }
+                let v10: u64 = t10
+                let v11: u64 = Kernel.offset_i8(v7_state, v10)
+                let v12: u64 = Kernel.read_ptr(v11)
+                let v13: u64 = Kernel.op_sext_i64(v3_channel)
+                let v14: u64 = Kernel.offset_ptr(v12, v13)
+                let v15: u64 = Kernel.read_ptr(v14)
+                Kernel.write_ptr(v15, v4_str)
+                continue(16, 9)
+            }
+            16 => {
+                let t17: u32 = match prev { 5 => 4294967201u32, 9 => 0u32, _ => 0 }
+                let v17: u32 = t17
+                return v17
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

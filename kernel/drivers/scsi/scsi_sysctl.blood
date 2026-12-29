@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Copyright (C) 2003 Christoph Hellwig.
+// drivers/scsi/scsi_sysctl.c
+
+namespace unit_4f3f38233fceb87f
+
+extern service Kernel {
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn addr_scsi_table() -> u64 = "bk_addr_scsi_table"
+    fn call_register_sysctl_sz(a0: u64, a1: u64, a2: u64) -> u64 = "bk_call_register_sysctl_sz"
+    fn addr_scsi_table_header() -> u64 = "bk_addr_scsi_table_header"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn const_null() -> u64 = "bk_const_null"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn call_unregister_sysctl_table(a0: u64) = "bk_call_unregister_sysctl_table"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_str: str = "dev/scsi\x00"
+pub const init_scsi_table_header: u64 = 0
+pub const init_str_1: str = "logging_level\x00"
+pub const init_scsi_table: (str, str, u32, u16, Fill, str, u64, str, str) = (".str.1", "scsi_logging_level", 4, 420, Fill.zero, "proc_dointvec_minmax", 0, "sysctl_vals", "sysctl_vals")
+
+@overflow(wrap)
+pub fn k_scsi_init_sysctl() -> u32 needs { Kernel } {
+    let v1: u64 = Kernel.call_register_sysctl_sz(Kernel.addr_str(), Kernel.addr_scsi_table(), 1u64)
+    Kernel.write_ptr(v1, Kernel.addr_scsi_table_header())
+    let v2: bool = v1 == Kernel.const_null()
+    let v3: u32 = if v2 { 4294967284u32 } else { 0u32 }
+    return v3
+}
+
+@overflow(wrap)
+pub fn k_scsi_exit_sysctl() needs { Kernel } {
+    let v1: u64 = Kernel.read_ptr(Kernel.addr_scsi_table_header())
+    Kernel.call_unregister_sysctl_table(v1)
+    return
+}
+

@@ -1,0 +1,293 @@
+// SPDX-License-Identifier: GPL-2.0
+// AIRcable USB Bluetooth Dongle Driver.
+//
+// Copyright (C) 2010 Johan Hovold <jhovold@gmail.com>
+// Copyright (C) 2006 Manuel Francisco Naranjo (naranjo.manuel@gmail.com)
+//
+// The device works as an standard CDC device, it has 2 interfaces, the first
+// one is for firmware access and the second is the serial one.
+// The protocol is very simply, there are two possibilities reading or writing.
+// When writing the first urb must have a Header that starts with 0x20 0x29 the
+// next two bytes must say how much data will be sent.
+// When reading the process is almost equal except that the header starts with
+// 0x00 0x20.
+//
+// The device simply need some stuff to understand data coming from the usb
+// buffer: The First and Second byte is used for a Header, the Third and Fourth
+// tells the  device the amount of information the package holds.
+// Packages are 60 bytes long Header Stuff.
+// When writing to the device the first two bytes of the header are 0x20 0x29
+// When reading the bytes are 0x00 0x20, or 0x00 0x10, there is an strange
+// situation, when too much data arrives to the device because it sends the data
+// but with out the header. I will use a simply hack to override this situation,
+// if there is data coming that does not contain any header, then that is data
+// that must go directly to the tty, as there is no documentation about if there
+// is any other control code, I will simply check for the first
+// one.
+//
+// I have taken some info from a Greg Kroah-Hartman article:
+// http://www.linuxjournal.com/article/6573
+// And from Linux Device Driver Kit CD, which is a great work, the authors taken
+// the work to recompile lots of information an knowledge in drivers development
+// and made it all available inside a cd.
+// URL: http://kernel.org/pub/linux/kernel/people/gregkh/ddk/
+//
+// drivers/usb/serial/aircable.c
+
+namespace unit_19052aae68ecbf1f
+
+pub const text_asm_goto_1_jmp_2_l_objtool_nops_this_: str = "1: jmp $${2:l} # objtool NOPs this \n\t.pushsection __jump_table,  \x22aw\x22 \n\t .balign 8 \n\t912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n.long 1b - . \n\t.long $${2:l} - . \n\t .quad  $${0:c} + $${1:c} + 2 - . \n\t.popsection \n\t"
+
+extern service Kernel {
+    fn addr_serial_drivers() -> u64 = "bk_addr_serial_drivers"
+    fn addr_this_module() -> u64 = "bk_addr_this_module"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn addr_mod_device_table_kmod_aircable_usb_id_table() -> u64 = "bk_addr_mod_device_table_kmod_aircable_usb_id_table"
+    fn call_usb_serial_register_drivers(a0: u64, a1: u64, a2: u64, a3: u64) -> u32 = "bk_call_usb_serial_register_drivers"
+    fn call_usb_serial_deregister_drivers(a0: u64) = "bk_call_usb_serial_deregister_drivers"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_aircab() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_aircab"
+    fn asm_goto_1_jmp_2_l_objtool_nops_this_(a0: u64, a1: bool) = "bk_asm_goto_1_jmp_2_l_objtool_nops_this_"
+    fn jump_index() -> u32 = "bk_jump_index"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn addr_aircable_calc_num_ports_unique_id_ddebug_370() -> u64 = "bk_addr_aircable_calc_num_ports_unique_id_ddebug_370"
+    fn addr_str_5() -> u64 = "bk_addr_str_5"
+    fn call_dynamic_dev_dbg(a0: u64, a1: u64, a2: u64) = "bk_call_dynamic_dev_dbg"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_aircab_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_aircab_2"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn call_dump_stack() = "bk_call_dump_stack"
+    fn stack_i8(a0: u32) -> u64 = "bk_stack_i8"
+    fn read_i32_2(a0: u64) -> u32 = "bk_read_i32_2"
+    fn call_llvm_smin_i32(a0: u32, a1: u32) -> u32 = "bk_call_llvm_smin_i32"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_aircab_3() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_aircab_3"
+    fn addr_aircable_process_packet_unique_id_ddebug_372() -> u64 = "bk_addr_aircable_process_packet_unique_id_ddebug_372"
+    fn addr_str_7() -> u64 = "bk_addr_str_7"
+    fn addr_str_6() -> u64 = "bk_addr_str_6"
+    fn call_dynamic_dev_dbg_2(a0: u64, a1: u64, a2: u64, a3: u64) = "bk_call_dynamic_dev_dbg_2"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_aircab_4() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_aircab_4"
+    fn call_dump_stack_2() = "bk_call_dump_stack_2"
+    fn op_sext_i64(a0: u32) -> u64 = "bk_op_sext_i64"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+    fn call_tty_insert_flip_string_flags(a0: u64, a1: u64, a2: u64, a3: bool, a4: u64) -> u64 = "bk_call_tty_insert_flip_string_flags"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+    fn call_tty_flip_buffer_push(a0: u64) = "bk_call_tty_flip_buffer_push"
+    fn call_raw_spin_lock_irqsave(a0: u64) -> u64 = "bk_call_raw_spin_lock_irqsave"
+    fn call_kfifo_out(a0: u64, a1: u64, a2: u32) -> u32 = "bk_call_kfifo_out"
+    fn call_raw_spin_unlock_irqrestore(a0: u64, a1: u64) = "bk_call_raw_spin_unlock_irqrestore"
+    fn write_i16(a0: u16, a1: u64) = "bk_write_i16"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_unique_id_addressable_init_module_376: str = "init_module"
+pub const init_unique_id_addressable_cleanup_module_377: str = "cleanup_module"
+pub const init_unique_id_modinfo_378: str = "author=Naranjo\x2C Manuel Francisco <naranjo.manuel@gmail.com>\x2C Johan Hovold <jhovold@gmail.com>\x00"
+pub const init_unique_id_modinfo_379: str = "description=AIRcable USB Driver\x00"
+pub const init_unique_id_modinfo_380: str = "license=GPL v2\x00"
+pub const init_mod_device_table_kmod_aircable_usb_id_table: (u16, u16, u16, u16, u16, u8, u8, u8, u8, u8, u8, u8, Fill, u64, Fill) = (3, 5834, 5378, 0, 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero, 0, Fill.zero)
+pub const init_serial_drivers: (str, u64) = ("aircable_device", 0)
+pub const init_str: str = "aircable\x00"
+pub fn init_aircable_device() -> (u64, str, Fill, str, u64, u64, u64, u8, Fill, u32, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, Fill, u64, Fill, u8, u8, u8, u8, u8, Fill, u64, u64, u64) { (0, "__mod_device_table__kmod_aircable__usb__id_table", Fill.zero, ".str", 0, 0, 0, 0, Fill.zero, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero, 0, Fill.zero, 0, 0, 0, 0, 0, Fill.zero, 0, 64, 0) }
+pub fn init_aircable_device_at_35() -> (u64, str, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, str, str, u64, u64, u64, u64, u64, u64, u64, u64, u64) { (0, "aircable_calc_num_ports", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "usb_serial_generic_throttle", "usb_serial_generic_unthrottle", 0, 0, 0, 0, 0, 0, 0, 0, 0) }
+pub fn init_aircable_device_at_67() -> (u64, u64, str, str) { (0, 0, "aircable_process_read_urb", "aircable_prepare_write_buffer") }
+pub const init_aircable_calc_num_ports_unique_id_ddebug_370: (str, str, str, str, u8, u8, u8, u8, Fill, Fill) = (".str", ".str.3", ".str.4", ".str.5", 93, 0, 252, 0, Fill.zero, Fill.zero)
+pub const init_str_3: str = "aircable_calc_num_ports\x00"
+pub const init_str_4: str = "drivers/usb/serial/aircable.c\x00"
+pub const init_str_5: str = "ignoring interface with no bulk-out endpoints\x0A\x00"
+pub const init_aircable_process_packet_unique_id_ddebug_372: (str, str, str, str, u8, u8, u8, u8, Fill, Fill) = (".str", ".str.6", ".str.4", ".str.7", 108, 0, 252, 0, Fill.zero, Fill.zero)
+pub const init_str_6: str = "aircable_process_packet\x00"
+pub const init_str_7: str = "%s - malformed packet\x0A\x00"
+
+@overflow(wrap)
+pub fn k_init_module() -> u32 needs { Kernel } {
+    let v1: u32 = Kernel.call_usb_serial_register_drivers(Kernel.addr_serial_drivers(), Kernel.addr_this_module(), Kernel.addr_str(), Kernel.addr_mod_device_table_kmod_aircable_usb_id_table())
+    return v1
+}
+
+@overflow(wrap)
+pub fn k_cleanup_module() needs { Kernel } {
+    Kernel.call_usb_serial_deregister_drivers(Kernel.addr_serial_drivers())
+    return
+}
+
+@overflow(wrap)
+pub fn k_aircable_calc_num_ports(v0_serial: u64, v1_epds: u64) -> u32 needs { Kernel } {
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3: u64 = Kernel.offset_i8(v1_epds, 1u64)
+                let v4: u8 = Kernel.read_i8(v3)
+                let v5: bool = v4 == 0u8
+                if v5 { continue(6, 2) } else { continue(15, 2) }
+            }
+            6 => {
+                Kernel.asm_goto_1_jmp_2_l_objtool_nops_this_(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_aircab(), false)
+                match Kernel.jump_index() {
+                    0 => continue(15, 6)
+                    _ => continue(7, 6)
+                }
+            }
+            7 => {
+                let v8: u64 = Kernel.offset_i8(v0_serial, 16u64)
+                let v9: u64 = Kernel.read_ptr(v8)
+                let v10: u64 = Kernel.offset_i8(v9, 80u64)
+                Kernel.call_dynamic_dev_dbg(Kernel.addr_aircable_calc_num_ports_unique_id_ddebug_370(), v10, Kernel.addr_str_5())
+                let v11: u32 = Kernel.read_i32(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_aircab_2())
+                let v12: u32 = v11 & 1073741824u32
+                let v13: bool = v12 == 0u32
+                if v13 { continue(15, 7) } else { continue(14, 7) }
+            }
+            14 => {
+                Kernel.call_dump_stack()
+                continue(15, 14)
+            }
+            15 => {
+                let t16: u32 = match prev { 14 => 4294967277u32, 7 => 4294967277u32, 2 => 1u32, 6 => 4294967277u32, _ => 0 }
+                let v16: u32 = t16
+                return v16
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_aircable_process_read_urb(v0_urb: u64) needs { Kernel } {
+    let v2: u64 = 0
+    let v4_port: u64 = 0
+    let v6_data: u64 = 0
+    let v7: u64 = 0
+    let v8: u32 = 0
+    let v12: bool = false
+    let v16: bool = false
+    let v18: u64 = 0
+    let v19: u64 = 0
+    let v20: u64 = 0
+    let v23_count: u32 = 0
+    let v24_i: u32 = 0
+    let v28: u32 = 0
+    let v43_count: u32 = 0
+    let v44_i: u32 = 0
+    let v45: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2 = Kernel.stack_i8(1u32)
+                let v3: u64 = Kernel.offset_i8(v0_urb, 176u64)
+                v4_port = Kernel.read_ptr(v3)
+                let v5: u64 = Kernel.offset_i8(v0_urb, 96u64)
+                v6_data = Kernel.read_ptr(v5)
+                v7 = Kernel.offset_i8(v0_urb, 140u64)
+                v8 = Kernel.read_i32_2(v7)
+                let v9: bool = v8 > 2u32
+                if v9 { continue(10, 1) } else { continue(13, 1) }
+            }
+            10 => {
+                let v11: u8 = Kernel.read_i8(v6_data)
+                v12 = v11 != 0u8
+                continue(15, 10)
+            }
+            13 => {
+                let v14: bool = v8 == 0u32
+                if v14 { continue(51, 13) } else { continue(15, 13) }
+            }
+            15 => {
+                let t16: bool = match prev { 10 => v12, 13 => true, _ => false }
+                v16 = t16
+                let v17: u64 = if v16 { 0u64 } else { 4u64 }
+                v18 = Kernel.offset_i8(v6_data, v17)
+                v19 = Kernel.offset_i8(v4_port, 8u64)
+                v20 = Kernel.offset_i8(v4_port, 704u64)
+                continue(21, 15)
+            }
+            21 => {
+                let t22: u32 = match prev { 15 => v8, 41 => v45, _ => 0 }
+                let t23: u32 = match prev { 15 => 0u32, 41 => v43_count, _ => 0 }
+                let t24: u32 = match prev { 15 => 0u32, 41 => v44_i, _ => 0 }
+                let v22: u32 = t22
+                v23_count = t23
+                v24_i = t24
+                let v25_unique_id_x_374: u32 = v22 - v24_i
+                let v26_len: u32 = Kernel.call_llvm_smin_i32(v25_unique_id_x_374, 64u32)
+                let v27: u32 = v26_len + 4294967292u32
+                v28 = if v16 { v26_len } else { v27 }
+                let v29: bool = v28.to_i32() < 1u32.to_i32()
+                if v29 { continue(30, 21) } else { continue(36, 21) }
+            }
+            30 => {
+                Kernel.asm_goto_1_jmp_2_l_objtool_nops_this_(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_aircab_3(), false)
+                match Kernel.jump_index() {
+                    0 => continue(41, 30)
+                    _ => continue(31, 30)
+                }
+            }
+            31 => {
+                Kernel.call_dynamic_dev_dbg_2(Kernel.addr_aircable_process_packet_unique_id_ddebug_372(), v20, Kernel.addr_str_7(), Kernel.addr_str_6())
+                let v32: u32 = Kernel.read_i32(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_aircab_4())
+                let v33: u32 = v32 & 1073741824u32
+                let v34: bool = v33 == 0u32
+                if v34 { continue(41, 31) } else { continue(35, 31) }
+            }
+            35 => {
+                Kernel.call_dump_stack_2()
+                continue(41, 35)
+            }
+            36 => {
+                let v37: u64 = Kernel.op_sext_i64(v24_i)
+                let v38: u64 = Kernel.offset_i8(v18, v37)
+                let v39: u64 = v28.to_u64()
+                Kernel.call_llvm_lifetime_start_p0(1u64, v2)
+                Kernel.write_i8(0u8, v2)
+                let v40: u64 = Kernel.call_tty_insert_flip_string_flags(v19, v38, v2, false, v39)
+                Kernel.call_llvm_lifetime_end_p0(1u64, v2)
+                continue(41, 36)
+            }
+            41 => {
+                let t42: u32 = match prev { 36 => v28, 35 => 0u32, 31 => 0u32, 30 => 0u32, _ => 0 }
+                let v42: u32 = t42
+                v43_count = v42 + v23_count
+                v44_i = v24_i + 64u32
+                v45 = Kernel.read_i32_2(v7)
+                let v46: bool = v44_i < v45
+                if v46 { continue(21, 41) } else { continue(47, 41) }
+            }
+            47 => {
+                let v48: bool = v43_count == 0u32
+                if v48 { continue(51, 47) } else { continue(49, 47) }
+            }
+            49 => {
+                let v50: u64 = Kernel.offset_i8(v4_port, 8u64)
+                Kernel.call_tty_flip_buffer_push(v50)
+                continue(51, 49)
+            }
+            51 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_aircable_prepare_write_buffer(v0_port: u64, v1: u64, v2_size: u64) -> u32 needs { Kernel } {
+    let v4: u64 = Kernel.offset_i8(v0_port, 368u64)
+    let v5_flags: u64 = Kernel.call_raw_spin_lock_irqsave(v4)
+    let v6: u64 = Kernel.offset_i8(v0_port, 536u64)
+    let v7_buf: u64 = Kernel.offset_i8(v1, 4u64)
+    let v8: u32 = v2_size.to_u32()
+    let v9: u32 = v8 + 4294967292u32
+    let v10: u32 = Kernel.call_kfifo_out(v6, v7_buf, v9)
+    Kernel.call_raw_spin_unlock_irqrestore(v4, v5_flags)
+    Kernel.write_i8(32u8, v1)
+    let v11: u64 = Kernel.offset_i8(v1, 1u64)
+    Kernel.write_i8(41u8, v11)
+    let v12: u16 = v10.to_u16()
+    let v13: u64 = Kernel.offset_i8(v1, 2u64)
+    Kernel.write_i16(v12, v13)
+    let v14: u32 = v10 + 4u32
+    return v14
+}
+

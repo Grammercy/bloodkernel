@@ -1,0 +1,598 @@
+// SPDX-License-Identifier: GPL-2.0
+// Vidtv serves as a reference DVB driver and helps validate the existing APIs
+// in the media subsystem. It can also aid developers working on userspace
+// applications.
+//
+// This file contains the logic to translate the ES data for one access unit
+// from an encoder into MPEG TS packets. It does so by first encapsulating it
+// with a PES header and then splitting it into TS packets.
+//
+// Copyright (C) 2020 Daniel W. S. Almeida
+// drivers/media/test-drivers/vidtv/vidtv_pes.c
+
+namespace unit_62245bf0a1cd5993
+
+extern service Kernel {
+    fn stack_struct_vidtv_pes_optional_pts(a0: u32) -> u64 = "bk_stack_struct_vidtv_pes_optional_pts"
+    fn stack_struct_vidtv_pes_optional_pts_dts(a0: u32) -> u64 = "bk_stack_struct_vidtv_pes_optional_pts_dts"
+    fn stack_struct_vidtv_mpeg_pes(a0: u32) -> u64 = "bk_stack_struct_vidtv_mpeg_pes"
+    fn stack_struct_vidtv_pes_optional(a0: u32) -> u64 = "bk_stack_struct_vidtv_pes_optional"
+    fn stack_struct_vidtv_mpeg_ts_adaption(a0: u32) -> u64 = "bk_stack_struct_vidtv_mpeg_ts_adaption"
+    fn stack_struct_vidtv_mpeg_ts(a0: u32) -> u64 = "bk_stack_struct_vidtv_mpeg_ts"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn read_i32_2(a0: u64) -> u32 = "bk_read_i32_2"
+    fn read_i16(a0: u64) -> u16 = "bk_read_i16"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn read_i8_2(a0: u64) -> u8 = "bk_read_i8_2"
+    fn read_i16_2(a0: u64) -> u16 = "bk_read_i16_2"
+    fn addr_vidtv_pes_write_into_rs() -> u64 = "bk_addr_vidtv_pes_write_into_rs"
+    fn addr_func_vidtv_pes_write_into() -> u64 = "bk_addr_func_vidtv_pes_write_into"
+    fn call_ratelimit(a0: u64, a1: u64) -> u32 = "bk_call_ratelimit"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn call_printk(a0: u64, a1: u64, a2: u32) -> u32 = "bk_call_printk"
+    fn call_vidtv_memset(a0: u64, a1: u64, a2: u64, a3: u32, a4: u64) -> u32 = "bk_call_vidtv_memset"
+    fn offset_i8_2(a0: u64, a1: u64) -> u64 = "bk_offset_i8_2"
+    fn call_llvm_bswap_i32(a0: u32) -> u32 = "bk_call_llvm_bswap_i32"
+    fn op_trunc_i1(a0: u8) -> bool = "bk_op_trunc_i1"
+    fn call_llvm_bswap_i16(a0: u16) -> u16 = "bk_call_llvm_bswap_i16"
+    fn op_freeze_i32(a0: u32) -> u32 = "bk_op_freeze_i32"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn call_llvm_bswap_i16_2(a0: u16) -> u16 = "bk_call_llvm_bswap_i16_2"
+    fn write_i16(a0: u16, a1: u64) = "bk_write_i16"
+    fn read_i8_3(a0: u64) -> u8 = "bk_read_i8_3"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+    fn call_vidtv_ts_inc_cc(a0: u64) = "bk_call_vidtv_ts_inc_cc"
+    fn call_vidtv_memcpy(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u32 = "bk_call_vidtv_memcpy"
+    fn call_vidtv_memset_2(a0: u64, a1: u64, a2: u64, a3: u32, a4: u64) -> u32 = "bk_call_vidtv_memset_2"
+    fn addr_vidtv_pes_write_stuffing_rs() -> u64 = "bk_addr_vidtv_pes_write_stuffing_rs"
+    fn addr_func_vidtv_pes_write_stuffing() -> u64 = "bk_addr_func_vidtv_pes_write_stuffing"
+    fn call_ratelimit_2(a0: u64, a1: u64) -> u32 = "bk_call_ratelimit_2"
+    fn addr_str_2() -> u64 = "bk_addr_str_2"
+    fn call_printk_2(a0: u64, a1: u64, a2: u32, a3: u32, a4: u32) -> u32 = "bk_call_printk_2"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+    fn write_i16_2(a0: u16, a1: u64) = "bk_write_i16_2"
+    fn write_i16_3(a0: u16, a1: u64) = "bk_write_i16_3"
+    fn write_i8_2(a0: u8, a1: u64) = "bk_write_i8_2"
+    fn call_llvm_memset_p0_i64(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64"
+    fn call_llvm_memset_p0_i64_2(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64_2"
+    fn const_null() -> u64 = "bk_const_null"
+    fn call_vidtv_memcpy_2(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u32 = "bk_call_vidtv_memcpy_2"
+    fn addr_vidtv_pes_write_header_stuffing_rs() -> u64 = "bk_addr_vidtv_pes_write_header_stuffing_rs"
+    fn addr_func_vidtv_pes_write_header_stuffing() -> u64 = "bk_addr_func_vidtv_pes_write_header_stuffing"
+    fn addr_str_3() -> u64 = "bk_addr_str_3"
+    fn call_printk_3(a0: u64, a1: u64, a2: u32, a3: u32) -> u32 = "bk_call_printk_3"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_vidtv_pes_write_into_rs: (Fill, u32, u32, Fill, Fill, u32, u64) = (Fill.zero, 5000, 10, Fill.zero, Fill.zero, 0, 0)
+pub const init_func_vidtv_pes_write_into: str = "vidtv_pes_write_into\x00"
+pub const init_vidtv_pes_write_into_entry: (str, str, str, u32, u64, u64) = (".str", "__func__.vidtv_pes_write_into", ".str.1", 336, 0, 0)
+pub const init_str: str = "\x014dvb_vidtv_bridge:%s\x2C %d: buffer is misaligned\x2C while starting PES\x0A\x00"
+pub const init_str_1: str = "drivers/media/test-drivers/vidtv/vidtv_pes.c\x00"
+pub const init_vidtv_pes_write_into_entry_ptr: str = "vidtv_pes_write_into._entry"
+pub const init_vidtv_pes_write_stuffing_rs: (Fill, u32, u32, Fill, Fill, u32, u64) = (Fill.zero, 5000, 10, Fill.zero, Fill.zero, 0, 0)
+pub const init_func_vidtv_pes_write_stuffing: str = "vidtv_pes_write_stuffing\x00"
+pub const init_vidtv_pes_write_stuffing_entry: (str, str, str, u32, u64, u64) = (".str.2", "__func__.vidtv_pes_write_stuffing", ".str.1", 267, 0, 0)
+pub const init_str_2: str = "\x014dvb_vidtv_bridge:%s\x2C %d: write size was %d\x2C expected %d\x0A\x00"
+pub const init_vidtv_pes_write_stuffing_entry_ptr: str = "vidtv_pes_write_stuffing._entry"
+pub const init_vidtv_pes_write_header_stuffing_rs: (Fill, u32, u32, Fill, Fill, u32, u64) = (Fill.zero, 5000, 10, Fill.zero, Fill.zero, 0, 0)
+pub const init_func_vidtv_pes_write_header_stuffing: str = "vidtv_pes_write_header_stuffing\x00"
+pub const init_vidtv_pes_write_header_stuffing_entry: (str, str, str, u32, u64, u64) = (".str.3", "__func__.vidtv_pes_write_header_stuffing", ".str.1", 70, 0, 0)
+pub const init_str_3: str = "\x014dvb_vidtv_bridge:%s\x2C %d: More than %d stuffing bytes in PES packet header\x0A\x00"
+pub const init_vidtv_pes_write_header_stuffing_entry_ptr: str = "vidtv_pes_write_header_stuffing._entry"
+
+@overflow(wrap)
+pub fn k_vidtv_pes_write_into(v0_args: u64) -> u32 needs { Kernel } {
+    let v2: u64 = 0
+    let v3: u64 = 0
+    let v4: u64 = 0
+    let v5: u64 = 0
+    let v6: u64 = 0
+    let v7: u64 = 0
+    let v8: u64 = 0
+    let v10_unaligned_bytes: u32 = 0
+    let v11: u64 = 0
+    let v12: u64 = 0
+    let v13: u32 = 0
+    let v15: u16 = 0
+    let v17: u64 = 0
+    let v19_last_pcr: u64 = 0
+    let v21: u32 = 0
+    let v22: u64 = 0
+    let v23: u8 = 0
+    let v25: u64 = 0
+    let v26: u64 = 0
+    let v27: u8 = 0
+    let v29: u64 = 0
+    let v31: u16 = 0
+    let v32: u64 = 0
+    let v33: u32 = 0
+    let v35_remaining_len: u32 = 0
+    let v50_nbytes: u32 = 0
+    let v52_nbytes: u32 = 0
+    let v55: u64 = 0
+    let v56: u64 = 0
+    let v57: u64 = 0
+    let v58: u64 = 0
+    let v62: u8 = 0
+    let v64: u8 = 0
+    let v66: u8 = 0
+    let v68: u8 = 0
+    let v73: u8 = 0
+    let v74: u8 = 0
+    let v79: u32 = 0
+    let v80: bool = false
+    let v81: bool = false
+    let v83: u32 = 0
+    let v86: u16 = 0
+    let v87: u64 = 0
+    let v91: u16 = 0
+    let v92: u64 = 0
+    let v99: u16 = 0
+    let v103: u16 = 0
+    let v104: u8 = 0
+    let v105: u64 = 0
+    let v106: u64 = 0
+    let v107: u8 = 0
+    let v108: u64 = 0
+    let v109: u64 = 0
+    let v113: u8 = 0
+    let v114: u64 = 0
+    let v118: u16 = 0
+    let v119: u64 = 0
+    let v123: u16 = 0
+    let v124: u64 = 0
+    let v125: u64 = 0
+    let v127: u32 = 0
+    let v128_wrote_pes_header: u8 = 0
+    let v129_nbytes: u32 = 0
+    let v130: bool = false
+    let v131: u32 = 0
+    let v132: bool = false
+    let v139_available_space: u32 = 0
+    let v145_available_space: u32 = 0
+    let v146_stuff_bytes: u32 = 0
+    let v150_stuff_bytes: u32 = 0
+    let v154_payload_size: u32 = 0
+    let v156_payload_size: u32 = 0
+    let v158: u32 = 0
+    let v175: u32 = 0
+    let v176: u32 = 0
+    let v181: u32 = 0
+    let v182: u8 = 0
+    let v186: u32 = 0
+    let v190: u32 = 0
+    let v200: u32 = 0
+    let v202: u32 = 0
+    let v209: u32 = 0
+    let v211: u32 = 0
+    let v221_nbytes: u32 = 0
+    let v228: u64 = 0
+    let v233: u32 = 0
+    let v234: u32 = 0
+    let v243: u32 = 0
+    let v245: u32 = 0
+    let v253: u32 = 0
+    let v258_nbytes: u32 = 0
+    let v260: u32 = 0
+    let v271_nbytes: u32 = 0
+    let v274_remaining_len: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2 = Kernel.stack_struct_vidtv_pes_optional_pts(1u32)
+                v3 = Kernel.stack_struct_vidtv_pes_optional_pts_dts(1u32)
+                v4 = Kernel.stack_struct_vidtv_mpeg_pes(1u32)
+                v5 = Kernel.stack_struct_vidtv_pes_optional(1u32)
+                v6 = Kernel.stack_struct_vidtv_mpeg_ts_adaption(1u32)
+                v7 = Kernel.stack_struct_vidtv_mpeg_ts(1u32)
+                v8 = Kernel.offset_i8(v0_args, 20u64)
+                let v9: u32 = Kernel.read_i32(v8)
+                v10_unaligned_bytes = v9 % 188u32
+                v11 = Kernel.read_ptr(v0_args)
+                v12 = Kernel.offset_i8(v0_args, 24u64)
+                v13 = Kernel.read_i32_2(v12)
+                let v14: u64 = Kernel.offset_i8(v0_args, 28u64)
+                v15 = Kernel.read_i16(v14)
+                let v16: u64 = Kernel.offset_i8(v0_args, 40u64)
+                v17 = Kernel.read_ptr(v16)
+                let v18: u64 = Kernel.offset_i8(v0_args, 88u64)
+                v19_last_pcr = Kernel.read_i64(v18)
+                let v20: u64 = Kernel.offset_i8(v0_args, 32u64)
+                v21 = Kernel.read_i32_2(v20)
+                v22 = Kernel.offset_i8(v0_args, 50u64)
+                v23 = Kernel.read_i8(v22)
+                let v24: u64 = Kernel.offset_i8(v0_args, 56u64)
+                v25 = Kernel.read_i64(v24)
+                v26 = Kernel.offset_i8(v0_args, 64u64)
+                v27 = Kernel.read_i8_2(v26)
+                let v28: u64 = Kernel.offset_i8(v0_args, 72u64)
+                v29 = Kernel.read_i64(v28)
+                let v30: u64 = Kernel.offset_i8(v0_args, 48u64)
+                v31 = Kernel.read_i16_2(v30)
+                v32 = Kernel.offset_i8(v0_args, 80u64)
+                v33 = Kernel.read_i32_2(v32)
+                let v34: u64 = Kernel.offset_i8(v0_args, 16u64)
+                v35_remaining_len = Kernel.read_i32_2(v34)
+                let v36: bool = v10_unaligned_bytes == 0u32
+                if v36 { continue(51, 1) } else { continue(37, 1) }
+            }
+            37 => {
+                let v38: u32 = Kernel.call_ratelimit(Kernel.addr_vidtv_pes_write_into_rs(), Kernel.addr_func_vidtv_pes_write_into())
+                let v39: bool = v38 == 0u32
+                if v39 { continue(42, 37) } else { continue(40, 37) }
+            }
+            40 => {
+                let v41: u32 = Kernel.call_printk(Kernel.addr_str(), Kernel.addr_func_vidtv_pes_write_into(), 336u32)
+                continue(42, 40)
+            }
+            42 => {
+                let v43: u64 = Kernel.read_ptr(v0_args)
+                let v44: u32 = Kernel.read_i32(v8)
+                let v45: u64 = v44.to_u64()
+                let v46: u32 = Kernel.read_i32_2(v12)
+                let v47: u64 = v46.to_u64()
+                let v48: u32 = 188u32 - v10_unaligned_bytes
+                let v49: u64 = v48.to_u64()
+                v50_nbytes = Kernel.call_vidtv_memset(v43, v45, v47, 255u32, v49)
+                continue(51, 42)
+            }
+            51 => {
+                let t52: u32 = match prev { 42 => v50_nbytes, 1 => 0u32, _ => 0 }
+                v52_nbytes = t52
+                let v53: bool = v35_remaining_len == 0u32
+                if v53 { continue(276, 51) } else { continue(54, 51) }
+            }
+            54 => {
+                v55 = Kernel.offset_i8_2(v7, 1u64)
+                v56 = Kernel.offset_i8_2(v7, 3u64)
+                v57 = v13.to_u64()
+                v58 = Kernel.offset_i8_2(v6, 1u64)
+                let v59: u64 = v19_last_pcr % 300u64
+                let v60: u64 = v19_last_pcr / 300u64
+                let v61: u64 = v60 >> 25u64
+                v62 = v61.to_u8()
+                let v63: u64 = v60 >> 17u64
+                v64 = v63.to_u8()
+                let v65: u64 = v60 >> 9u64
+                v66 = v65.to_u8()
+                let v67: u64 = v60 >> 1u64
+                v68 = v67.to_u8()
+                let v69: u64 = v60 << 7u64
+                let v70: u64 = v59 >> 8u64
+                let v71: u64 = v69 | v70
+                let v72: u8 = v71.to_u8()
+                v73 = v72 | 126u8
+                v74 = v59.to_u8()
+                let v75: bool = v21 == 0u32
+                let v76: u16 = v31 | 256u16
+                let v77: u32 = v76.to_u32()
+                let v78: u32 = Kernel.call_llvm_bswap_i32(v77)
+                v79 = if v75 { 3170959360u32 } else { v78 }
+                v80 = Kernel.op_trunc_i1(v23)
+                v81 = Kernel.op_trunc_i1(v27)
+                let v82: u32 = if v81 { 13u32 } else { 8u32 }
+                v83 = if v80 { v82 } else { 3u32 }
+                let v84: u32 = v35_remaining_len + v83
+                let v85: u16 = v84.to_u16()
+                v86 = Kernel.call_llvm_bswap_i16(v85)
+                v87 = Kernel.offset_i8_2(v4, 4u64)
+                let v88: u8 = v27 & v23
+                let v89: bool = v88 == 0u8
+                let v90: u16 = if v80 { 32896u16 } else { 128u16 }
+                v91 = if v89 { v90 } else { 49280u16 }
+                v92 = Kernel.offset_i8_2(v5, 2u64)
+                let v93: u64 = v25 >> 29u64
+                let v94: u8 = v93.to_u8()
+                let v95: u8 = v94 & 14u8
+                let v96: u64 = v25 >> 14u64
+                let v97: u16 = v96.to_u16()
+                let v98: u16 = v97 | 1u16
+                v99 = Kernel.call_llvm_bswap_i16(v98)
+                let v100: u16 = v25.to_u16()
+                let v101: u16 = v100 << 1u16
+                let v102: u16 = v101 | 1u16
+                v103 = Kernel.call_llvm_bswap_i16(v102)
+                v104 = v95 | 33u8
+                v105 = Kernel.offset_i8_2(v2, 1u64)
+                v106 = Kernel.offset_i8_2(v2, 3u64)
+                v107 = v95 | 49u8
+                v108 = Kernel.offset_i8_2(v3, 1u64)
+                v109 = Kernel.offset_i8_2(v3, 3u64)
+                let v110: u64 = v29 >> 29u64
+                let v111: u8 = v110.to_u8()
+                let v112: u8 = v111 & 14u8
+                v113 = v112 | 17u8
+                v114 = Kernel.offset_i8_2(v3, 5u64)
+                let v115: u64 = v29 >> 14u64
+                let v116: u16 = v115.to_u16()
+                let v117: u16 = v116 | 1u16
+                v118 = Kernel.call_llvm_bswap_i16(v117)
+                v119 = Kernel.offset_i8_2(v3, 6u64)
+                let v120: u16 = v29.to_u16()
+                let v121: u16 = v120 << 1u16
+                let v122: u16 = v121 | 1u16
+                v123 = Kernel.call_llvm_bswap_i16(v122)
+                v124 = Kernel.offset_i8_2(v3, 8u64)
+                v125 = Kernel.offset_i8(v0_args, 8u64)
+                continue(126, 54)
+            }
+            126 => {
+                let t127: u32 = match prev { 54 => v35_remaining_len, 259 => v274_remaining_len, _ => 0 }
+                let t128: u8 = match prev { 54 => 0u8, 259 => 1u8, _ => 0 }
+                let t129: u32 = match prev { 54 => v52_nbytes, 259 => v271_nbytes, _ => 0 }
+                let t130: bool = match prev { 54 => true, 259 => false, _ => false }
+                let t131: u32 = match prev { 54 => v33, 259 => v260, _ => 0 }
+                v127 = t127
+                v128_wrote_pes_header = t128
+                v129_nbytes = t129
+                v130 = t130
+                v131 = t131
+                v132 = Kernel.op_trunc_i1(v128_wrote_pes_header)
+                if v132 { continue(140, 126) } else { continue(133, 126) }
+            }
+            133 => {
+                let v134: u8 = Kernel.read_i8(v22)
+                let v135: bool = Kernel.op_trunc_i1(v134)
+                let v136: u8 = Kernel.read_i8_2(v26)
+                let v137: bool = Kernel.op_trunc_i1(v136)
+                let v138: u32 = if v137 { 165u32 } else { 170u32 }
+                v139_available_space = if v135 { v138 } else { 175u32 }
+                continue(140, 133)
+            }
+            140 => {
+                let t141: u32 = match prev { 126 => 184u32, 133 => v139_available_space, _ => 0 }
+                let v141_available_space: u32 = t141
+                let v142: u32 = Kernel.read_i32_2(v32)
+                let v143_available_space: u32 = v141_available_space - v142
+                let v144: u32 = v143_available_space + 4294967288u32
+                v145_available_space = if v130 { v144 } else { v143_available_space }
+                v146_stuff_bytes = if v130 { 8u32 } else { 0u32 }
+                let v147: bool = v127 < v145_available_space
+                if v147 { continue(148, 140) } else { continue(155, 140) }
+            }
+            148 => {
+                let v149: u32 = v145_available_space - v127
+                v150_stuff_bytes = v149 + v146_stuff_bytes
+                let v151: bool = v150_stuff_bytes > 182u32
+                if v151 { continue(152, 148) } else { continue(155, 148) }
+            }
+            152 => {
+                let v153: u32 = v127 + 182u32
+                v154_payload_size = v153 - v150_stuff_bytes
+                continue(155, 152)
+            }
+            155 => {
+                let t156: u32 = match prev { 152 => v154_payload_size, 148 => v127, 140 => v145_available_space, _ => 0 }
+                let t157: u32 = match prev { 152 => 182u32, 148 => v150_stuff_bytes, 140 => v146_stuff_bytes, _ => 0 }
+                v156_payload_size = t156
+                let v157_stuff_bytes: u32 = t157
+                v158 = Kernel.op_freeze_i32(v157_stuff_bytes)
+                let v159: u32 = Kernel.read_i32(v8)
+                let v160: u32 = v159 + v129_nbytes
+                Kernel.call_llvm_lifetime_start_p0(4u64, v7)
+                Kernel.write_i32(71u32, v7)
+                let v161: u8 = v128_wrote_pes_header ^ 1u8
+                let v162: u16 = v161.to_u16()
+                let v163: u16 = v162 << 14u16
+                let v164: u16 = v163 | v15
+                let v165: u16 = Kernel.call_llvm_bswap_i16_2(v164)
+                Kernel.write_i16(v165, v55)
+                let v166: bool = v158 == 0u32
+                let v167: u8 = if v166 { 0u8 } else { 32u8 }
+                let v168: bool = v158 < 182u32
+                let v169: u8 = if v168 { 16u8 } else { 0u8 }
+                let v170: u8 = Kernel.read_i8_3(v17)
+                let v171: u8 = v170 & 15u8
+                let v172: u8 = v167 | v169
+                let v173: u8 = v172 | v171
+                Kernel.write_i8(v173, v56)
+                Kernel.call_vidtv_ts_inc_cc(v17)
+                let v174: u64 = v160.to_u64()
+                v175 = Kernel.call_vidtv_memcpy(v11, v174, v57, v7, 4u64)
+                v176 = v175 + v160
+                Kernel.call_llvm_lifetime_start_p0(2u64, v6)
+                if v166 { continue(218, 155) } else { continue(177, 155) }
+            }
+            177 => {
+                let v178: u8 = if v130 { 80u8 } else { 64u8 }
+                let v179: u8 = if v130 { 8u8 } else { 2u8 }
+                Kernel.write_i8(v178, v58)
+                let v180: u32 = v179.to_u32()
+                v181 = v158 - v180
+                v182 = v179 + 255u8
+                let v183: bool = v181.to_i32() < 0u32.to_i32()
+                if v183 { continue(184, 177) } else { continue(185, 177) }
+            }
+            184 => {
+                continue(185, 184)
+            }
+            185 => {
+                let t186: u32 = match prev { 184 => 0u32, 177 => v181, _ => 0 }
+                v186 = t186
+                let v187: u8 = v186.to_u8()
+                let v188: u8 = v182 + v187
+                Kernel.write_i8(v188, v6)
+                let v189: u64 = v176.to_u64()
+                v190 = Kernel.call_vidtv_memcpy(v11, v189, v57, v6, 2u64)
+                if v130 { continue(191, 185) } else { continue(201, 185) }
+            }
+            191 => {
+                let v192: u32 = v190 + v176
+                let v193: u64 = v192.to_u64()
+                let v194: u64 = Kernel.offset_i8(v11, v193)
+                let v195: u64 = Kernel.offset_i8(v194, 1u64)
+                Kernel.write_i8(v62, v194)
+                let v196: u64 = Kernel.offset_i8(v194, 2u64)
+                Kernel.write_i8(v64, v195)
+                let v197: u64 = Kernel.offset_i8(v194, 3u64)
+                Kernel.write_i8(v66, v196)
+                let v198: u64 = Kernel.offset_i8(v194, 4u64)
+                Kernel.write_i8(v68, v197)
+                let v199: u64 = Kernel.offset_i8(v194, 5u64)
+                Kernel.write_i8(v73, v198)
+                Kernel.write_i8(v74, v199)
+                v200 = v190 + 6u32
+                continue(201, 191)
+            }
+            201 => {
+                let t202: u32 = match prev { 191 => v200, 185 => v190, _ => 0 }
+                v202 = t202
+                let v203: bool = v186 == 0u32
+                if v203 { continue(210, 201) } else { continue(204, 201) }
+            }
+            204 => {
+                let v205: u32 = v202 + v176
+                let v206: u64 = v205.to_u64()
+                let v207: u64 = v186.to_u64()
+                let v208: u32 = Kernel.call_vidtv_memset_2(v11, v206, v57, 255u32, v207)
+                v209 = v208 + v202
+                continue(210, 204)
+            }
+            210 => {
+                let t211: u32 = match prev { 204 => v209, 201 => v202, _ => 0 }
+                v211 = t211
+                let v212: bool = v211 == v158
+                if v212 { continue(218, 210) } else { continue(213, 210) }
+            }
+            213 => {
+                let v214: u32 = Kernel.call_ratelimit_2(Kernel.addr_vidtv_pes_write_stuffing_rs(), Kernel.addr_func_vidtv_pes_write_stuffing())
+                let v215: bool = v214 == 0u32
+                if v215 { continue(218, 213) } else { continue(216, 213) }
+            }
+            216 => {
+                let v217: u32 = Kernel.call_printk_2(Kernel.addr_str_2(), Kernel.addr_func_vidtv_pes_write_stuffing(), 267u32, v211, v158)
+                continue(218, 216)
+            }
+            218 => {
+                let t219: u32 = match prev { 155 => 0u32, 213 => v211, 216 => v211, 210 => v158, _ => 0 }
+                let v219: u32 = t219
+                Kernel.call_llvm_lifetime_end_p0(2u64, v6)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v7)
+                let v220: u32 = v175 + v129_nbytes
+                v221_nbytes = v220 + v219
+                if v132 { continue(259, 218) } else { continue(222, 218) }
+            }
+            222 => {
+                let v223: u32 = Kernel.read_i32(v8)
+                let v224: u32 = v223 + v221_nbytes
+                Kernel.call_llvm_lifetime_start_p0(6u64, v4)
+                Kernel.call_llvm_lifetime_start_p0(3u64, v5)
+                Kernel.write_i32(v79, v4)
+                Kernel.write_i16_2(v86, v87)
+                Kernel.write_i16_3(v91, v5)
+                let v225: u32 = v131 + v83
+                let v226: u8 = v225.to_u8()
+                let v227: u8 = v226 + 253u8
+                Kernel.write_i8_2(v227, v92)
+                v228 = v224.to_u64()
+                let v229: u32 = Kernel.call_vidtv_memcpy(v11, v228, v57, v4, 6u64)
+                let v230: u32 = v229 + v224
+                let v231: u64 = v230.to_u64()
+                let v232: u32 = Kernel.call_vidtv_memcpy(v11, v231, v57, v5, 3u64)
+                v233 = v232 + v229
+                v234 = v233 + v224
+                Kernel.call_llvm_lifetime_start_p0(5u64, v2)
+                Kernel.call_llvm_memset_p0_i64(v2, 0u8, 5u64, false)
+                Kernel.call_llvm_lifetime_start_p0(10u64, v3)
+                Kernel.call_llvm_memset_p0_i64_2(v3, 0u8, 10u64, false)
+                if v80 { continue(236, 222) } else { continue(235, 222) }
+            }
+            235 => {
+                if v81 { continue(244, 235) } else { continue(239, 235) }
+            }
+            236 => {
+                if v81 { continue(237, 236) } else { continue(238, 236) }
+            }
+            237 => {
+                Kernel.write_i8(v107, v3)
+                Kernel.write_i16(v99, v108)
+                Kernel.write_i16(v103, v109)
+                Kernel.write_i8(v113, v114)
+                Kernel.write_i16(v118, v119)
+                Kernel.write_i16(v123, v124)
+                continue(239, 237)
+            }
+            238 => {
+                Kernel.write_i8(v104, v2)
+                Kernel.write_i16(v99, v105)
+                Kernel.write_i16(v103, v106)
+                continue(239, 238)
+            }
+            239 => {
+                let t240: u64 = match prev { 237 => v3, 238 => v2, 235 => Kernel.const_null(), _ => 0 }
+                let t241: u64 = match prev { 237 => 10u64, 238 => 5u64, 235 => 0u64, _ => 0 }
+                let v240: u64 = t240
+                let v241: u64 = t241
+                let v242: u64 = v234.to_u64()
+                v243 = Kernel.call_vidtv_memcpy_2(v11, v242, v57, v240, v241)
+                continue(244, 239)
+            }
+            244 => {
+                let t245: u32 = match prev { 239 => v243, 235 => 0u32, _ => 0 }
+                v245 = t245
+                Kernel.call_llvm_lifetime_end_p0(10u64, v3)
+                Kernel.call_llvm_lifetime_end_p0(5u64, v2)
+                let v246: bool = v131 > 32u32
+                if v246 { continue(247, 244) } else { continue(252, 244) }
+            }
+            247 => {
+                let v248: u32 = Kernel.call_ratelimit_2(Kernel.addr_vidtv_pes_write_header_stuffing_rs(), Kernel.addr_func_vidtv_pes_write_header_stuffing())
+                let v249: bool = v248 == 0u32
+                if v249 { continue(252, 247) } else { continue(250, 247) }
+            }
+            250 => {
+                let v251: u32 = Kernel.call_printk_3(Kernel.addr_str_3(), Kernel.addr_func_vidtv_pes_write_header_stuffing(), 70u32, 32u32)
+                continue(252, 250)
+            }
+            252 => {
+                let t253: u32 = match prev { 244 => v131, 250 => 32u32, 247 => 32u32, _ => 0 }
+                v253 = t253
+                let v254: u64 = v253.to_u64()
+                let v255: u32 = Kernel.call_vidtv_memset_2(v11, v228, v57, 255u32, v254)
+                Kernel.call_llvm_lifetime_end_p0(3u64, v5)
+                Kernel.call_llvm_lifetime_end_p0(6u64, v4)
+                let v256: u32 = v233 + v221_nbytes
+                let v257: u32 = v256 + v245
+                v258_nbytes = v257 + v255
+                continue(259, 252)
+            }
+            259 => {
+                let t260: u32 = match prev { 218 => v131, 252 => v253, _ => 0 }
+                let t261: u32 = match prev { 218 => v221_nbytes, 252 => v258_nbytes, _ => 0 }
+                v260 = t260
+                let v261_nbytes: u32 = t261
+                let v262: u64 = Kernel.read_ptr(v0_args)
+                let v263: u32 = Kernel.read_i32(v8)
+                let v264: u32 = v263 + v261_nbytes
+                let v265: u64 = v264.to_u64()
+                let v266: u32 = Kernel.read_i32_2(v12)
+                let v267: u64 = v266.to_u64()
+                let v268: u64 = Kernel.read_ptr(v125)
+                let v269: u64 = v156_payload_size.to_u64()
+                let v270: u32 = Kernel.call_vidtv_memcpy_2(v262, v265, v267, v268, v269)
+                v271_nbytes = v270 + v261_nbytes
+                let v272: u64 = Kernel.read_ptr(v125)
+                let v273: u64 = Kernel.offset_i8(v272, v269)
+                Kernel.write_ptr(v273, v125)
+                v274_remaining_len = v127 - v156_payload_size
+                let v275: bool = v274_remaining_len == 0u32
+                if v275 { continue(276, 259) } else { continue(126, 259) }
+            }
+            276 => {
+                let t277: u32 = match prev { 51 => v52_nbytes, 259 => v271_nbytes, _ => 0 }
+                let v277: u32 = t277
+                return v277
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

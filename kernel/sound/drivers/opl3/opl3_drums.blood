@@ -1,0 +1,316 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//  Copyright (c) by Uros Bizjak <uros@kss-loka.si>
+//
+//   OPL2/OPL3/OPL4 FM routines for internal percussion channels
+// sound/drivers/opl3/opl3_drums.c
+
+namespace unit_aac6a16c220d4708
+
+extern service Kernel {
+    fn const_getelementptr_inbounds_nuw_i8_ptr_snd_op() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_snd_op"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn call_indirect(a0: u64, a1: u64, a2: u16, a3: u8) = "bk_call_indirect"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_snd_op_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_snd_op_2"
+    fn read_i8_2(a0: u64) -> u8 = "bk_read_i8_2"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_snd_op_3() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_snd_op_3"
+    fn read_i8_3(a0: u64) -> u8 = "bk_read_i8_3"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_snd_op_4() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_snd_op_4"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_snd_op_5() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_snd_op_5"
+    fn read_i8_4(a0: u64) -> u8 = "bk_read_i8_4"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_snd_op_6() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_snd_op_6"
+    fn stack_i8(a0: u32) -> u64 = "bk_stack_i8"
+    fn read_i8_5(a0: u64) -> u8 = "bk_read_i8_5"
+    fn addr_snd_opl3_drum_table() -> u64 = "bk_addr_snd_opl3_drum_table"
+    fn offset_47_x_i8(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_47_x_i8"
+    fn addr_tomtom() -> u64 = "bk_addr_tomtom"
+    fn addr_hihat() -> u64 = "bk_addr_hihat"
+    fn addr_snare() -> u64 = "bk_addr_snare"
+    fn addr_cymbal() -> u64 = "bk_addr_cymbal"
+    fn addr_bass_op1() -> u64 = "bk_addr_bass_op1"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn op_sext_i64(a0: u32) -> u64 = "bk_op_sext_i64"
+    fn addr_snd_opl3_regmap() -> u64 = "bk_addr_snd_opl3_regmap"
+    fn offset_9_x_4_x_i8(a0: u64, a1: u64, a2: u64, a3: u64) -> u64 = "bk_offset_9_x_4_x_i8"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+    fn call_snd_opl3_calc_volume(a0: u64, a1: u32, a2: u64) = "bk_call_snd_opl3_calc_volume"
+    fn call_indirect_2(a0: u64, a1: u64, a2: u16, a3: u8) = "bk_call_indirect_2"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+    fn write_i8_2(a0: u8, a1: u64) = "bk_write_i8_2"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_snd_opl3_drum_table: str = "\x10\x10\x01\x08\x01\x08\x10\x01\x10\x01\x04\x01\x04\x04\x02\x04\x02\x02\x02\x02\x02\x01\x02\x04\x02\x04\x04\x01\x04\x04\x04\x04\x04\x04\x01\x01\x01\x01\x04\x04\x04\x04\x04\x04\x04\x02\x02"
+pub const init_bass_op1: (u32, u32, u8, u8, u8, u8, u8, u8, Fill) = (6, 1, 0, 3, 246, 87, 48, 0, Fill.zero)
+pub const init_hihat: (u32, u32, u8, u8, u8, u8, u8, u8, Fill) = (7, 0, 0, 3, 240, 6, 32, 0, Fill.zero)
+pub const init_snare: (u32, u32, u8, u8, u8, u8, u8, u8, Fill) = (7, 1, 0, 3, 240, 7, 32, 2, Fill.zero)
+pub const init_tomtom: (u32, u32, u8, u8, u8, u8, u8, u8, Fill) = (8, 0, 2, 3, 240, 6, 16, 0, Fill.zero)
+pub const init_cymbal: (u32, u32, u8, u8, u8, u8, u8, u8, Fill) = (8, 1, 4, 3, 240, 6, 16, 0, Fill.zero)
+
+@overflow(wrap)
+pub fn k_snd_opl3_load_drums(v0_opl3: u64) needs { Kernel } {
+    let v2: u8 = Kernel.read_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_snd_op())
+    let v3: u16 = v2.to_u16()
+    let v4: u16 = v3 + 32u16
+    let v5: u64 = Kernel.offset_i8(v0_opl3, 40u64)
+    let v6: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v6, v0_opl3, v4, 0u8)
+    let v7: u16 = v3 + 64u16
+    let v8: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v8, v0_opl3, v7, 50u8)
+    let v9: u16 = v3 + 96u16
+    let v10: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v10, v0_opl3, v9, 248u8)
+    let v11: u16 = v3 + 128u16
+    let v12: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v12, v0_opl3, v11, 102u8)
+    let v13: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v13, v0_opl3, 198u16, 48u8)
+    let v14: u16 = v3 + 224u16
+    let v15: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v15, v0_opl3, v14, 0u8)
+    let v16: u8 = Kernel.read_i8_2(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_snd_op_2())
+    let v17: u16 = v16.to_u16()
+    let v18: u16 = v17 + 32u16
+    let v19: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v19, v0_opl3, v18, 0u8)
+    let v20: u16 = v17 + 64u16
+    let v21: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v21, v0_opl3, v20, 3u8)
+    let v22: u16 = v17 + 96u16
+    let v23: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v23, v0_opl3, v22, 246u8)
+    let v24: u16 = v17 + 128u16
+    let v25: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v25, v0_opl3, v24, 87u8)
+    let v26: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v26, v0_opl3, 198u16, 48u8)
+    let v27: u16 = v17 + 224u16
+    let v28: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v28, v0_opl3, v27, 0u8)
+    let v29: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v29, v0_opl3, 166u16, 144u8)
+    let v30: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v30, v0_opl3, 182u16, 9u8)
+    let v31: u8 = Kernel.read_i8_3(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_snd_op_3())
+    let v32: u16 = v31.to_u16()
+    let v33: u16 = v32 + 32u16
+    let v34: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v34, v0_opl3, v33, 0u8)
+    let v35: u16 = v32 + 64u16
+    let v36: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v36, v0_opl3, v35, 3u8)
+    let v37: u16 = v32 + 96u16
+    let v38: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v38, v0_opl3, v37, 240u8)
+    let v39: u16 = v32 + 128u16
+    let v40: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v40, v0_opl3, v39, 6u8)
+    let v41: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v41, v0_opl3, 199u16, 32u8)
+    let v42: u16 = v32 + 224u16
+    let v43: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v43, v0_opl3, v42, 0u8)
+    let v44: u8 = Kernel.read_i8_2(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_snd_op_4())
+    let v45: u16 = v44.to_u16()
+    let v46: u16 = v45 + 32u16
+    let v47: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v47, v0_opl3, v46, 0u8)
+    let v48: u16 = v45 + 64u16
+    let v49: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v49, v0_opl3, v48, 3u8)
+    let v50: u16 = v45 + 96u16
+    let v51: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v51, v0_opl3, v50, 240u8)
+    let v52: u16 = v45 + 128u16
+    let v53: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v53, v0_opl3, v52, 7u8)
+    let v54: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v54, v0_opl3, 199u16, 32u8)
+    let v55: u16 = v45 + 224u16
+    let v56: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v56, v0_opl3, v55, 2u8)
+    let v57: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v57, v0_opl3, 167u16, 244u8)
+    let v58: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v58, v0_opl3, 183u16, 13u8)
+    let v59: u8 = Kernel.read_i8_4(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_snd_op_5())
+    let v60: u16 = v59.to_u16()
+    let v61: u16 = v60 + 32u16
+    let v62: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v62, v0_opl3, v61, 2u8)
+    let v63: u16 = v60 + 64u16
+    let v64: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v64, v0_opl3, v63, 3u8)
+    let v65: u16 = v60 + 96u16
+    let v66: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v66, v0_opl3, v65, 240u8)
+    let v67: u16 = v60 + 128u16
+    let v68: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v68, v0_opl3, v67, 6u8)
+    let v69: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v69, v0_opl3, 200u16, 16u8)
+    let v70: u16 = v60 + 224u16
+    let v71: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v71, v0_opl3, v70, 0u8)
+    let v72: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v72, v0_opl3, 168u16, 244u8)
+    let v73: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v73, v0_opl3, 184u16, 9u8)
+    let v74: u8 = Kernel.read_i8_2(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_snd_op_6())
+    let v75: u16 = v74.to_u16()
+    let v76: u16 = v75 + 32u16
+    let v77: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v77, v0_opl3, v76, 4u8)
+    let v78: u16 = v75 + 64u16
+    let v79: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v79, v0_opl3, v78, 3u8)
+    let v80: u16 = v75 + 96u16
+    let v81: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v81, v0_opl3, v80, 240u8)
+    let v82: u16 = v75 + 128u16
+    let v83: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v83, v0_opl3, v82, 6u8)
+    let v84: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v84, v0_opl3, 200u16, 16u8)
+    let v85: u16 = v75 + 224u16
+    let v86: u64 = Kernel.read_ptr(v5)
+    Kernel.call_indirect(v86, v0_opl3, v85, 0u8)
+    return
+}
+
+@overflow(wrap)
+pub fn k_snd_opl3_drum_switch(v0_opl3: u64, v1_note: u32, v2_vel: u32, v3_on_off: u32, v4_chan: u64) needs { Kernel } {
+    let v6: u64 = 0
+    let v7: u64 = 0
+    let v8: u8 = 0
+    let v18_drum_mask: u8 = 0
+    let v27: u32 = 0
+    let v38: u64 = 0
+    let v43: u8 = 0
+    let v45: u8 = 0
+    let v51: u8 = 0
+    let v59: u8 = 0
+    let v62: u8 = 0
+    loop (pc: u32 = 5, prev: u32 = 5) {
+        match pc {
+            5 => {
+                v6 = Kernel.stack_i8(1u32)
+                v7 = Kernel.offset_i8(v0_opl3, 1150u64)
+                v8 = Kernel.read_i8_5(v7)
+                let v9: u8 = v8 & 32u8
+                let v10: bool = v9 == 0u8
+                let v11: u32 = v1_note + 4294967214u32
+                let v12: bool = v11 < 4294967249u32
+                let v13: bool = v12 || v10
+                if v13 { continue(67, 5) } else { continue(14, 5) }
+            }
+            14 => {
+                let v15: u32 = v1_note + 4294967261u32
+                let v16: u64 = v15.to_u64()
+                let v17: u64 = Kernel.offset_47_x_i8(Kernel.addr_snd_opl3_drum_table(), 0u64, v16)
+                v18_drum_mask = Kernel.read_i8_2(v17)
+                let v19: bool = v3_on_off == 0u32
+                if v19 { continue(60, 14) } else { continue(20, 14) }
+            }
+            20 => {
+                match v18_drum_mask {
+                    16 => continue(25, 20)
+                    1 => continue(21, 20)
+                    8 => continue(22, 20)
+                    2 => continue(23, 20)
+                    _ => continue(24, 20)
+                }
+            }
+            21 => {
+                continue(25, 21)
+            }
+            22 => {
+                continue(25, 22)
+            }
+            23 => {
+                continue(25, 23)
+            }
+            24 => {
+                continue(25, 24)
+            }
+            25 => {
+                let t26: u64 = match prev { 24 => Kernel.addr_tomtom(), 21 => Kernel.addr_hihat(), 22 => Kernel.addr_snare(), 23 => Kernel.addr_cymbal(), 20 => Kernel.addr_bass_op1(), _ => 0 }
+                let v26_drum_voice: u64 = t26
+                v27 = Kernel.read_i32(v26_drum_voice)
+                let v28: u64 = Kernel.op_sext_i64(v27)
+                let v29: u64 = Kernel.offset_i8(v26_drum_voice, 4u64)
+                let v30: u32 = Kernel.read_i32(v29)
+                let v31: u64 = Kernel.op_sext_i64(v30)
+                let v32: u64 = Kernel.offset_9_x_4_x_i8(Kernel.addr_snd_opl3_regmap(), 0u64, v28, v31)
+                let v33: u8 = Kernel.read_i8_2(v32)
+                Kernel.call_llvm_lifetime_start_p0(1u64, v6)
+                let v34: u64 = Kernel.offset_i8(v26_drum_voice, 9u64)
+                let v35: u8 = Kernel.read_i8_2(v34)
+                Kernel.write_i8(v35, v6)
+                Kernel.call_snd_opl3_calc_volume(v6, v2_vel, v4_chan)
+                let v36: u16 = v33.to_u16()
+                let v37: u16 = v36 + 64u16
+                v38 = Kernel.offset_i8(v0_opl3, 40u64)
+                let v39: u64 = Kernel.read_ptr(v38)
+                let v40: u8 = Kernel.read_i8_2(v6)
+                Kernel.call_indirect_2(v39, v0_opl3, v37, v40)
+                let v41: u64 = Kernel.offset_i8(v26_drum_voice, 12u64)
+                let v42: u8 = Kernel.read_i8_3(v41)
+                v43 = v42 | 48u8
+                Kernel.write_i8(v43, v6)
+                let v44: u64 = Kernel.offset_i8(v4_chan, 38u64)
+                v45 = Kernel.read_i8_5(v44)
+                let v46: bool = v45 < 43u8
+                if v46 { continue(49, 25) } else { continue(47, 25) }
+            }
+            47 => {
+                let v48: bool = v45 > 85u8
+                if v48 { continue(49, 47) } else { continue(52, 47) }
+            }
+            49 => {
+                let t50: u8 = match prev { 25 => 223u8, 47 => 239u8, _ => 0 }
+                let v50: u8 = t50
+                v51 = v50 & v43
+                Kernel.write_i8(v51, v6)
+                continue(52, 49)
+            }
+            52 => {
+                let t53: u8 = match prev { 47 => v43, 49 => v51, _ => 0 }
+                let v53: u8 = t53
+                let v54: u16 = v27.to_u16()
+                let v55: u16 = v54 & 255u16
+                let v56: u16 = v55 + 192u16
+                let v57: u64 = Kernel.read_ptr(v38)
+                Kernel.call_indirect_2(v57, v0_opl3, v56, v53)
+                Kernel.call_llvm_lifetime_end_p0(1u64, v6)
+                let v58: u8 = Kernel.read_i8_5(v7)
+                v59 = v58 | v18_drum_mask
+                continue(63, 52)
+            }
+            60 => {
+                let v61: u8 = v18_drum_mask ^ 255u8
+                v62 = v8 & v61
+                continue(63, 60)
+            }
+            63 => {
+                let t64: u8 = match prev { 60 => v62, 52 => v59, _ => 0 }
+                let v64: u8 = t64
+                Kernel.write_i8_2(v64, v7)
+                let v65: u64 = Kernel.offset_i8(v0_opl3, 40u64)
+                let v66: u64 = Kernel.read_ptr(v65)
+                Kernel.call_indirect_2(v66, v0_opl3, 189u16, v64)
+                continue(67, 63)
+            }
+            67 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+

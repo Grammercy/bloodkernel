@@ -1,0 +1,550 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The ChaCha stream cipher (RFC7539)
+//
+// Copyright (C) 2015 Martin Willi
+// lib/crypto/chacha.c
+
+namespace unit_448f19f41295104a
+
+pub const text_asm_goto_1_jmp_2_l_pushsection_jump_t: str = "1:jmp $${2:l}\n\t.pushsection __jump_table,  \x22aw\x22 \n\t .balign 8 \n\t912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n.long 1b - . \n\t.long $${2:l} - . \n\t .quad  $${0:c} + $${1:c} - . \n\t.popsection \n\t"
+
+extern service Kernel {
+    fn stack_64_x_i8(a0: u32) -> u64 = "bk_stack_64_x_i8"
+    fn addr_chacha_use_simd() -> u64 = "bk_addr_chacha_use_simd"
+    fn asm_goto_1_jmp_2_l_pushsection_jump_t(a0: u64, a1: bool) = "bk_asm_goto_1_jmp_2_l_pushsection_jump_t"
+    fn jump_index() -> u32 = "bk_jump_index"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn call_llvm_memset_p0_i64(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64"
+    fn offset_i8_2(a0: u64, a1: u64) -> u64 = "bk_offset_i8_2"
+    fn call_chacha_block_generic(a0: u64, a1: u64, a2: u32) = "bk_call_chacha_block_generic"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn read_i64_2(a0: u64) -> u64 = "bk_read_i64_2"
+    fn write_i64(a0: u64, a1: u64) = "bk_write_i64"
+    fn call_crypto_xor(a0: u64, a1: u64, a2: u64, a3: u32) = "bk_call_crypto_xor"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+    fn call_llvm_umin_i32(a0: u32, a1: u32) -> u32 = "bk_call_llvm_umin_i32"
+    fn call_kernel_fpu_begin_mask(a0: u32) = "bk_call_kernel_fpu_begin_mask"
+    fn addr_chacha_use_avx512vl() -> u64 = "bk_addr_chacha_use_avx512vl"
+    fn call_chacha_8block_xor_avx512vl(a0: u64, a1: u64, a2: u64, a3: u32, a4: u32) = "bk_call_chacha_8block_xor_avx512vl"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn call_chacha_4block_xor_avx512vl(a0: u64, a1: u64, a2: u64, a3: u32, a4: u32) = "bk_call_chacha_4block_xor_avx512vl"
+    fn call_chacha_2block_xor_avx512vl(a0: u64, a1: u64, a2: u64, a3: u32, a4: u32) = "bk_call_chacha_2block_xor_avx512vl"
+    fn addr_chacha_use_avx2() -> u64 = "bk_addr_chacha_use_avx2"
+    fn call_chacha_8block_xor_avx2(a0: u64, a1: u64, a2: u64, a3: u32, a4: u32) = "bk_call_chacha_8block_xor_avx2"
+    fn call_chacha_4block_xor_avx2(a0: u64, a1: u64, a2: u64, a3: u32, a4: u32) = "bk_call_chacha_4block_xor_avx2"
+    fn call_chacha_2block_xor_avx2(a0: u64, a1: u64, a2: u64, a3: u32, a4: u32) = "bk_call_chacha_2block_xor_avx2"
+    fn call_chacha_4block_xor_ssse3(a0: u64, a1: u64, a2: u64, a3: u32, a4: u32) = "bk_call_chacha_4block_xor_ssse3"
+    fn call_chacha_block_xor_ssse3(a0: u64, a1: u64, a2: u64, a3: u32, a4: u32) = "bk_call_chacha_block_xor_ssse3"
+    fn call_kernel_fpu_end() = "bk_call_kernel_fpu_end"
+    fn call_hchacha_block_generic(a0: u64, a1: u64, a2: u32) = "bk_call_hchacha_block_generic"
+    fn call_hchacha_block_ssse3(a0: u64, a1: u64, a2: u32) = "bk_call_hchacha_block_ssse3"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_boot_c() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_boot_c"
+    fn read_volatile_i64(a0: u64) -> u64 = "bk_read_volatile_i64"
+    fn call_static_key_enable(a0: u64) = "bk_call_static_key_enable"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_boot_c_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_boot_c_2"
+    fn const_null() -> u64 = "bk_const_null"
+    fn call_cpu_has_xfeatures(a0: u64, a1: u64) -> u32 = "bk_call_cpu_has_xfeatures"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const module_asm_0: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_chacha_crypt: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad chacha_crypt ; .previous"
+pub const module_asm_1: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_hchacha_block: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad hchacha_block ; .previous"
+pub const module_asm_2: str = ".section\t\x22.initcall4.init\x22, \x22a\x22\t\t"
+pub const module_asm_3: str = "__initcall__kmod_libchacha__407_61_chacha_mod_init4:\t\t\t"
+pub const module_asm_4: str = ".long\tchacha_mod_init - .\t"
+pub const module_asm_5: str = ".previous\t\t\t\t\t"
+pub const init_unique_id_addressable_chacha_crypt_405: str = "chacha_crypt"
+pub const init_unique_id_addressable_hchacha_block_406: str = "hchacha_block"
+pub const init_unique_id_addressable_chacha_mod_init_408: str = "chacha_mod_init"
+pub const init_unique_id_modinfo_409: str = "libchacha.description=ChaCha stream cipher (RFC7539)\x00"
+pub const init_unique_id_modinfo_410: str = "libchacha.file=lib/crypto/libchacha\x00"
+pub const init_unique_id_modinfo_411: str = "libchacha.license=GPL\x00"
+pub const init_chacha_use_simd: Fill = Fill.zero
+pub const init_chacha_use_avx512vl: Fill = Fill.zero
+pub const init_chacha_use_avx2: Fill = Fill.zero
+
+@overflow(wrap)
+pub fn k_chacha_crypt(v0_state: u64, v1_dst: u64, v2_src: u64, v3_bytes: u32, v4_nrounds: u32) needs { Kernel } {
+    let v6: u64 = 0
+    let v10: u64 = 0
+    let v14: u64 = 0
+    let v15: u64 = 0
+    let v16: u64 = 0
+    let v17: u64 = 0
+    let v18: u64 = 0
+    let v19: u64 = 0
+    let v20: u64 = 0
+    let v63: u32 = 0
+    let v64: u64 = 0
+    let v65: u64 = 0
+    let v68: u64 = 0
+    let v69: u32 = 0
+    let v70: u64 = 0
+    let v75: u32 = 0
+    let v76: u64 = 0
+    let v77: u64 = 0
+    let v78: u32 = 0
+    let v85: u32 = 0
+    let v86: u64 = 0
+    let v87: u64 = 0
+    let v92: u32 = 0
+    let v93: u64 = 0
+    let v94: u64 = 0
+    let v100: u32 = 0
+    let v107: u32 = 0
+    let v114: u32 = 0
+    let v116: u32 = 0
+    let v117: u64 = 0
+    let v118: u64 = 0
+    let v125: u32 = 0
+    let v126: u64 = 0
+    let v127: u64 = 0
+    let v132: u32 = 0
+    let v133: u64 = 0
+    let v134: u64 = 0
+    let v140: u32 = 0
+    let v147: u32 = 0
+    let v157: u32 = 0
+    let v158: u64 = 0
+    let v159: u64 = 0
+    let v164: u32 = 0
+    let v165: u64 = 0
+    let v166: u64 = 0
+    let v172: u32 = 0
+    let v174: u64 = 0
+    let v175: u64 = 0
+    let v176: u32 = 0
+    let v184: u32 = 0
+    let v186: u64 = 0
+    let v187: u64 = 0
+    loop (pc: u32 = 5, prev: u32 = 5) {
+        match pc {
+            5 => {
+                v6 = Kernel.stack_64_x_i8(1u32)
+                Kernel.asm_goto_1_jmp_2_l_pushsection_jump_t(Kernel.addr_chacha_use_simd(), true)
+                match Kernel.jump_index() {
+                    0 => continue(7, 5)
+                    _ => continue(11, 5)
+                }
+            }
+            7 => {
+                let v8: bool = v3_bytes < 65u32
+                if v8 { continue(11, 7) } else { continue(9, 7) }
+            }
+            9 => {
+                v10 = Kernel.offset_i8(v0_state, 48u64)
+                continue(74, 9)
+            }
+            11 => {
+                Kernel.call_llvm_lifetime_start_p0(64u64, v6)
+                Kernel.call_llvm_memset_p0_i64(v6, 0u8, 64u64, false)
+                let v12: bool = v3_bytes > 63u32
+                if v12 { continue(13, 11) } else { continue(67, 11) }
+            }
+            13 => {
+                v14 = Kernel.offset_i8_2(v6, 8u64)
+                v15 = Kernel.offset_i8_2(v6, 16u64)
+                v16 = Kernel.offset_i8_2(v6, 24u64)
+                v17 = Kernel.offset_i8_2(v6, 32u64)
+                v18 = Kernel.offset_i8_2(v6, 40u64)
+                v19 = Kernel.offset_i8_2(v6, 48u64)
+                v20 = Kernel.offset_i8_2(v6, 56u64)
+                continue(21, 13)
+            }
+            21 => {
+                let t22: u64 = match prev { 21 => v64, 13 => v1_dst, _ => 0 }
+                let t23: u32 = match prev { 21 => v63, 13 => v3_bytes, _ => 0 }
+                let t24: u64 = match prev { 21 => v65, 13 => v2_src, _ => 0 }
+                let v22: u64 = t22
+                let v23: u32 = t23
+                let v24: u64 = t24
+                Kernel.call_chacha_block_generic(v0_state, v6, v4_nrounds)
+                let v25: u64 = Kernel.offset_i8(v24, 8u64)
+                let v26: u64 = Kernel.read_i64(v24)
+                let v27: u64 = Kernel.read_i64_2(v6)
+                let v28: u64 = v27 ^ v26
+                let v29: u64 = Kernel.offset_i8(v22, 8u64)
+                Kernel.write_i64(v28, v22)
+                let v30: u64 = Kernel.offset_i8(v24, 16u64)
+                let v31: u64 = Kernel.read_i64(v25)
+                let v32: u64 = Kernel.read_i64_2(v14)
+                let v33: u64 = v32 ^ v31
+                let v34: u64 = Kernel.offset_i8(v22, 16u64)
+                Kernel.write_i64(v33, v29)
+                let v35: u64 = Kernel.offset_i8(v24, 24u64)
+                let v36: u64 = Kernel.read_i64(v30)
+                let v37: u64 = Kernel.read_i64_2(v15)
+                let v38: u64 = v37 ^ v36
+                let v39: u64 = Kernel.offset_i8(v22, 24u64)
+                Kernel.write_i64(v38, v34)
+                let v40: u64 = Kernel.offset_i8(v24, 32u64)
+                let v41: u64 = Kernel.read_i64(v35)
+                let v42: u64 = Kernel.read_i64_2(v16)
+                let v43: u64 = v42 ^ v41
+                let v44: u64 = Kernel.offset_i8(v22, 32u64)
+                Kernel.write_i64(v43, v39)
+                let v45: u64 = Kernel.offset_i8(v24, 40u64)
+                let v46: u64 = Kernel.read_i64(v40)
+                let v47: u64 = Kernel.read_i64_2(v17)
+                let v48: u64 = v47 ^ v46
+                let v49: u64 = Kernel.offset_i8(v22, 40u64)
+                Kernel.write_i64(v48, v44)
+                let v50: u64 = Kernel.offset_i8(v24, 48u64)
+                let v51: u64 = Kernel.read_i64(v45)
+                let v52: u64 = Kernel.read_i64_2(v18)
+                let v53: u64 = v52 ^ v51
+                let v54: u64 = Kernel.offset_i8(v22, 48u64)
+                Kernel.write_i64(v53, v49)
+                let v55: u64 = Kernel.offset_i8(v24, 56u64)
+                let v56: u64 = Kernel.read_i64(v50)
+                let v57: u64 = Kernel.read_i64_2(v19)
+                let v58: u64 = v57 ^ v56
+                let v59: u64 = Kernel.offset_i8(v22, 56u64)
+                Kernel.write_i64(v58, v54)
+                let v60: u64 = Kernel.read_i64(v55)
+                let v61: u64 = Kernel.read_i64_2(v20)
+                let v62: u64 = v61 ^ v60
+                Kernel.write_i64(v62, v59)
+                v63 = v23 + 4294967232u32
+                v64 = Kernel.offset_i8(v22, 64u64)
+                v65 = Kernel.offset_i8(v24, 64u64)
+                let v66: bool = v63 > 63u32
+                if v66 { continue(21, 21) } else { continue(67, 21) }
+            }
+            67 => {
+                let t68: u64 = match prev { 11 => v2_src, 21 => v65, _ => 0 }
+                let t69: u32 = match prev { 11 => v3_bytes, 21 => v63, _ => 0 }
+                let t70: u64 = match prev { 11 => v1_dst, 21 => v64, _ => 0 }
+                v68 = t68
+                v69 = t69
+                v70 = t70
+                let v71: bool = v69 == 0u32
+                if v71 { continue(73, 67) } else { continue(72, 67) }
+            }
+            72 => {
+                Kernel.call_chacha_block_generic(v0_state, v6, v4_nrounds)
+                Kernel.call_crypto_xor(v70, v68, v6, v69)
+                continue(73, 72)
+            }
+            73 => {
+                Kernel.call_llvm_lifetime_end_p0(64u64, v6)
+                continue(189, 73)
+            }
+            74 => {
+                let t75: u32 = match prev { 183 => v184, 9 => v3_bytes, _ => 0 }
+                let t76: u64 = match prev { 183 => v186, 9 => v2_src, _ => 0 }
+                let t77: u64 = match prev { 183 => v187, 9 => v1_dst, _ => 0 }
+                v75 = t75
+                v76 = t76
+                v77 = t77
+                v78 = Kernel.call_llvm_umin_i32(v75, 4096u32)
+                Kernel.call_kernel_fpu_begin_mask(2u32)
+                Kernel.asm_goto_1_jmp_2_l_pushsection_jump_t(Kernel.addr_chacha_use_avx512vl(), true)
+                match Kernel.jump_index() {
+                    0 => continue(79, 74)
+                    _ => continue(115, 74)
+                }
+            }
+            79 => {
+                let v80: bool = v75 > 511u32
+                if v80 { continue(81, 79) } else { continue(91, 79) }
+            }
+            81 => {
+                let t82: u64 = match prev { 81 => v87, 79 => v77, _ => 0 }
+                let t83: u64 = match prev { 81 => v86, 79 => v76, _ => 0 }
+                let t84: u32 = match prev { 81 => v85, 79 => v78, _ => 0 }
+                let v82: u64 = t82
+                let v83: u64 = t83
+                let v84: u32 = t84
+                Kernel.call_chacha_8block_xor_avx512vl(v0_state, v82, v83, v84, v4_nrounds)
+                v85 = v84 + 4294966784u32
+                v86 = Kernel.offset_i8(v83, 512u64)
+                v87 = Kernel.offset_i8(v82, 512u64)
+                let v88: u32 = Kernel.read_i32(v10)
+                let v89: u32 = v88 + 8u32
+                Kernel.write_i32(v89, v10)
+                let v90: bool = v85 > 511u32
+                if v90 { continue(81, 81) } else { continue(91, 81) }
+            }
+            91 => {
+                let t92: u32 = match prev { 79 => v78, 81 => v85, _ => 0 }
+                let t93: u64 = match prev { 79 => v76, 81 => v86, _ => 0 }
+                let t94: u64 = match prev { 79 => v77, 81 => v87, _ => 0 }
+                v92 = t92
+                v93 = t93
+                v94 = t94
+                let v95: bool = v92 > 256u32
+                if v95 { continue(96, 91) } else { continue(101, 91) }
+            }
+            96 => {
+                Kernel.call_chacha_8block_xor_avx512vl(v0_state, v94, v93, v92, v4_nrounds)
+                let v97: u32 = v92 + 4294967295u32
+                let v98: u32 = v97 | 63u32
+                let v99: u32 = v98 + 1u32
+                v100 = v99 >> 6u32
+                continue(179, 96)
+            }
+            101 => {
+                let v102: bool = v92 > 128u32
+                if v102 { continue(103, 101) } else { continue(108, 101) }
+            }
+            103 => {
+                Kernel.call_chacha_4block_xor_avx512vl(v0_state, v94, v93, v92, v4_nrounds)
+                let v104: u32 = v92 + 4294967295u32
+                let v105: u32 = v104 | 63u32
+                let v106: u32 = v105 + 1u32
+                v107 = v106 >> 6u32
+                continue(179, 103)
+            }
+            108 => {
+                let v109: bool = v92 == 0u32
+                if v109 { continue(115, 108) } else { continue(110, 108) }
+            }
+            110 => {
+                Kernel.call_chacha_2block_xor_avx512vl(v0_state, v94, v93, v92, v4_nrounds)
+                let v111: u32 = v92 + 4294967295u32
+                let v112: u32 = v111 | 63u32
+                let v113: u32 = v112 + 1u32
+                v114 = v113 >> 6u32
+                continue(179, 110)
+            }
+            115 => {
+                let t116: u32 = match prev { 108 => 0u32, 74 => v78, _ => 0 }
+                let t117: u64 = match prev { 108 => v93, 74 => v76, _ => 0 }
+                let t118: u64 = match prev { 108 => v94, 74 => v77, _ => 0 }
+                v116 = t116
+                v117 = t117
+                v118 = t118
+                Kernel.asm_goto_1_jmp_2_l_pushsection_jump_t(Kernel.addr_chacha_use_avx2(), true)
+                match Kernel.jump_index() {
+                    0 => continue(119, 115)
+                    _ => continue(151, 115)
+                }
+            }
+            119 => {
+                let v120: bool = v116 > 511u32
+                if v120 { continue(121, 119) } else { continue(131, 119) }
+            }
+            121 => {
+                let t122: u64 = match prev { 121 => v127, 119 => v118, _ => 0 }
+                let t123: u64 = match prev { 121 => v126, 119 => v117, _ => 0 }
+                let t124: u32 = match prev { 121 => v125, 119 => v116, _ => 0 }
+                let v122: u64 = t122
+                let v123: u64 = t123
+                let v124: u32 = t124
+                Kernel.call_chacha_8block_xor_avx2(v0_state, v122, v123, v124, v4_nrounds)
+                v125 = v124 + 4294966784u32
+                v126 = Kernel.offset_i8(v123, 512u64)
+                v127 = Kernel.offset_i8(v122, 512u64)
+                let v128: u32 = Kernel.read_i32(v10)
+                let v129: u32 = v128 + 8u32
+                Kernel.write_i32(v129, v10)
+                let v130: bool = v125 > 511u32
+                if v130 { continue(121, 121) } else { continue(131, 121) }
+            }
+            131 => {
+                let t132: u32 = match prev { 119 => v116, 121 => v125, _ => 0 }
+                let t133: u64 = match prev { 119 => v117, 121 => v126, _ => 0 }
+                let t134: u64 = match prev { 119 => v118, 121 => v127, _ => 0 }
+                v132 = t132
+                v133 = t133
+                v134 = t134
+                let v135: bool = v132 > 256u32
+                if v135 { continue(136, 131) } else { continue(141, 131) }
+            }
+            136 => {
+                Kernel.call_chacha_8block_xor_avx2(v0_state, v134, v133, v132, v4_nrounds)
+                let v137: u32 = v132 + 4294967295u32
+                let v138: u32 = v137 | 63u32
+                let v139: u32 = v138 + 1u32
+                v140 = v139 >> 6u32
+                continue(179, 136)
+            }
+            141 => {
+                let v142: bool = v132 > 128u32
+                if v142 { continue(143, 141) } else { continue(148, 141) }
+            }
+            143 => {
+                Kernel.call_chacha_4block_xor_avx2(v0_state, v134, v133, v132, v4_nrounds)
+                let v144: u32 = v132 + 4294967295u32
+                let v145: u32 = v144 | 63u32
+                let v146: u32 = v145 + 1u32
+                v147 = v146 >> 6u32
+                continue(179, 143)
+            }
+            148 => {
+                let v149: bool = v132 > 64u32
+                if v149 { continue(150, 148) } else { continue(173, 148) }
+            }
+            150 => {
+                Kernel.call_chacha_2block_xor_avx2(v0_state, v134, v133, v132, v4_nrounds)
+                continue(179, 150)
+            }
+            151 => {
+                let v152: bool = v116 > 255u32
+                if v152 { continue(153, 151) } else { continue(163, 151) }
+            }
+            153 => {
+                let t154: u64 = match prev { 153 => v159, 151 => v118, _ => 0 }
+                let t155: u64 = match prev { 153 => v158, 151 => v117, _ => 0 }
+                let t156: u32 = match prev { 153 => v157, 151 => v116, _ => 0 }
+                let v154: u64 = t154
+                let v155: u64 = t155
+                let v156: u32 = t156
+                Kernel.call_chacha_4block_xor_ssse3(v0_state, v154, v155, v156, v4_nrounds)
+                v157 = v156 + 4294967040u32
+                v158 = Kernel.offset_i8(v155, 256u64)
+                v159 = Kernel.offset_i8(v154, 256u64)
+                let v160: u32 = Kernel.read_i32(v10)
+                let v161: u32 = v160 + 4u32
+                Kernel.write_i32(v161, v10)
+                let v162: bool = v157 > 255u32
+                if v162 { continue(153, 153) } else { continue(163, 153) }
+            }
+            163 => {
+                let t164: u32 = match prev { 151 => v116, 153 => v157, _ => 0 }
+                let t165: u64 = match prev { 151 => v117, 153 => v158, _ => 0 }
+                let t166: u64 = match prev { 151 => v118, 153 => v159, _ => 0 }
+                v164 = t164
+                v165 = t165
+                v166 = t166
+                let v167: bool = v164 > 64u32
+                if v167 { continue(168, 163) } else { continue(173, 163) }
+            }
+            168 => {
+                Kernel.call_chacha_4block_xor_ssse3(v0_state, v166, v165, v164, v4_nrounds)
+                let v169: u32 = v164 + 4294967295u32
+                let v170: u32 = v169 | 63u32
+                let v171: u32 = v170 + 1u32
+                v172 = v171 >> 6u32
+                continue(179, 168)
+            }
+            173 => {
+                let t174: u64 = match prev { 163 => v166, 148 => v134, _ => 0 }
+                let t175: u64 = match prev { 163 => v165, 148 => v133, _ => 0 }
+                let t176: u32 = match prev { 163 => v164, 148 => v132, _ => 0 }
+                v174 = t174
+                v175 = t175
+                v176 = t176
+                let v177: bool = v176 == 0u32
+                if v177 { continue(183, 173) } else { continue(178, 173) }
+            }
+            178 => {
+                Kernel.call_chacha_block_xor_ssse3(v0_state, v174, v175, v176, v4_nrounds)
+                continue(179, 178)
+            }
+            179 => {
+                let t180: u32 = match prev { 96 => v100, 103 => v107, 110 => v114, 136 => v140, 143 => v147, 150 => 2u32, 168 => v172, 178 => 1u32, _ => 0 }
+                let v180: u32 = t180
+                let v181: u32 = Kernel.read_i32(v10)
+                let v182: u32 = v181 + v180
+                Kernel.write_i32(v182, v10)
+                continue(183, 179)
+            }
+            183 => {
+                Kernel.call_kernel_fpu_end()
+                v184 = v75 - v78
+                let v185: u64 = v78.to_u64()
+                v186 = Kernel.offset_i8(v76, v185)
+                v187 = Kernel.offset_i8(v77, v185)
+                let v188: bool = v184 == 0u32
+                if v188 { continue(189, 183) } else { continue(74, 183) }
+            }
+            189 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_hchacha_block(v0_state: u64, v1_out: u64, v2_nrounds: u32) needs { Kernel } {
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                Kernel.asm_goto_1_jmp_2_l_pushsection_jump_t(Kernel.addr_chacha_use_simd(), true)
+                match Kernel.jump_index() {
+                    0 => continue(5, 3)
+                    _ => continue(4, 3)
+                }
+            }
+            4 => {
+                Kernel.call_hchacha_block_generic(v0_state, v1_out, v2_nrounds)
+                continue(6, 4)
+            }
+            5 => {
+                Kernel.call_kernel_fpu_begin_mask(2u32)
+                Kernel.call_hchacha_block_ssse3(v0_state, v1_out, v2_nrounds)
+                Kernel.call_kernel_fpu_end()
+                continue(6, 5)
+            }
+            6 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_chacha_mod_init() -> u32 needs { Kernel } {
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                let v1: u64 = Kernel.read_volatile_i64(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c())
+                let v2: u64 = v1 & 512u64
+                let v3: bool = v2 == 0u64
+                if v3 { continue(23, 0) } else { continue(4, 0) }
+            }
+            4 => {
+                Kernel.call_static_key_enable(Kernel.addr_chacha_use_simd())
+                let v5: u64 = Kernel.read_volatile_i64(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c())
+                let v6: u64 = v5 & 268435456u64
+                let v7: bool = v6 == 0u64
+                if v7 { continue(23, 4) } else { continue(8, 4) }
+            }
+            8 => {
+                let v9: u64 = Kernel.read_volatile_i64(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c_2())
+                let v10: u64 = v9 & 137438953472u64
+                let v11: bool = v10 == 0u64
+                if v11 { continue(23, 8) } else { continue(12, 8) }
+            }
+            12 => {
+                let v13: u32 = Kernel.call_cpu_has_xfeatures(6u64, Kernel.const_null())
+                let v14: bool = v13 == 0u32
+                if v14 { continue(23, 12) } else { continue(15, 12) }
+            }
+            15 => {
+                Kernel.call_static_key_enable(Kernel.addr_chacha_use_avx2())
+                let v16: u64 = Kernel.read_volatile_i64(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c_2())
+                let v17: bool = v16.to_i64() > 18446744073709551615u64.to_i64()
+                if v17 { continue(23, 15) } else { continue(18, 15) }
+            }
+            18 => {
+                let v19: u64 = Kernel.read_volatile_i64(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c_2())
+                let v20: u64 = v19 & 4611686018427387904u64
+                let v21: bool = v20 == 0u64
+                if v21 { continue(23, 18) } else { continue(22, 18) }
+            }
+            22 => {
+                Kernel.call_static_key_enable(Kernel.addr_chacha_use_avx512vl())
+                continue(23, 22)
+            }
+            23 => {
+                return 0u32
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_chacha_mod_exit() {
+    return
+}
+

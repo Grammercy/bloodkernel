@@ -1,0 +1,1893 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// lm87.c
+//
+// Copyright (C) 2000       Frodo Looijaard <frodol@dds.nl>
+//                          Philip Edelbrock <phil@netroedge.com>
+//                          Stephen Rousset <stephen.rousset@rocketlogix.com>
+//                          Dan Eaton <dan.eaton@rocketlogix.com>
+// Copyright (C) 2004-2008  Jean Delvare <jdelvare@suse.de>
+//
+// Original port to Linux 2.6 by Jeff Oliver.
+//
+// The LM87 is a sensor chip made by National Semiconductor. It monitors up
+// to 8 voltages (including its own power source), up to three temperatures
+// (its own plus up to two external ones) and up to two fans. The default
+// configuration is 6 voltages, two temperatures and two fans (see below).
+// Voltages are scaled internally with ratios such that the nominal value of
+// each voltage correspond to a register value of 192 (which means a
+// resolution of about 0.5% of the nominal value). Temperature values are
+// reported with a 1 deg resolution and a 3-4 deg accuracy. Complete
+// datasheet can be obtained from National's website at:
+//   http://www.national.com/pf/LM/LM87.html
+//
+// Some functions share pins, so not all functions are available at the same
+// time. Which are depends on the hardware setup. This driver normally
+// assumes that firmware configured the chip correctly. Where this is not
+// the case, platform code must set the I2C client's platform_data to point
+// to a u8 value to be written to the channel register.
+// For reference, here is the list of exclusive functions:
+//  - in0+in5 (default) or temp3
+//  - fan1 (default) or in6
+//  - fan2 (default) or in7
+//  - VID lines (default) or IRQ lines (not handled by this driver)
+//
+// The LM87 additionally features an analog output, supposedly usable to
+// control the speed of a fan. All new chips use pulse width modulation
+// instead. The LM87 is the only hardware monitoring chipset I know of
+// which uses amplitude modulation. Be careful when using this feature.
+//
+// This driver also supports the ADM1024, a sensor chip made by Analog
+// Devices. That chip is fully compatible with the LM87. Complete
+// datasheet can be obtained from Analog's website at:
+//   https://www.analog.com/en/prod/0,2877,ADM1024,00.html
+// drivers/hwmon/lm87.c
+
+namespace unit_c615aa5d75aa2044
+
+pub const text_asm_goto_1_jmp_2_l_objtool_nops_this_: str = "1: jmp $${2:l} # objtool NOPs this \n\t.pushsection __jump_table,  \x22aw\x22 \n\t .balign 8 \n\t912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n.long 1b - . \n\t.long $${2:l} - . \n\t .quad  $${0:c} + $${1:c} + 2 - . \n\t.popsection \n\t"
+
+extern service Kernel {
+    fn addr_this_module() -> u64 = "bk_addr_this_module"
+    fn addr_lm87_driver() -> u64 = "bk_addr_lm87_driver"
+    fn call_i2c_register_driver(a0: u64, a1: u64) -> u32 = "bk_call_i2c_register_driver"
+    fn call_i2c_del_driver(a0: u64) = "bk_call_i2c_del_driver"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn call_devm_kmalloc(a0: u64, a1: u64, a2: u32) -> u64 = "bk_call_devm_kmalloc"
+    fn const_null() -> u64 = "bk_const_null"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn call_mutex_init_generic(a0: u64) = "bk_call_mutex_init_generic"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn addr_str_7() -> u64 = "bk_addr_str_7"
+    fn call_devm_regulator_get_optional(a0: u64, a1: u64) -> u64 = "bk_call_devm_regulator_get_optional"
+    fn const_inttoptr_i64_4096_to_ptr() -> u64 = "bk_const_inttoptr_i64_4096_to_ptr"
+    fn op_icmp_i1(a0: u64, a1: u64) -> bool = "bk_op_icmp_i1"
+    fn call_regulator_get_voltage(a0: u64) -> u32 = "bk_call_regulator_get_voltage"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+    fn call_i2c_smbus_write_byte_data(a0: u64, a1: u8, a2: u8) -> u32 = "bk_call_i2c_smbus_write_byte_data"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn call_i2c_smbus_read_byte_data(a0: u64, a1: u8) -> u32 = "bk_call_i2c_smbus_read_byte_data"
+    fn write_i8_2(a0: u8, a1: u64) = "bk_write_i8_2"
+    fn addr_lm87_restore_config() -> u64 = "bk_addr_lm87_restore_config"
+    fn addr_str_8() -> u64 = "bk_addr_str_8"
+    fn call_devm_add_action(a0: u64, a1: u64, a2: u64, a3: u64) -> u32 = "bk_call_devm_add_action"
+    fn read_i8_2(a0: u64) -> u8 = "bk_read_i8_2"
+    fn write_i16(a0: u16, a1: u64) = "bk_write_i16"
+    fn addr_lm87_group() -> u64 = "bk_addr_lm87_group"
+    fn addr_lm87_group_fan1() -> u64 = "bk_addr_lm87_group_fan1"
+    fn addr_lm87_group_in6() -> u64 = "bk_addr_lm87_group_in6"
+    fn addr_lm87_group_fan2() -> u64 = "bk_addr_lm87_group_fan2"
+    fn addr_lm87_group_in7() -> u64 = "bk_addr_lm87_group_in7"
+    fn addr_lm87_group_in0_5() -> u64 = "bk_addr_lm87_group_in0_5"
+    fn addr_lm87_group_temp3() -> u64 = "bk_addr_lm87_group_temp3"
+    fn call_vid_which_vrm() -> u8 = "bk_call_vid_which_vrm"
+    fn addr_lm87_group_vid() -> u64 = "bk_addr_lm87_group_vid"
+    fn call_devm_hwmon_device_register_with_groups(a0: u64, a1: u64, a2: u64, a3: u64) -> u64 = "bk_call_devm_hwmon_device_register_with_groups"
+    fn op_ptrtoint_i64(a0: u64) -> u64 = "bk_op_ptrtoint_i64"
+    fn call_indirect(a0: u64, a1: u64) -> u32 = "bk_call_indirect"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_lm87_d() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_lm87_d"
+    fn asm_goto_1_jmp_2_l_objtool_nops_this_(a0: u64, a1: bool) = "bk_asm_goto_1_jmp_2_l_objtool_nops_this_"
+    fn jump_index() -> u32 = "bk_jump_index"
+    fn read_i16(a0: u64) -> u16 = "bk_read_i16"
+    fn addr_lm87_detect_unique_id_ddebug_530() -> u64 = "bk_addr_lm87_detect_unique_id_ddebug_530"
+    fn addr_str_138() -> u64 = "bk_addr_str_138"
+    fn call_dynamic_dev_dbg(a0: u64, a1: u64, a2: u64, a3: u32) = "bk_call_dynamic_dev_dbg"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_lm87_d_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_lm87_d_2"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn call_dump_stack() = "bk_call_dump_stack"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn addr_str_136() -> u64 = "bk_addr_str_136"
+    fn call_strnlen(a0: u64, a1: u64) -> u64 = "bk_call_strnlen"
+    fn call_fortify_panic(a0: u8, a1: u64, a2: u64) = "bk_call_fortify_panic"
+    fn call_sized_strscpy(a0: u64, a1: u64, a2: u64) -> u64 = "bk_call_sized_strscpy"
+    fn call_lm87_update_device(a0: u64) -> u64 = "bk_call_lm87_update_device"
+    fn op_sext_i64(a0: u32) -> u64 = "bk_op_sext_i64"
+    fn offset_8_x_i8(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_8_x_i8"
+    fn offset_8_x_i16(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_8_x_i16"
+    fn addr_str_11() -> u64 = "bk_addr_str_11"
+    fn call_sprintf(a0: u64, a1: u64, a2: u32) -> u32 = "bk_call_sprintf"
+    fn call_mutex_lock(a0: u64) = "bk_call_mutex_lock"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn addr_jiffies() -> u64 = "bk_addr_jiffies"
+    fn read_volatile_i64(a0: u64) -> u64 = "bk_read_volatile_i64"
+    fn op_trunc_i1(a0: u8) -> bool = "bk_op_trunc_i1"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_lm87_u() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_lm87_u"
+    fn addr_lm87_update_device_unique_id_ddebug_522() -> u64 = "bk_addr_lm87_update_device_unique_id_ddebug_522"
+    fn addr_str_14() -> u64 = "bk_addr_str_14"
+    fn call_dynamic_dev_dbg_2(a0: u64, a1: u64, a2: u64) = "bk_call_dynamic_dev_dbg_2"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_lm87_u_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_lm87_u_2"
+    fn addr_lm87_reg_temp() -> u64 = "bk_addr_lm87_reg_temp"
+    fn offset_3_x_i8(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_3_x_i8"
+    fn addr_lm87_reg_temp_high() -> u64 = "bk_addr_lm87_reg_temp_high"
+    fn addr_lm87_reg_temp_low() -> u64 = "bk_addr_lm87_reg_temp_low"
+    fn call_llvm_smin_i32(a0: u32, a1: u32) -> u32 = "bk_call_llvm_smin_i32"
+    fn write_i8_3(a0: u8, a1: u64) = "bk_write_i8_3"
+    fn write_i8_4(a0: u8, a1: u64) = "bk_write_i8_4"
+    fn write_i16_2(a0: u16, a1: u64) = "bk_write_i16_2"
+    fn write_i64(a0: u64, a1: u64) = "bk_write_i64"
+    fn call_mutex_unlock(a0: u64) = "bk_call_mutex_unlock"
+    fn stack_i64(a0: u32) -> u64 = "bk_stack_i64"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn call_kstrtoll(a0: u64, a1: u32, a2: u64) -> u32 = "bk_call_kstrtoll"
+    fn call_mutex_lock_2(a0: u64) = "bk_call_mutex_lock_2"
+    fn call_i2c_smbus_write_byte_data_2(a0: u64, a1: u8, a2: u8) -> u32 = "bk_call_i2c_smbus_write_byte_data_2"
+    fn call_mutex_unlock_2(a0: u64) = "bk_call_mutex_unlock_2"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+    fn read_i16_2(a0: u64) -> u16 = "bk_read_i16_2"
+    fn op_sext_i32(a0: u8) -> u32 = "bk_op_sext_i32"
+    fn addr_str_47() -> u64 = "bk_addr_str_47"
+    fn op_sdiv_i32(a0: u32, a1: u32) -> u32 = "bk_op_sdiv_i32"
+    fn read_i8_3(a0: u64) -> u8 = "bk_read_i8_3"
+    fn offset_2_x_i8(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_2_x_i8"
+    fn op_sdiv_i64(a0: u64, a1: u64) -> u64 = "bk_op_sdiv_i64"
+    fn call_i2c_smbus_read_byte_data_2(a0: u64, a1: u8) -> u32 = "bk_call_i2c_smbus_read_byte_data_2"
+    fn read_i8_4(a0: u64) -> u8 = "bk_read_i8_4"
+    fn call_vid_from_reg(a0: u32, a1: u8) -> u32 = "bk_call_vid_from_reg"
+    fn call_kstrtoull(a0: u64, a1: u32, a2: u64) -> u32 = "bk_call_kstrtoull"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_mod_device_table_kmod_lm87_of_lm87_of_match: (Fill, Fill, str, u64, Fill, Fill, str, u64, Fill) = (Fill.zero, Fill.zero, "ti\x2Clm87\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 0, Fill.zero, Fill.zero, "adi\x2Cadm1024\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", 0, Fill.zero)
+pub const init_unique_id_addressable_init_module_532: str = "init_module"
+pub const init_unique_id_addressable_cleanup_module_533: str = "cleanup_module"
+pub const init_unique_id_modinfo_534: str = "author=Jean Delvare <jdelvare@suse.de> and others\x00"
+pub const init_unique_id_modinfo_535: str = "description=LM87 driver\x00"
+pub const init_unique_id_modinfo_536: str = "license=GPL\x00"
+pub const init_mod_device_table_kmod_lm87_i2c_lm87_id: (str, Fill, u64, str, Fill, u64, Fill) = ("lm87\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, 0, "adm1024\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, 0, Fill.zero)
+pub const init_str: str = "lm87\x00"
+pub fn init_normal_i2c() -> Vec<u16> { [44, 45, 46, 65534] }
+pub fn init_lm87_driver() -> (u32, Fill, str, u64, u64, u64, u64, str, u64, u64, u64, u8, Fill, u32, str, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, Fill, str, str, str, Fill, u32) { (1, Fill.zero, "lm87_probe", 0, 0, 0, 0, ".str", 0, 0, 0, 0, Fill.zero, 0, "__mod_device_table__kmod_lm87__of__lm87_of_match", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero, "__mod_device_table__kmod_lm87__i2c__lm87_id", "lm87_detect", "normal_i2c", Fill.zero, 0) }
+pub const init_lm87_driver_at_33: Fill = Fill.zero
+pub const init_lm87_group: (u64, Fill, u64, u64, str, u64) = (0, Fill.zero, 0, 0, "lm87_attributes", 0)
+pub const init_lm87_group_in6: (u64, Fill, u64, u64, str, u64) = (0, Fill.zero, 0, 0, "lm87_attributes_in6", 0)
+pub const init_lm87_group_fan1: (u64, Fill, u64, u64, str, u64) = (0, Fill.zero, 0, 0, "lm87_attributes_fan1", 0)
+pub const init_lm87_group_in7: (u64, Fill, u64, u64, str, u64) = (0, Fill.zero, 0, 0, "lm87_attributes_in7", 0)
+pub const init_lm87_group_fan2: (u64, Fill, u64, u64, str, u64) = (0, Fill.zero, 0, 0, "lm87_attributes_fan2", 0)
+pub const init_lm87_group_temp3: (u64, Fill, u64, u64, str, u64) = (0, Fill.zero, 0, 0, "lm87_attributes_temp3", 0)
+pub const init_lm87_group_in0_5: (u64, Fill, u64, u64, str, u64) = (0, Fill.zero, 0, 0, "lm87_attributes_in0_5", 0)
+pub const init_lm87_group_vid: (u64, Fill, u64, u64, str, u64) = (0, Fill.zero, 0, 0, "lm87_attributes_vid", 0)
+pub const init_str_7: str = "vcc\x00"
+pub const init_str_8: str = "lm87_restore_config\x00"
+pub const init_lm87_reg_temp_high: str = "97+"
+pub const init_lm87_reg_temp_low: str = ":8\x2C"
+pub const init_lm87_attributes: (str, str, str, str, str, str, str, str, str, str, str, str, str, str, str, str, str, str, str, str, str, str, str, str, str, str, str, str, str, u64) = ("sensor_dev_attr_in1_input", "sensor_dev_attr_in1_min", "sensor_dev_attr_in1_max", "sensor_dev_attr_in1_alarm", "sensor_dev_attr_in2_input", "sensor_dev_attr_in2_min", "sensor_dev_attr_in2_max", "sensor_dev_attr_in2_alarm", "sensor_dev_attr_in3_input", "sensor_dev_attr_in3_min", "sensor_dev_attr_in3_max", "sensor_dev_attr_in3_alarm", "sensor_dev_attr_in4_input", "sensor_dev_attr_in4_min", "sensor_dev_attr_in4_max", "sensor_dev_attr_in4_alarm", "sensor_dev_attr_temp1_input", "sensor_dev_attr_temp1_max", "sensor_dev_attr_temp1_min", "dev_attr_temp1_crit", "sensor_dev_attr_temp1_alarm", "sensor_dev_attr_temp2_input", "sensor_dev_attr_temp2_max", "sensor_dev_attr_temp2_min", "dev_attr_temp2_crit", "sensor_dev_attr_temp2_alarm", "sensor_dev_attr_temp2_fault", "dev_attr_alarms", "dev_attr_aout_output", 0)
+pub const init_str_9: str = "in1_input\x00"
+pub const init_sensor_dev_attr_in1_input: (str, u16, Fill, str, Fill, u32, Fill) = (".str.9", 292, Fill.zero, "in_input_show", Fill.zero, 1, Fill.zero)
+pub const init_str_11: str = "%u\x0A\x00"
+pub const init_lm87_update_device_unique_id_ddebug_522: (str, str, str, str, u8, u8, u8, u8, Fill, Fill) = (".str", ".str.12", ".str.13", ".str.14", 199, 0, 252, 0, Fill.zero, Fill.zero)
+pub const init_str_12: str = "lm87_update_device\x00"
+pub const init_str_13: str = "drivers/hwmon/lm87.c\x00"
+pub const init_str_14: str = "Updating data.\x0A\x00"
+pub const init_lm87_reg_temp: str = "'& "
+pub const init_str_15: str = "in1_min\x00"
+pub const init_sensor_dev_attr_in1_min: (str, u16, Fill, str, str, u32, Fill) = (".str.15", 420, Fill.zero, "in_min_show", "in_min_store", 1, Fill.zero)
+pub const init_str_17: str = "in1_max\x00"
+pub const init_sensor_dev_attr_in1_max: (str, u16, Fill, str, str, u32, Fill) = (".str.17", 420, Fill.zero, "in_max_show", "in_max_store", 1, Fill.zero)
+pub const init_str_19: str = "in1_alarm\x00"
+pub const init_sensor_dev_attr_in1_alarm: (str, u16, Fill, str, Fill, u32, Fill) = (".str.19", 292, Fill.zero, "alarm_show", Fill.zero, 1, Fill.zero)
+pub const init_str_21: str = "in2_input\x00"
+pub const init_sensor_dev_attr_in2_input: (str, u16, Fill, str, Fill, u32, Fill) = (".str.21", 292, Fill.zero, "in_input_show", Fill.zero, 2, Fill.zero)
+pub const init_str_23: str = "in2_min\x00"
+pub const init_sensor_dev_attr_in2_min: (str, u16, Fill, str, str, u32, Fill) = (".str.23", 420, Fill.zero, "in_min_show", "in_min_store", 2, Fill.zero)
+pub const init_str_25: str = "in2_max\x00"
+pub const init_sensor_dev_attr_in2_max: (str, u16, Fill, str, str, u32, Fill) = (".str.25", 420, Fill.zero, "in_max_show", "in_max_store", 2, Fill.zero)
+pub const init_str_27: str = "in2_alarm\x00"
+pub const init_sensor_dev_attr_in2_alarm: (str, u16, Fill, str, Fill, u32, Fill) = (".str.27", 292, Fill.zero, "alarm_show", Fill.zero, 2, Fill.zero)
+pub const init_str_29: str = "in3_input\x00"
+pub const init_sensor_dev_attr_in3_input: (str, u16, Fill, str, Fill, u32, Fill) = (".str.29", 292, Fill.zero, "in_input_show", Fill.zero, 3, Fill.zero)
+pub const init_str_31: str = "in3_min\x00"
+pub const init_sensor_dev_attr_in3_min: (str, u16, Fill, str, str, u32, Fill) = (".str.31", 420, Fill.zero, "in_min_show", "in_min_store", 3, Fill.zero)
+pub const init_str_33: str = "in3_max\x00"
+pub const init_sensor_dev_attr_in3_max: (str, u16, Fill, str, str, u32, Fill) = (".str.33", 420, Fill.zero, "in_max_show", "in_max_store", 3, Fill.zero)
+pub const init_str_35: str = "in3_alarm\x00"
+pub const init_sensor_dev_attr_in3_alarm: (str, u16, Fill, str, Fill, u32, Fill) = (".str.35", 292, Fill.zero, "alarm_show", Fill.zero, 3, Fill.zero)
+pub const init_str_37: str = "in4_input\x00"
+pub const init_sensor_dev_attr_in4_input: (str, u16, Fill, str, Fill, u32, Fill) = (".str.37", 292, Fill.zero, "in_input_show", Fill.zero, 4, Fill.zero)
+pub const init_str_39: str = "in4_min\x00"
+pub const init_sensor_dev_attr_in4_min: (str, u16, Fill, str, str, u32, Fill) = (".str.39", 420, Fill.zero, "in_min_show", "in_min_store", 4, Fill.zero)
+pub const init_str_41: str = "in4_max\x00"
+pub const init_sensor_dev_attr_in4_max: (str, u16, Fill, str, str, u32, Fill) = (".str.41", 420, Fill.zero, "in_max_show", "in_max_store", 4, Fill.zero)
+pub const init_str_43: str = "in4_alarm\x00"
+pub const init_sensor_dev_attr_in4_alarm: (str, u16, Fill, str, Fill, u32, Fill) = (".str.43", 292, Fill.zero, "alarm_show", Fill.zero, 8, Fill.zero)
+pub const init_str_45: str = "temp1_input\x00"
+pub const init_sensor_dev_attr_temp1_input: (str, u16, Fill, str, Fill, u32, Fill) = (".str.45", 292, Fill.zero, "temp_input_show", Fill.zero, 0, Fill.zero)
+pub const init_str_47: str = "%d\x0A\x00"
+pub const init_str_48: str = "temp1_max\x00"
+pub const init_sensor_dev_attr_temp1_max: (str, u16, Fill, str, str, u32, Fill) = (".str.48", 420, Fill.zero, "temp_high_show", "temp_high_store", 0, Fill.zero)
+pub const init_str_50: str = "temp1_min\x00"
+pub const init_sensor_dev_attr_temp1_min: (str, u16, Fill, str, str, u32, Fill) = (".str.50", 420, Fill.zero, "temp_low_show", "temp_low_store", 0, Fill.zero)
+pub const init_str_52: str = "temp1_crit\x00"
+pub const init_dev_attr_temp1_crit: (str, u16, Fill, str, Fill) = (".str.52", 292, Fill.zero, "temp1_crit_show", Fill.zero)
+pub const init_str_54: str = "temp1_alarm\x00"
+pub const init_sensor_dev_attr_temp1_alarm: (str, u16, Fill, str, Fill, u32, Fill) = (".str.54", 292, Fill.zero, "alarm_show", Fill.zero, 4, Fill.zero)
+pub const init_str_56: str = "temp2_input\x00"
+pub const init_sensor_dev_attr_temp2_input: (str, u16, Fill, str, Fill, u32, Fill) = (".str.56", 292, Fill.zero, "temp_input_show", Fill.zero, 1, Fill.zero)
+pub const init_str_58: str = "temp2_max\x00"
+pub const init_sensor_dev_attr_temp2_max: (str, u16, Fill, str, str, u32, Fill) = (".str.58", 420, Fill.zero, "temp_high_show", "temp_high_store", 1, Fill.zero)
+pub const init_str_60: str = "temp2_min\x00"
+pub const init_sensor_dev_attr_temp2_min: (str, u16, Fill, str, str, u32, Fill) = (".str.60", 420, Fill.zero, "temp_low_show", "temp_low_store", 1, Fill.zero)
+pub const init_str_62: str = "temp2_crit\x00"
+pub const init_dev_attr_temp2_crit: (str, u16, Fill, str, Fill) = (".str.62", 292, Fill.zero, "temp2_crit_show", Fill.zero)
+pub const init_str_64: str = "temp2_alarm\x00"
+pub const init_sensor_dev_attr_temp2_alarm: (str, u16, Fill, str, Fill, u32, Fill) = (".str.64", 292, Fill.zero, "alarm_show", Fill.zero, 5, Fill.zero)
+pub const init_str_66: str = "temp2_fault\x00"
+pub const init_sensor_dev_attr_temp2_fault: (str, u16, Fill, str, Fill, u32, Fill) = (".str.66", 292, Fill.zero, "alarm_show", Fill.zero, 14, Fill.zero)
+pub const init_str_68: str = "alarms\x00"
+pub const init_dev_attr_alarms: (str, u16, Fill, str, Fill) = (".str.68", 292, Fill.zero, "alarms_show", Fill.zero)
+pub const init_str_70: str = "aout_output\x00"
+pub const init_dev_attr_aout_output: (str, u16, Fill, str, str) = (".str.70", 420, Fill.zero, "aout_output_show", "aout_output_store")
+pub const init_lm87_attributes_in6: (str, str, str, str, u64) = ("sensor_dev_attr_in6_input", "sensor_dev_attr_in6_min", "sensor_dev_attr_in6_max", "sensor_dev_attr_in6_alarm", 0)
+pub const init_str_72: str = "in6_input\x00"
+pub const init_sensor_dev_attr_in6_input: (str, u16, Fill, str, Fill, u32, Fill) = (".str.72", 292, Fill.zero, "in_input_show", Fill.zero, 6, Fill.zero)
+pub const init_str_74: str = "in6_min\x00"
+pub const init_sensor_dev_attr_in6_min: (str, u16, Fill, str, str, u32, Fill) = (".str.74", 420, Fill.zero, "in_min_show", "in_min_store", 6, Fill.zero)
+pub const init_str_76: str = "in6_max\x00"
+pub const init_sensor_dev_attr_in6_max: (str, u16, Fill, str, str, u32, Fill) = (".str.76", 420, Fill.zero, "in_max_show", "in_max_store", 6, Fill.zero)
+pub const init_str_78: str = "in6_alarm\x00"
+pub const init_sensor_dev_attr_in6_alarm: (str, u16, Fill, str, Fill, u32, Fill) = (".str.78", 292, Fill.zero, "alarm_show", Fill.zero, 6, Fill.zero)
+pub const init_lm87_attributes_fan1: (str, str, str, str, u64) = ("sensor_dev_attr_fan1_input", "sensor_dev_attr_fan1_min", "sensor_dev_attr_fan1_div", "sensor_dev_attr_fan1_alarm", 0)
+pub const init_str_80: str = "fan1_input\x00"
+pub const init_sensor_dev_attr_fan1_input: (str, u16, Fill, str, Fill, u32, Fill) = (".str.80", 292, Fill.zero, "fan_input_show", Fill.zero, 0, Fill.zero)
+pub const init_str_82: str = "fan1_min\x00"
+pub const init_sensor_dev_attr_fan1_min: (str, u16, Fill, str, str, u32, Fill) = (".str.82", 420, Fill.zero, "fan_min_show", "fan_min_store", 0, Fill.zero)
+pub const init_str_84: str = "fan1_div\x00"
+pub const init_sensor_dev_attr_fan1_div: (str, u16, Fill, str, str, u32, Fill) = (".str.84", 420, Fill.zero, "fan_div_show", "fan_div_store", 0, Fill.zero)
+pub const init_str_86: str = "fan1_alarm\x00"
+pub const init_sensor_dev_attr_fan1_alarm: (str, u16, Fill, str, Fill, u32, Fill) = (".str.86", 292, Fill.zero, "alarm_show", Fill.zero, 6, Fill.zero)
+pub const init_lm87_attributes_in7: (str, str, str, str, u64) = ("sensor_dev_attr_in7_input", "sensor_dev_attr_in7_min", "sensor_dev_attr_in7_max", "sensor_dev_attr_in7_alarm", 0)
+pub const init_str_88: str = "in7_input\x00"
+pub const init_sensor_dev_attr_in7_input: (str, u16, Fill, str, Fill, u32, Fill) = (".str.88", 292, Fill.zero, "in_input_show", Fill.zero, 7, Fill.zero)
+pub const init_str_90: str = "in7_min\x00"
+pub const init_sensor_dev_attr_in7_min: (str, u16, Fill, str, str, u32, Fill) = (".str.90", 420, Fill.zero, "in_min_show", "in_min_store", 7, Fill.zero)
+pub const init_str_92: str = "in7_max\x00"
+pub const init_sensor_dev_attr_in7_max: (str, u16, Fill, str, str, u32, Fill) = (".str.92", 420, Fill.zero, "in_max_show", "in_max_store", 7, Fill.zero)
+pub const init_str_94: str = "in7_alarm\x00"
+pub const init_sensor_dev_attr_in7_alarm: (str, u16, Fill, str, Fill, u32, Fill) = (".str.94", 292, Fill.zero, "alarm_show", Fill.zero, 7, Fill.zero)
+pub const init_lm87_attributes_fan2: (str, str, str, str, u64) = ("sensor_dev_attr_fan2_input", "sensor_dev_attr_fan2_min", "sensor_dev_attr_fan2_div", "sensor_dev_attr_fan2_alarm", 0)
+pub const init_str_96: str = "fan2_input\x00"
+pub const init_sensor_dev_attr_fan2_input: (str, u16, Fill, str, Fill, u32, Fill) = (".str.96", 292, Fill.zero, "fan_input_show", Fill.zero, 1, Fill.zero)
+pub const init_str_98: str = "fan2_min\x00"
+pub const init_sensor_dev_attr_fan2_min: (str, u16, Fill, str, str, u32, Fill) = (".str.98", 420, Fill.zero, "fan_min_show", "fan_min_store", 1, Fill.zero)
+pub const init_str_100: str = "fan2_div\x00"
+pub const init_sensor_dev_attr_fan2_div: (str, u16, Fill, str, str, u32, Fill) = (".str.100", 420, Fill.zero, "fan_div_show", "fan_div_store", 1, Fill.zero)
+pub const init_str_102: str = "fan2_alarm\x00"
+pub const init_sensor_dev_attr_fan2_alarm: (str, u16, Fill, str, Fill, u32, Fill) = (".str.102", 292, Fill.zero, "alarm_show", Fill.zero, 7, Fill.zero)
+pub const init_lm87_attributes_temp3: (str, str, str, str, str, str, u64) = ("sensor_dev_attr_temp3_input", "sensor_dev_attr_temp3_max", "sensor_dev_attr_temp3_min", "dev_attr_temp3_crit", "sensor_dev_attr_temp3_alarm", "sensor_dev_attr_temp3_fault", 0)
+pub const init_str_104: str = "temp3_input\x00"
+pub const init_sensor_dev_attr_temp3_input: (str, u16, Fill, str, Fill, u32, Fill) = (".str.104", 292, Fill.zero, "temp_input_show", Fill.zero, 2, Fill.zero)
+pub const init_str_106: str = "temp3_max\x00"
+pub const init_sensor_dev_attr_temp3_max: (str, u16, Fill, str, str, u32, Fill) = (".str.106", 420, Fill.zero, "temp_high_show", "temp_high_store", 2, Fill.zero)
+pub const init_str_108: str = "temp3_min\x00"
+pub const init_sensor_dev_attr_temp3_min: (str, u16, Fill, str, str, u32, Fill) = (".str.108", 420, Fill.zero, "temp_low_show", "temp_low_store", 2, Fill.zero)
+pub const init_str_110: str = "temp3_crit\x00"
+pub const init_dev_attr_temp3_crit: (str, u16, Fill, str, Fill) = (".str.110", 292, Fill.zero, "temp2_crit_show", Fill.zero)
+pub const init_str_112: str = "temp3_alarm\x00"
+pub const init_sensor_dev_attr_temp3_alarm: (str, u16, Fill, str, Fill, u32, Fill) = (".str.112", 292, Fill.zero, "alarm_show", Fill.zero, 5, Fill.zero)
+pub const init_str_114: str = "temp3_fault\x00"
+pub const init_sensor_dev_attr_temp3_fault: (str, u16, Fill, str, Fill, u32, Fill) = (".str.114", 292, Fill.zero, "alarm_show", Fill.zero, 15, Fill.zero)
+pub const init_lm87_attributes_in0_5: (str, str, str, str, str, str, str, str, u64) = ("sensor_dev_attr_in0_input", "sensor_dev_attr_in0_min", "sensor_dev_attr_in0_max", "sensor_dev_attr_in0_alarm", "sensor_dev_attr_in5_input", "sensor_dev_attr_in5_min", "sensor_dev_attr_in5_max", "sensor_dev_attr_in5_alarm", 0)
+pub const init_str_116: str = "in0_input\x00"
+pub const init_sensor_dev_attr_in0_input: (str, u16, Fill, str, Fill, u32, Fill) = (".str.116", 292, Fill.zero, "in_input_show", Fill.zero, 0, Fill.zero)
+pub const init_str_118: str = "in0_min\x00"
+pub const init_sensor_dev_attr_in0_min: (str, u16, Fill, str, str, u32, Fill) = (".str.118", 420, Fill.zero, "in_min_show", "in_min_store", 0, Fill.zero)
+pub const init_str_120: str = "in0_max\x00"
+pub const init_sensor_dev_attr_in0_max: (str, u16, Fill, str, str, u32, Fill) = (".str.120", 420, Fill.zero, "in_max_show", "in_max_store", 0, Fill.zero)
+pub const init_str_122: str = "in0_alarm\x00"
+pub const init_sensor_dev_attr_in0_alarm: (str, u16, Fill, str, Fill, u32, Fill) = (".str.122", 292, Fill.zero, "alarm_show", Fill.zero, 0, Fill.zero)
+pub const init_str_124: str = "in5_input\x00"
+pub const init_sensor_dev_attr_in5_input: (str, u16, Fill, str, Fill, u32, Fill) = (".str.124", 292, Fill.zero, "in_input_show", Fill.zero, 5, Fill.zero)
+pub const init_str_126: str = "in5_min\x00"
+pub const init_sensor_dev_attr_in5_min: (str, u16, Fill, str, str, u32, Fill) = (".str.126", 420, Fill.zero, "in_min_show", "in_min_store", 5, Fill.zero)
+pub const init_str_128: str = "in5_max\x00"
+pub const init_sensor_dev_attr_in5_max: (str, u16, Fill, str, str, u32, Fill) = (".str.128", 420, Fill.zero, "in_max_show", "in_max_store", 5, Fill.zero)
+pub const init_str_130: str = "in5_alarm\x00"
+pub const init_sensor_dev_attr_in5_alarm: (str, u16, Fill, str, Fill, u32, Fill) = (".str.130", 292, Fill.zero, "alarm_show", Fill.zero, 9, Fill.zero)
+pub const init_lm87_attributes_vid: (str, str, u64) = ("dev_attr_cpu0_vid", "dev_attr_vrm", 0)
+pub const init_str_132: str = "cpu0_vid\x00"
+pub const init_dev_attr_cpu0_vid: (str, u16, Fill, str, Fill) = (".str.132", 292, Fill.zero, "cpu0_vid_show", Fill.zero)
+pub const init_str_134: str = "vrm\x00"
+pub const init_dev_attr_vrm: (str, u16, Fill, str, str) = (".str.134", 420, Fill.zero, "vrm_show", "vrm_store")
+pub const init_str_136: str = "adm1024\x00"
+pub const init_lm87_detect_unique_id_ddebug_530: (str, str, str, str, u8, u8, u8, u8, Fill, Fill) = (".str", ".str.137", ".str.13", ".str.138", 73, 3, 252, 0, Fill.zero, Fill.zero)
+pub const init_str_137: str = "lm87_detect\x00"
+pub const init_str_138: str = "LM87 detection failed at 0x%02x\x0A\x00"
+
+@overflow(wrap)
+pub fn k_init_module() -> u32 needs { Kernel } {
+    let v1: u32 = Kernel.call_i2c_register_driver(Kernel.addr_this_module(), Kernel.addr_lm87_driver())
+    return v1
+}
+
+@overflow(wrap)
+pub fn k_cleanup_module() needs { Kernel } {
+    Kernel.call_i2c_del_driver(Kernel.addr_lm87_driver())
+    return
+}
+
+@overflow(wrap)
+pub fn k_lm87_probe(v0_client: u64) -> u32 needs { Kernel } {
+    let v2: u64 = 0
+    let v3_data: u64 = 0
+    let v7: u64 = 0
+    let v12: u64 = 0
+    let v17: u8 = 0
+    let v24: u64 = 0
+    let v38: u64 = 0
+    let v39_err: u32 = 0
+    let v75: u8 = 0
+    let v96: u64 = 0
+    let v116_hwmon_dev: u64 = 0
+    let v120: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2 = Kernel.offset_i8(v0_client, 32u64)
+                v3_data = Kernel.call_devm_kmalloc(v2, 152u64, 3520u32)
+                let v4: bool = v3_data == Kernel.const_null()
+                if v4 { continue(121, 1) } else { continue(5, 1) }
+            }
+            5 => {
+                let v6: u64 = Kernel.offset_i8(v0_client, 152u64)
+                Kernel.write_ptr(v3_data, v6)
+                Kernel.call_mutex_init_generic(v3_data)
+                v7 = Kernel.read_ptr(v6)
+                let v8: u64 = Kernel.offset_i8(v0_client, 736u64)
+                let v9: u64 = Kernel.read_ptr(v8)
+                let v10: bool = v9 == Kernel.const_null()
+                if v10 { continue(22, 5) } else { continue(11, 5) }
+            }
+            11 => {
+                v12 = Kernel.call_devm_regulator_get_optional(v2, Kernel.addr_str_7())
+                let v13: bool = Kernel.op_icmp_i1(v12, Kernel.const_inttoptr_i64_4096_to_ptr())
+                if v13 { continue(18, 11) } else { continue(14, 11) }
+            }
+            14 => {
+                let v15: u32 = Kernel.call_regulator_get_voltage(v12)
+                let v16: bool = v15 == 5000000u32
+                v17 = if v16 { 8u8 } else { 0u8 }
+                continue(18, 14)
+            }
+            18 => {
+                let t19: u8 = match prev { 11 => 0u8, 14 => v17, _ => 0 }
+                let v19: u8 = t19
+                let v20: u64 = Kernel.offset_i8(v7, 40u64)
+                Kernel.write_i8(v19, v20)
+                let v21: u32 = Kernel.call_i2c_smbus_write_byte_data(v0_client, 22u8, v19)
+                continue(34, 18)
+            }
+            22 => {
+                let v23: u64 = Kernel.offset_i8(v0_client, 144u64)
+                v24 = Kernel.read_ptr(v23)
+                let v25: bool = v24 == Kernel.const_null()
+                if v25 { continue(30, 22) } else { continue(26, 22) }
+            }
+            26 => {
+                let v27: u8 = Kernel.read_i8(v24)
+                let v28: u64 = Kernel.offset_i8(v7, 40u64)
+                Kernel.write_i8(v27, v28)
+                let v29: u32 = Kernel.call_i2c_smbus_write_byte_data(v0_client, 22u8, v27)
+                continue(34, 26)
+            }
+            30 => {
+                let v31: u32 = Kernel.call_i2c_smbus_read_byte_data(v0_client, 22u8)
+                let v32: u8 = v31.to_u8()
+                let v33: u64 = Kernel.offset_i8(v7, 40u64)
+                Kernel.write_i8(v32, v33)
+                continue(34, 30)
+            }
+            34 => {
+                let v35: u32 = Kernel.call_i2c_smbus_read_byte_data(v0_client, 64u8)
+                let v36: u8 = v35.to_u8()
+                let v37: u8 = v36 & 111u8
+                v38 = Kernel.offset_i8(v7, 41u64)
+                Kernel.write_i8_2(v37, v38)
+                v39_err = Kernel.call_devm_add_action(v2, Kernel.addr_lm87_restore_config(), v0_client, Kernel.addr_str_8())
+                let v40: bool = v39_err == 0u32
+                if v40 { continue(41, 34) } else { continue(121, 34) }
+            }
+            41 => {
+                let v42: u8 = Kernel.read_i8(v38)
+                let v43: u8 = v42 & 1u8
+                let v44: bool = v43 == 0u8
+                if v44 { continue(45, 41) } else { continue(74, 41) }
+            }
+            45 => {
+                let v46: u32 = Kernel.call_i2c_smbus_write_byte_data(v0_client, 46u8, 0u8)
+                let v47: u32 = Kernel.call_i2c_smbus_write_byte_data(v0_client, 45u8, 255u8)
+                let v48: u32 = Kernel.call_i2c_smbus_write_byte_data(v0_client, 48u8, 0u8)
+                let v49: u32 = Kernel.call_i2c_smbus_write_byte_data(v0_client, 47u8, 255u8)
+                let v50: u32 = Kernel.call_i2c_smbus_write_byte_data(v0_client, 50u8, 0u8)
+                let v51: u32 = Kernel.call_i2c_smbus_write_byte_data(v0_client, 49u8, 255u8)
+                let v52: u32 = Kernel.call_i2c_smbus_write_byte_data(v0_client, 52u8, 0u8)
+                let v53: u32 = Kernel.call_i2c_smbus_write_byte_data(v0_client, 51u8, 255u8)
+                let v54: u32 = Kernel.call_i2c_smbus_write_byte_data(v0_client, 54u8, 0u8)
+                let v55: u32 = Kernel.call_i2c_smbus_write_byte_data(v0_client, 53u8, 255u8)
+                let v56: u32 = Kernel.call_i2c_smbus_write_byte_data(v0_client, 57u8, 127u8)
+                let v57: u32 = Kernel.call_i2c_smbus_write_byte_data(v0_client, 58u8, 0u8)
+                let v58: u32 = Kernel.call_i2c_smbus_write_byte_data(v0_client, 26u8, 0u8)
+                let v59: u32 = Kernel.call_i2c_smbus_write_byte_data(v0_client, 59u8, 255u8)
+                let v60: u32 = Kernel.call_i2c_smbus_write_byte_data(v0_client, 55u8, 127u8)
+                let v61: u32 = Kernel.call_i2c_smbus_write_byte_data(v0_client, 56u8, 0u8)
+                let v62: u32 = Kernel.call_i2c_smbus_write_byte_data(v0_client, 27u8, 0u8)
+                let v63: u32 = Kernel.call_i2c_smbus_write_byte_data(v0_client, 60u8, 255u8)
+                let v64: u64 = Kernel.offset_i8(v7, 40u64)
+                let v65: u8 = Kernel.read_i8_2(v64)
+                let v66: u8 = v65 & 4u8
+                let v67: bool = v66 == 0u8
+                if v67 { continue(71, 45) } else { continue(68, 45) }
+            }
+            68 => {
+                let v69: u32 = Kernel.call_i2c_smbus_write_byte_data(v0_client, 43u8, 127u8)
+                let v70: u32 = Kernel.call_i2c_smbus_write_byte_data(v0_client, 44u8, 0u8)
+                continue(74, 68)
+            }
+            71 => {
+                let v72: u32 = Kernel.call_i2c_smbus_write_byte_data(v0_client, 44u8, 0u8)
+                let v73: u32 = Kernel.call_i2c_smbus_write_byte_data(v0_client, 43u8, 255u8)
+                continue(74, 71)
+            }
+            74 => {
+                v75 = Kernel.read_i8(v38)
+                let v76: u8 = v75 & 9u8
+                let v77: bool = v76 == 1u8
+                if v77 { continue(82, 74) } else { continue(78, 74) }
+            }
+            78 => {
+                let v79: u8 = v75 & 118u8
+                let v80: u8 = v79 | 1u8
+                let v81: u32 = Kernel.call_i2c_smbus_write_byte_data(v0_client, 64u8, v80)
+                continue(82, 78)
+            }
+            82 => {
+                let v83: u64 = Kernel.offset_i8(v3_data, 66u64)
+                Kernel.write_i16(2500u16, v83)
+                let v84: u64 = Kernel.offset_i8(v3_data, 68u64)
+                Kernel.write_i16(2700u16, v84)
+                let v85: u64 = Kernel.offset_i8(v3_data, 40u64)
+                let v86: u8 = Kernel.read_i8_2(v85)
+                let v87: u8 = v86 & 8u8
+                let v88: bool = v87 == 0u8
+                let v89: u16 = if v88 { 3300u16 } else { 5000u16 }
+                let v90: u64 = Kernel.offset_i8(v3_data, 70u64)
+                Kernel.write_i16(v89, v90)
+                let v91: u64 = Kernel.offset_i8(v3_data, 72u64)
+                Kernel.write_i16(5000u16, v91)
+                let v92: u64 = Kernel.offset_i8(v3_data, 74u64)
+                Kernel.write_i16(12000u16, v92)
+                let v93: u64 = Kernel.offset_i8(v3_data, 76u64)
+                Kernel.write_i16(2700u16, v93)
+                let v94: u64 = Kernel.offset_i8(v3_data, 78u64)
+                Kernel.write_i16(1875u16, v94)
+                let v95: u64 = Kernel.offset_i8(v3_data, 80u64)
+                Kernel.write_i16(1875u16, v95)
+                v96 = Kernel.offset_i8(v3_data, 104u64)
+                Kernel.write_ptr(Kernel.addr_lm87_group(), v96)
+                let v97: u8 = v86 & 1u8
+                let v98: bool = v97 == 0u8
+                let v99: u64 = if v98 { Kernel.addr_lm87_group_fan1() } else { Kernel.addr_lm87_group_in6() }
+                let v100: u64 = Kernel.offset_i8(v3_data, 112u64)
+                Kernel.write_ptr(v99, v100)
+                let v101: u8 = v86 & 2u8
+                let v102: bool = v101 == 0u8
+                let v103: u64 = if v102 { Kernel.addr_lm87_group_fan2() } else { Kernel.addr_lm87_group_in7() }
+                let v104: u64 = Kernel.offset_i8(v3_data, 120u64)
+                Kernel.write_ptr(v103, v104)
+                let v105: u8 = v86 & 4u8
+                let v106: bool = v105 == 0u8
+                let v107: u64 = if v106 { Kernel.addr_lm87_group_in0_5() } else { Kernel.addr_lm87_group_temp3() }
+                let v108: u64 = Kernel.offset_i8(v3_data, 128u64)
+                Kernel.write_ptr(v107, v108)
+                let v109: bool = v86.to_i8() > 255u8.to_i8()
+                if v109 { continue(110, 82) } else { continue(114, 82) }
+            }
+            110 => {
+                let v111: u8 = Kernel.call_vid_which_vrm()
+                let v112: u64 = Kernel.offset_i8(v3_data, 103u64)
+                Kernel.write_i8_2(v111, v112)
+                let v113: u64 = Kernel.offset_i8(v3_data, 136u64)
+                Kernel.write_ptr(Kernel.addr_lm87_group_vid(), v113)
+                continue(114, 110)
+            }
+            114 => {
+                let v115: u64 = Kernel.offset_i8(v0_client, 4u64)
+                v116_hwmon_dev = Kernel.call_devm_hwmon_device_register_with_groups(v2, v115, v0_client, v96)
+                let v117: bool = Kernel.op_icmp_i1(v116_hwmon_dev, Kernel.const_inttoptr_i64_4096_to_ptr())
+                if v117 { continue(118, 114) } else { continue(121, 114) }
+            }
+            118 => {
+                let v119: u64 = Kernel.op_ptrtoint_i64(v116_hwmon_dev)
+                v120 = v119.to_u32()
+                continue(121, 118)
+            }
+            121 => {
+                let t122: u32 = match prev { 1 => 4294967284u32, 34 => v39_err, 118 => v120, 114 => 0u32, _ => 0 }
+                let v122: u32 = t122
+                return v122
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_lm87_detect(v0_client: u64, v1_info: u64) -> u32 needs { Kernel } {
+    let v4_adapter: u64 = 0
+    let v18: u32 = 0
+    let v19: u32 = 0
+    let v41: u64 = 0
+    let v42_name: u64 = 0
+    let v43: u64 = 0
+    let v52: u64 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3: u64 = Kernel.offset_i8(v0_client, 24u64)
+                v4_adapter = Kernel.read_ptr(v3)
+                let v5: u64 = Kernel.offset_i8(v4_adapter, 16u64)
+                let v6: u64 = Kernel.read_ptr(v5)
+                let v7: u64 = Kernel.offset_i8(v6, 32u64)
+                let v8: u64 = Kernel.read_ptr(v7)
+                let v9: u32 = Kernel.call_indirect(v8, v4_adapter)
+                let v10: u32 = v9 & 1572864u32
+                let v11: bool = v10 == 1572864u32
+                if v11 { continue(12, 2) } else { continue(57, 2) }
+            }
+            12 => {
+                let v13: u32 = Kernel.call_i2c_smbus_read_byte_data(v0_client, 64u8)
+                let v14: u32 = v13 & 128u32
+                let v15: bool = v14 == 0u32
+                if v15 { continue(16, 12) } else { continue(57, 12) }
+            }
+            16 => {
+                let v17: u32 = Kernel.call_i2c_smbus_read_byte_data(v0_client, 62u8)
+                v18 = Kernel.call_i2c_smbus_read_byte_data(v0_client, 63u8)
+                v19 = v17 & 255u32
+                let v20: bool = v19 == 2u32
+                let v21: u32 = v18 & 255u32
+                let v22: u32 = v21 + 4294967295u32
+                let v23: bool = v22 < 8u32
+                let v24: bool = if v20 { v23 } else { false }
+                if v24 { continue(40, 16) } else { continue(25, 16) }
+            }
+            25 => {
+                let v26: bool = v19 == 65u32
+                let v27: u32 = v18 & 240u32
+                let v28: bool = v27 == 16u32
+                let v29: bool = if v26 { v28 } else { false }
+                if v29 { continue(40, 25) } else { continue(30, 25) }
+            }
+            30 => {
+                Kernel.asm_goto_1_jmp_2_l_objtool_nops_this_(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_lm87_d(), false)
+                match Kernel.jump_index() {
+                    0 => continue(57, 30)
+                    _ => continue(31, 30)
+                }
+            }
+            31 => {
+                let v32: u64 = Kernel.offset_i8(v4_adapter, 112u64)
+                let v33: u64 = Kernel.offset_i8(v0_client, 2u64)
+                let v34: u16 = Kernel.read_i16(v33)
+                let v35: u32 = v34.to_u32()
+                Kernel.call_dynamic_dev_dbg(Kernel.addr_lm87_detect_unique_id_ddebug_530(), v32, Kernel.addr_str_138(), v35)
+                let v36: u32 = Kernel.read_i32(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_lm87_d_2())
+                let v37: u32 = v36 & 1073741824u32
+                let v38: bool = v37 == 0u32
+                if v38 { continue(57, 31) } else { continue(39, 31) }
+            }
+            39 => {
+                Kernel.call_dump_stack()
+                continue(57, 39)
+            }
+            40 => {
+                let t41: u64 = match prev { 16 => 5u64, 25 => 8u64, _ => 0 }
+                let t42: u64 = match prev { 16 => Kernel.addr_str(), 25 => Kernel.addr_str_136(), _ => 0 }
+                v41 = t41
+                v42_name = t42
+                v43 = Kernel.call_strnlen(v42_name, v41)
+                let v44: bool = v41 > v43
+                let v45: bool = v43 == 20u64
+                let v46: bool = v44 || v45
+                if v46 { continue(49, 40) } else { continue(47, 40) }
+            }
+            47 => {
+                let v48: u64 = v43 + 1u64
+                Kernel.call_fortify_panic(0u8, v41, v48)
+                assert false; return 0
+            }
+            49 => {
+                let v50: bool = v43 == 20u64
+                let v51: u64 = v43 + 1u64
+                v52 = if v50 { 20u64 } else { v51 }
+                let v53: bool = v52 > 20u64
+                if v53 { continue(54, 49) } else { continue(55, 49) }
+            }
+            54 => {
+                Kernel.call_fortify_panic(5u8, 20u64, v52)
+                assert false; return 0
+            }
+            55 => {
+                let v56: u64 = Kernel.call_sized_strscpy(v1_info, v42_name, v52)
+                continue(57, 55)
+            }
+            57 => {
+                let t58: u32 = match prev { 2 => 4294967277u32, 12 => 4294967277u32, 31 => 4294967277u32, 39 => 4294967277u32, 30 => 4294967277u32, 55 => 0u32, _ => 0 }
+                let v58: u32 = t58
+                return v58
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_lm87_restore_config(v0: u64) needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0, 152u64)
+    let v3_data: u64 = Kernel.read_ptr(v2)
+    let v4: u64 = Kernel.offset_i8(v3_data, 41u64)
+    let v5: u8 = Kernel.read_i8(v4)
+    let v6: u32 = Kernel.call_i2c_smbus_write_byte_data(v0, 64u8, v5)
+    return
+}
+
+@overflow(wrap)
+pub fn k_in_input_show(v0_dev: u64, v1_attr: u64, v2_buf: u64) -> u64 needs { Kernel } {
+    let v4_data: u64 = Kernel.call_lm87_update_device(v0_dev)
+    let v5: u64 = Kernel.offset_i8(v1_attr, 32u64)
+    let v6_nr: u32 = Kernel.read_i32(v5)
+    let v7: u64 = Kernel.offset_i8(v4_data, 42u64)
+    let v8: u64 = Kernel.op_sext_i64(v6_nr)
+    let v9: u64 = Kernel.offset_8_x_i8(v7, 0u64, v8)
+    let v10: u8 = Kernel.read_i8(v9)
+    let v11: u32 = v10.to_u32()
+    let v12: u64 = Kernel.offset_i8(v4_data, 66u64)
+    let v13: u64 = Kernel.offset_8_x_i16(v12, 0u64, v8)
+    let v14: u16 = Kernel.read_i16(v13)
+    let v15: u32 = v14.to_u32()
+    let v16: u32 = v15 * v11
+    let v17: u32 = v16 + 96u32
+    let v18: u32 = v17 / 192u32
+    let v19: u32 = Kernel.call_sprintf(v2_buf, Kernel.addr_str_11(), v18)
+    let v20: u64 = Kernel.op_sext_i64(v19)
+    return v20
+}
+
+@overflow(wrap)
+pub fn k_lm87_update_device(v0_dev: u64) -> u64 needs { Kernel } {
+    let v3_client: u64 = 0
+    let v5_data: u64 = 0
+    let v6: u64 = 0
+    let v24: u64 = 0
+    let v28: u64 = 0
+    let v29: u64 = 0
+    let v30: u64 = 0
+    let v33: u64 = 0
+    let v34: u64 = 0
+    let v55_i: u64 = 0
+    let v79: u8 = 0
+    let v83: u8 = 0
+    let v96: u64 = 0
+    let v97: u64 = 0
+    let v98: u64 = 0
+    let v99: u64 = 0
+    let v117_i: u64 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.offset_i8(v0_dev, 120u64)
+                v3_client = Kernel.read_ptr(v2)
+                let v4: u64 = Kernel.offset_i8(v3_client, 152u64)
+                v5_data = Kernel.read_ptr(v4)
+                Kernel.call_mutex_lock(v5_data)
+                v6 = Kernel.offset_i8(v5_data, 32u64)
+                let v7: u64 = Kernel.read_i64(v6)
+                let v8: u64 = v7 + 1000u64
+                let v9: u64 = Kernel.read_volatile_i64(Kernel.addr_jiffies())
+                let v10: u64 = v8 - v9
+                let v11: bool = v10.to_i64() < 0u64.to_i64()
+                if v11 { continue(16, 1) } else { continue(12, 1) }
+            }
+            12 => {
+                let v13: u64 = Kernel.offset_i8(v5_data, 24u64)
+                let v14: u8 = Kernel.read_i8_2(v13)
+                let v15: bool = Kernel.op_trunc_i1(v14)
+                if v15 { continue(155, 12) } else { continue(16, 12) }
+            }
+            16 => {
+                Kernel.asm_goto_1_jmp_2_l_objtool_nops_this_(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_lm87_u(), false)
+                match Kernel.jump_index() {
+                    0 => continue(23, 16)
+                    _ => continue(17, 16)
+                }
+            }
+            17 => {
+                let v18: u64 = Kernel.offset_i8(v3_client, 32u64)
+                Kernel.call_dynamic_dev_dbg_2(Kernel.addr_lm87_update_device_unique_id_ddebug_522(), v18, Kernel.addr_str_14())
+                let v19: u32 = Kernel.read_i32(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_lm87_u_2())
+                let v20: u32 = v19 & 1073741824u32
+                let v21: bool = v20 == 0u32
+                if v21 { continue(23, 17) } else { continue(22, 17) }
+            }
+            22 => {
+                Kernel.call_dump_stack()
+                continue(23, 22)
+            }
+            23 => {
+                v24 = Kernel.offset_i8(v5_data, 40u64)
+                let v25: u8 = Kernel.read_i8_2(v24)
+                let v26: u8 = v25 & 4u8
+                let v27: bool = v26 == 0u8
+                v28 = Kernel.offset_i8(v5_data, 42u64)
+                v29 = Kernel.offset_i8(v5_data, 58u64)
+                v30 = Kernel.offset_i8(v5_data, 50u64)
+                let v31: u8 = v25 >> 2u8
+                let v32: u8 = v31 & 1u8
+                v33 = v32.to_u64()
+                v34 = if v27 { 6u64 } else { 5u64 }
+                continue(39, 23)
+            }
+            35 => {
+                let v36: u8 = Kernel.read_i8_2(v24)
+                let v37: u8 = v36 & 1u8
+                let v38: bool = v37 == 0u8
+                if v38 { continue(67, 35) } else { continue(57, 35) }
+            }
+            39 => {
+                let t40: u64 = match prev { 23 => v33, 39 => v55_i, _ => 0 }
+                let v40_i: u64 = t40
+                let v41: u8 = v40_i.to_u8()
+                let v42: u8 = v41 + 32u8
+                let v43: u32 = Kernel.call_i2c_smbus_read_byte_data(v3_client, v42)
+                let v44: u8 = v43.to_u8()
+                let v45: u64 = Kernel.offset_8_x_i8(v28, 0u64, v40_i)
+                Kernel.write_i8_2(v44, v45)
+                let v46: u8 = v41 << 1u8
+                let v47: u8 = v46 + 44u8
+                let v48: u32 = Kernel.call_i2c_smbus_read_byte_data(v3_client, v47)
+                let v49: u8 = v48.to_u8()
+                let v50: u64 = Kernel.offset_8_x_i8(v29, 0u64, v40_i)
+                Kernel.write_i8_2(v49, v50)
+                let v51: u8 = v46 + 43u8
+                let v52: u32 = Kernel.call_i2c_smbus_read_byte_data(v3_client, v51)
+                let v53: u8 = v52.to_u8()
+                let v54: u64 = Kernel.offset_8_x_i8(v30, 0u64, v40_i)
+                Kernel.write_i8_2(v53, v54)
+                v55_i = v40_i + 1u64
+                let v56: bool = v55_i == v34
+                if v56 { continue(35, 39) } else { continue(39, 39) }
+            }
+            57 => {
+                let v58: u32 = Kernel.call_i2c_smbus_read_byte_data(v3_client, 40u8)
+                let v59: u8 = v58.to_u8()
+                let v60: u64 = Kernel.offset_i8(v5_data, 48u64)
+                Kernel.write_i8_2(v59, v60)
+                let v61: u32 = Kernel.call_i2c_smbus_read_byte_data(v3_client, 59u8)
+                let v62: u8 = v61.to_u8()
+                let v63: u64 = Kernel.offset_i8(v5_data, 56u64)
+                Kernel.write_i8_2(v62, v63)
+                let v64: u32 = Kernel.call_i2c_smbus_read_byte_data(v3_client, 26u8)
+                let v65: u8 = v64.to_u8()
+                let v66: u64 = Kernel.offset_i8(v5_data, 64u64)
+                Kernel.write_i8_2(v65, v66)
+                continue(74, 57)
+            }
+            67 => {
+                let v68: u64 = Kernel.offset_i8(v5_data, 95u64)
+                let v69: u64 = Kernel.offset_i8(v5_data, 93u64)
+                let v70: u32 = Kernel.call_i2c_smbus_read_byte_data(v3_client, 40u8)
+                let v71: u8 = v70.to_u8()
+                Kernel.write_i8_2(v71, v69)
+                let v72: u32 = Kernel.call_i2c_smbus_read_byte_data(v3_client, 59u8)
+                let v73: u8 = v72.to_u8()
+                Kernel.write_i8_2(v73, v68)
+                continue(74, 67)
+            }
+            74 => {
+                let v75: u8 = Kernel.read_i8_2(v24)
+                let v76: u8 = v75 & 2u8
+                let v77: bool = v76 == 0u8
+                let v78: u32 = Kernel.call_i2c_smbus_read_byte_data(v3_client, 41u8)
+                v79 = v78.to_u8()
+                if v77 { continue(84, 74) } else { continue(80, 74) }
+            }
+            80 => {
+                let v81: u64 = Kernel.offset_i8(v5_data, 49u64)
+                Kernel.write_i8_2(v79, v81)
+                let v82: u32 = Kernel.call_i2c_smbus_read_byte_data(v3_client, 60u8)
+                v83 = v82.to_u8()
+                continue(84, 80)
+            }
+            84 => {
+                let t85: u64 = match prev { 80 => 57u64, 74 => 94u64, _ => 0 }
+                let t86: u8 = match prev { 80 => v83, 74 => v79, _ => 0 }
+                let t87: u8 = match prev { 80 => 27u8, 74 => 60u8, _ => 0 }
+                let t88: u64 = match prev { 80 => 65u64, 74 => 96u64, _ => 0 }
+                let v85: u64 = t85
+                let v86: u8 = t86
+                let v87: u8 = t87
+                let v88: u64 = t88
+                let v89: u64 = Kernel.offset_i8(v5_data, v85)
+                Kernel.write_i8_2(v86, v89)
+                let v90: u32 = Kernel.call_i2c_smbus_read_byte_data(v3_client, v87)
+                let v91: u8 = v90.to_u8()
+                let v92: u64 = Kernel.offset_i8(v5_data, v88)
+                Kernel.write_i8_2(v91, v92)
+                let v93: u8 = Kernel.read_i8_2(v24)
+                let v94: u8 = v93 & 4u8
+                let v95: bool = v94 == 0u8
+                v96 = Kernel.offset_i8(v5_data, 82u64)
+                v97 = Kernel.offset_i8(v5_data, 85u64)
+                v98 = Kernel.offset_i8(v5_data, 88u64)
+                v99 = if v95 { 2u64 } else { 3u64 }
+                continue(100, 84)
+            }
+            100 => {
+                let t101: u64 = match prev { 84 => 0u64, 100 => v117_i, _ => 0 }
+                let v101_i: u64 = t101
+                let v102: u64 = Kernel.offset_3_x_i8(Kernel.addr_lm87_reg_temp(), 0u64, v101_i)
+                let v103: u8 = Kernel.read_i8(v102)
+                let v104: u32 = Kernel.call_i2c_smbus_read_byte_data(v3_client, v103)
+                let v105: u8 = v104.to_u8()
+                let v106: u64 = Kernel.offset_3_x_i8(v96, 0u64, v101_i)
+                Kernel.write_i8_2(v105, v106)
+                let v107: u64 = Kernel.offset_3_x_i8(Kernel.addr_lm87_reg_temp_high(), 0u64, v101_i)
+                let v108: u8 = Kernel.read_i8(v107)
+                let v109: u32 = Kernel.call_i2c_smbus_read_byte_data(v3_client, v108)
+                let v110: u8 = v109.to_u8()
+                let v111: u64 = Kernel.offset_3_x_i8(v97, 0u64, v101_i)
+                Kernel.write_i8_2(v110, v111)
+                let v112: u64 = Kernel.offset_3_x_i8(Kernel.addr_lm87_reg_temp_low(), 0u64, v101_i)
+                let v113: u8 = Kernel.read_i8(v112)
+                let v114: u32 = Kernel.call_i2c_smbus_read_byte_data(v3_client, v113)
+                let v115: u8 = v114.to_u8()
+                let v116: u64 = Kernel.offset_3_x_i8(v98, 0u64, v101_i)
+                Kernel.write_i8_2(v115, v116)
+                v117_i = v101_i + 1u64
+                let v118: bool = v117_i == v99
+                if v118 { continue(119, 100) } else { continue(100, 100) }
+            }
+            119 => {
+                let v120: u32 = Kernel.call_i2c_smbus_read_byte_data(v3_client, 19u8)
+                let v121: u32 = Kernel.call_i2c_smbus_read_byte_data(v3_client, 23u8)
+                let v122: u32 = Kernel.call_llvm_smin_i32(v120, v121)
+                let v123: u8 = v122.to_u8()
+                let v124: u64 = Kernel.offset_i8(v5_data, 91u64)
+                Kernel.write_i8_2(v123, v124)
+                let v125: u32 = Kernel.call_i2c_smbus_read_byte_data(v3_client, 20u8)
+                let v126: u32 = Kernel.call_i2c_smbus_read_byte_data(v3_client, 24u8)
+                let v127: u32 = Kernel.call_llvm_smin_i32(v125, v126)
+                let v128: u8 = v127.to_u8()
+                let v129: u64 = Kernel.offset_i8(v5_data, 92u64)
+                Kernel.write_i8_3(v128, v129)
+                let v130_i: u32 = Kernel.call_i2c_smbus_read_byte_data(v3_client, 71u8)
+                let v131: u8 = v130_i.to_u8()
+                let v132: u8 = v131 >> 4u8
+                let v133: u8 = v132 & 3u8
+                let v134: u64 = Kernel.offset_i8(v5_data, 97u64)
+                Kernel.write_i8_2(v133, v134)
+                let v135: u8 = v131 >> 6u8
+                let v136: u64 = Kernel.offset_i8(v5_data, 98u64)
+                Kernel.write_i8_2(v135, v136)
+                let v137: u32 = v130_i & 15u32
+                let v138: u32 = Kernel.call_i2c_smbus_read_byte_data(v3_client, 73u8)
+                let v139: u32 = v138 << 4u32
+                let v140: u32 = v139 & 16u32
+                let v141: u32 = v140 | v137
+                let v142: u8 = v141.to_u8()
+                let v143: u64 = Kernel.offset_i8(v5_data, 102u64)
+                Kernel.write_i8_4(v142, v143)
+                let v144: u32 = Kernel.call_i2c_smbus_read_byte_data(v3_client, 65u8)
+                let v145: u32 = Kernel.call_i2c_smbus_read_byte_data(v3_client, 66u8)
+                let v146: u32 = v145 << 8u32
+                let v147: u32 = v146 | v144
+                let v148: u16 = v147.to_u16()
+                let v149: u64 = Kernel.offset_i8(v5_data, 100u64)
+                Kernel.write_i16_2(v148, v149)
+                let v150: u32 = Kernel.call_i2c_smbus_read_byte_data(v3_client, 25u8)
+                let v151: u8 = v150.to_u8()
+                let v152: u64 = Kernel.offset_i8(v5_data, 99u64)
+                Kernel.write_i8_2(v151, v152)
+                let v153: u64 = Kernel.read_volatile_i64(Kernel.addr_jiffies())
+                Kernel.write_i64(v153, v6)
+                let v154: u64 = Kernel.offset_i8(v5_data, 24u64)
+                Kernel.write_i8(1u8, v154)
+                continue(155, 119)
+            }
+            155 => {
+                Kernel.call_mutex_unlock(v5_data)
+                return v5_data
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_in_min_show(v0_dev: u64, v1_attr: u64, v2_buf: u64) -> u64 needs { Kernel } {
+    let v4_data: u64 = Kernel.call_lm87_update_device(v0_dev)
+    let v5: u64 = Kernel.offset_i8(v1_attr, 32u64)
+    let v6_nr: u32 = Kernel.read_i32(v5)
+    let v7: u64 = Kernel.offset_i8(v4_data, 58u64)
+    let v8: u64 = Kernel.op_sext_i64(v6_nr)
+    let v9: u64 = Kernel.offset_8_x_i8(v7, 0u64, v8)
+    let v10: u8 = Kernel.read_i8(v9)
+    let v11: u32 = v10.to_u32()
+    let v12: u64 = Kernel.offset_i8(v4_data, 66u64)
+    let v13: u64 = Kernel.offset_8_x_i16(v12, 0u64, v8)
+    let v14: u16 = Kernel.read_i16(v13)
+    let v15: u32 = v14.to_u32()
+    let v16: u32 = v15 * v11
+    let v17: u32 = v16 + 96u32
+    let v18: u32 = v17 / 192u32
+    let v19: u32 = Kernel.call_sprintf(v2_buf, Kernel.addr_str_11(), v18)
+    let v20: u64 = Kernel.op_sext_i64(v19)
+    return v20
+}
+
+@overflow(wrap)
+pub fn k_in_min_store(v0_dev: u64, v1_attr: u64, v2_buf: u64, v3_count: u64) -> u64 needs { Kernel } {
+    let v5: u64 = 0
+    let v7_client: u64 = 0
+    let v9_data: u64 = 0
+    let v11_nr: u32 = 0
+    let v12_err: u32 = 0
+    let v15: u64 = 0
+    let v17: u64 = 0
+    let v20: u64 = 0
+    let v23: u64 = 0
+    let v26: u32 = 0
+    let v37: u8 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                v5 = Kernel.stack_i64(1u32)
+                let v6: u64 = Kernel.offset_i8(v0_dev, 120u64)
+                v7_client = Kernel.read_ptr(v6)
+                let v8: u64 = Kernel.offset_i8(v7_client, 152u64)
+                v9_data = Kernel.read_ptr(v8)
+                let v10: u64 = Kernel.offset_i8(v1_attr, 32u64)
+                v11_nr = Kernel.read_i32(v10)
+                Kernel.call_llvm_lifetime_start_p0(8u64, v5)
+                Kernel.write_i64(0u64, v5)
+                v12_err = Kernel.call_kstrtoll(v2_buf, 10u32, v5)
+                let v13: bool = v12_err == 0u32
+                if v13 { continue(16, 4) } else { continue(14, 4) }
+            }
+            14 => {
+                v15 = Kernel.op_sext_i64(v12_err)
+                continue(50, 14)
+            }
+            16 => {
+                Kernel.call_mutex_lock_2(v9_data)
+                v17 = Kernel.read_i64(v5)
+                let v18: bool = v17.to_i64() < 1u64.to_i64()
+                if v18 { continue(19, 16) } else { continue(21, 16) }
+            }
+            19 => {
+                v20 = Kernel.op_sext_i64(v11_nr)
+                continue(38, 19)
+            }
+            21 => {
+                let v22: u64 = Kernel.offset_i8(v9_data, 66u64)
+                v23 = Kernel.op_sext_i64(v11_nr)
+                let v24: u64 = Kernel.offset_8_x_i16(v22, 0u64, v23)
+                let v25: u16 = Kernel.read_i16(v24)
+                v26 = v25.to_u32()
+                let v27: u32 = v26 * 255u32
+                let v28: u32 = v27 / 192u32
+                let v29: u64 = v28.to_u64()
+                let v30: bool = v17 < v29
+                if v30 { continue(31, 21) } else { continue(38, 21) }
+            }
+            31 => {
+                let v32: u32 = v26 >> 1u32
+                let v33: u32 = v17.to_u32()
+                let v34: u32 = v33 * 192u32
+                let v35: u32 = v32 + v34
+                let v36: u32 = v35 / v26
+                v37 = v36.to_u8()
+                continue(38, 31)
+            }
+            38 => {
+                let t39: u64 = match prev { 19 => v20, 31 => v23, 21 => v23, _ => 0 }
+                let t40: u8 = match prev { 19 => 0u8, 31 => v37, 21 => 255u8, _ => 0 }
+                let v39: u64 = t39
+                let v40: u8 = t40
+                let v41: u64 = Kernel.offset_i8(v9_data, 58u64)
+                let v42: u64 = Kernel.offset_8_x_i8(v41, 0u64, v39)
+                Kernel.write_i8_2(v40, v42)
+                let v43: bool = v11_nr.to_i32() < 6u32.to_i32()
+                let v44: u32 = v11_nr << 1u32
+                let v45: u32 = v44 + 44u32
+                let v46: u32 = v11_nr + 20u32
+                let v47: u32 = if v43 { v45 } else { v46 }
+                let v48: u8 = v47.to_u8()
+                let v49: u32 = Kernel.call_i2c_smbus_write_byte_data_2(v7_client, v48, v40)
+                Kernel.call_mutex_unlock_2(v9_data)
+                continue(50, 38)
+            }
+            50 => {
+                let t51: u64 = match prev { 14 => v15, 38 => v3_count, _ => 0 }
+                let v51: u64 = t51
+                Kernel.call_llvm_lifetime_end_p0(8u64, v5)
+                return v51
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_in_max_show(v0_dev: u64, v1_attr: u64, v2_buf: u64) -> u64 needs { Kernel } {
+    let v4_data: u64 = Kernel.call_lm87_update_device(v0_dev)
+    let v5: u64 = Kernel.offset_i8(v1_attr, 32u64)
+    let v6_nr: u32 = Kernel.read_i32(v5)
+    let v7: u64 = Kernel.offset_i8(v4_data, 50u64)
+    let v8: u64 = Kernel.op_sext_i64(v6_nr)
+    let v9: u64 = Kernel.offset_8_x_i8(v7, 0u64, v8)
+    let v10: u8 = Kernel.read_i8(v9)
+    let v11: u32 = v10.to_u32()
+    let v12: u64 = Kernel.offset_i8(v4_data, 66u64)
+    let v13: u64 = Kernel.offset_8_x_i16(v12, 0u64, v8)
+    let v14: u16 = Kernel.read_i16(v13)
+    let v15: u32 = v14.to_u32()
+    let v16: u32 = v15 * v11
+    let v17: u32 = v16 + 96u32
+    let v18: u32 = v17 / 192u32
+    let v19: u32 = Kernel.call_sprintf(v2_buf, Kernel.addr_str_11(), v18)
+    let v20: u64 = Kernel.op_sext_i64(v19)
+    return v20
+}
+
+@overflow(wrap)
+pub fn k_in_max_store(v0_dev: u64, v1_attr: u64, v2_buf: u64, v3_count: u64) -> u64 needs { Kernel } {
+    let v5: u64 = 0
+    let v7_client: u64 = 0
+    let v9_data: u64 = 0
+    let v11_nr: u32 = 0
+    let v12_err: u32 = 0
+    let v15: u64 = 0
+    let v17: u64 = 0
+    let v20: u64 = 0
+    let v23: u64 = 0
+    let v26: u32 = 0
+    let v37: u8 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                v5 = Kernel.stack_i64(1u32)
+                let v6: u64 = Kernel.offset_i8(v0_dev, 120u64)
+                v7_client = Kernel.read_ptr(v6)
+                let v8: u64 = Kernel.offset_i8(v7_client, 152u64)
+                v9_data = Kernel.read_ptr(v8)
+                let v10: u64 = Kernel.offset_i8(v1_attr, 32u64)
+                v11_nr = Kernel.read_i32(v10)
+                Kernel.call_llvm_lifetime_start_p0(8u64, v5)
+                Kernel.write_i64(0u64, v5)
+                v12_err = Kernel.call_kstrtoll(v2_buf, 10u32, v5)
+                let v13: bool = v12_err == 0u32
+                if v13 { continue(16, 4) } else { continue(14, 4) }
+            }
+            14 => {
+                v15 = Kernel.op_sext_i64(v12_err)
+                continue(50, 14)
+            }
+            16 => {
+                Kernel.call_mutex_lock_2(v9_data)
+                v17 = Kernel.read_i64(v5)
+                let v18: bool = v17.to_i64() < 1u64.to_i64()
+                if v18 { continue(19, 16) } else { continue(21, 16) }
+            }
+            19 => {
+                v20 = Kernel.op_sext_i64(v11_nr)
+                continue(38, 19)
+            }
+            21 => {
+                let v22: u64 = Kernel.offset_i8(v9_data, 66u64)
+                v23 = Kernel.op_sext_i64(v11_nr)
+                let v24: u64 = Kernel.offset_8_x_i16(v22, 0u64, v23)
+                let v25: u16 = Kernel.read_i16(v24)
+                v26 = v25.to_u32()
+                let v27: u32 = v26 * 255u32
+                let v28: u32 = v27 / 192u32
+                let v29: u64 = v28.to_u64()
+                let v30: bool = v17 < v29
+                if v30 { continue(31, 21) } else { continue(38, 21) }
+            }
+            31 => {
+                let v32: u32 = v26 >> 1u32
+                let v33: u32 = v17.to_u32()
+                let v34: u32 = v33 * 192u32
+                let v35: u32 = v32 + v34
+                let v36: u32 = v35 / v26
+                v37 = v36.to_u8()
+                continue(38, 31)
+            }
+            38 => {
+                let t39: u64 = match prev { 19 => v20, 31 => v23, 21 => v23, _ => 0 }
+                let t40: u8 = match prev { 19 => 0u8, 31 => v37, 21 => 255u8, _ => 0 }
+                let v39: u64 = t39
+                let v40: u8 = t40
+                let v41: u64 = Kernel.offset_i8(v9_data, 50u64)
+                let v42: u64 = Kernel.offset_8_x_i8(v41, 0u64, v39)
+                Kernel.write_i8_2(v40, v42)
+                let v43: bool = v11_nr.to_i32() < 6u32.to_i32()
+                let v44: u32 = v11_nr << 1u32
+                let v45: u32 = v44 + 43u32
+                let v46: u32 = v11_nr + 53u32
+                let v47: u32 = if v43 { v45 } else { v46 }
+                let v48: u8 = v47.to_u8()
+                let v49: u32 = Kernel.call_i2c_smbus_write_byte_data_2(v7_client, v48, v40)
+                Kernel.call_mutex_unlock_2(v9_data)
+                continue(50, 38)
+            }
+            50 => {
+                let t51: u64 = match prev { 14 => v15, 38 => v3_count, _ => 0 }
+                let v51: u64 = t51
+                Kernel.call_llvm_lifetime_end_p0(8u64, v5)
+                return v51
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_alarm_show(v0_dev: u64, v1_attr: u64, v2_buf: u64) -> u64 needs { Kernel } {
+    let v4_data: u64 = Kernel.call_lm87_update_device(v0_dev)
+    let v5: u64 = Kernel.offset_i8(v1_attr, 32u64)
+    let v6_bitnr: u32 = Kernel.read_i32(v5)
+    let v7: u64 = Kernel.offset_i8(v4_data, 100u64)
+    let v8: u16 = Kernel.read_i16_2(v7)
+    let v9: u32 = v8.to_u32()
+    let v10: u32 = v9 >> v6_bitnr
+    let v11: u32 = v10 & 1u32
+    let v12: u32 = Kernel.call_sprintf(v2_buf, Kernel.addr_str_11(), v11)
+    let v13: u64 = Kernel.op_sext_i64(v12)
+    return v13
+}
+
+@overflow(wrap)
+pub fn k_temp_input_show(v0_dev: u64, v1_attr: u64, v2_buf: u64) -> u64 needs { Kernel } {
+    let v4_data: u64 = Kernel.call_lm87_update_device(v0_dev)
+    let v5: u64 = Kernel.offset_i8(v1_attr, 32u64)
+    let v6_nr: u32 = Kernel.read_i32(v5)
+    let v7: u64 = Kernel.offset_i8(v4_data, 82u64)
+    let v8: u64 = Kernel.op_sext_i64(v6_nr)
+    let v9: u64 = Kernel.offset_3_x_i8(v7, 0u64, v8)
+    let v10: u8 = Kernel.read_i8(v9)
+    let v11: u32 = Kernel.op_sext_i32(v10)
+    let v12: u32 = v11 * 1000u32
+    let v13: u32 = Kernel.call_sprintf(v2_buf, Kernel.addr_str_47(), v12)
+    let v14: u64 = Kernel.op_sext_i64(v13)
+    return v14
+}
+
+@overflow(wrap)
+pub fn k_temp_high_show(v0_dev: u64, v1_attr: u64, v2_buf: u64) -> u64 needs { Kernel } {
+    let v4_data: u64 = Kernel.call_lm87_update_device(v0_dev)
+    let v5: u64 = Kernel.offset_i8(v1_attr, 32u64)
+    let v6_nr: u32 = Kernel.read_i32(v5)
+    let v7: u64 = Kernel.offset_i8(v4_data, 85u64)
+    let v8: u64 = Kernel.op_sext_i64(v6_nr)
+    let v9: u64 = Kernel.offset_3_x_i8(v7, 0u64, v8)
+    let v10: u8 = Kernel.read_i8(v9)
+    let v11: u32 = Kernel.op_sext_i32(v10)
+    let v12: u32 = v11 * 1000u32
+    let v13: u32 = Kernel.call_sprintf(v2_buf, Kernel.addr_str_47(), v12)
+    let v14: u64 = Kernel.op_sext_i64(v13)
+    return v14
+}
+
+@overflow(wrap)
+pub fn k_temp_high_store(v0_dev: u64, v1_attr: u64, v2_buf: u64, v3_count: u64) -> u64 needs { Kernel } {
+    let v5: u64 = 0
+    let v7_client: u64 = 0
+    let v9_data: u64 = 0
+    let v11_nr: u32 = 0
+    let v12_err: u32 = 0
+    let v15: u64 = 0
+    let v17: u64 = 0
+    let v27: u8 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                v5 = Kernel.stack_i64(1u32)
+                let v6: u64 = Kernel.offset_i8(v0_dev, 120u64)
+                v7_client = Kernel.read_ptr(v6)
+                let v8: u64 = Kernel.offset_i8(v7_client, 152u64)
+                v9_data = Kernel.read_ptr(v8)
+                let v10: u64 = Kernel.offset_i8(v1_attr, 32u64)
+                v11_nr = Kernel.read_i32(v10)
+                Kernel.call_llvm_lifetime_start_p0(8u64, v5)
+                Kernel.write_i64(0u64, v5)
+                v12_err = Kernel.call_kstrtoll(v2_buf, 10u32, v5)
+                let v13: bool = v12_err == 0u32
+                if v13 { continue(16, 4) } else { continue(14, 4) }
+            }
+            14 => {
+                v15 = Kernel.op_sext_i64(v12_err)
+                continue(36, 14)
+            }
+            16 => {
+                Kernel.call_mutex_lock_2(v9_data)
+                v17 = Kernel.read_i64(v5)
+                let v18: bool = v17.to_i64() < 18446744073709424117u64.to_i64()
+                if v18 { continue(28, 16) } else { continue(19, 16) }
+            }
+            19 => {
+                let v20: bool = v17.to_i64() > 126499u64.to_i64()
+                if v20 { continue(28, 19) } else { continue(21, 19) }
+            }
+            21 => {
+                let v22: bool = v17.to_i64() < 0u64.to_i64()
+                let v23: u64 = if v22 { 4294966796u64 } else { 500u64 }
+                let v24: u64 = v23 + v17
+                let v25: u32 = v24.to_u32()
+                let v26: u32 = Kernel.op_sdiv_i32(v25, 1000u32)
+                v27 = v26.to_u8()
+                continue(28, 21)
+            }
+            28 => {
+                let t29: u8 = match prev { 16 => 128u8, 21 => v27, 19 => 127u8, _ => 0 }
+                let v29: u8 = t29
+                let v30: u64 = Kernel.offset_i8(v9_data, 85u64)
+                let v31: u64 = Kernel.op_sext_i64(v11_nr)
+                let v32: u64 = Kernel.offset_3_x_i8(v30, 0u64, v31)
+                Kernel.write_i8_2(v29, v32)
+                let v33: u64 = Kernel.offset_3_x_i8(Kernel.addr_lm87_reg_temp_high(), 0u64, v31)
+                let v34: u8 = Kernel.read_i8(v33)
+                let v35: u32 = Kernel.call_i2c_smbus_write_byte_data_2(v7_client, v34, v29)
+                Kernel.call_mutex_unlock_2(v9_data)
+                continue(36, 28)
+            }
+            36 => {
+                let t37: u64 = match prev { 14 => v15, 28 => v3_count, _ => 0 }
+                let v37: u64 = t37
+                Kernel.call_llvm_lifetime_end_p0(8u64, v5)
+                return v37
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_temp_low_show(v0_dev: u64, v1_attr: u64, v2_buf: u64) -> u64 needs { Kernel } {
+    let v4_data: u64 = Kernel.call_lm87_update_device(v0_dev)
+    let v5: u64 = Kernel.offset_i8(v1_attr, 32u64)
+    let v6_nr: u32 = Kernel.read_i32(v5)
+    let v7: u64 = Kernel.offset_i8(v4_data, 88u64)
+    let v8: u64 = Kernel.op_sext_i64(v6_nr)
+    let v9: u64 = Kernel.offset_3_x_i8(v7, 0u64, v8)
+    let v10: u8 = Kernel.read_i8(v9)
+    let v11: u32 = Kernel.op_sext_i32(v10)
+    let v12: u32 = v11 * 1000u32
+    let v13: u32 = Kernel.call_sprintf(v2_buf, Kernel.addr_str_47(), v12)
+    let v14: u64 = Kernel.op_sext_i64(v13)
+    return v14
+}
+
+@overflow(wrap)
+pub fn k_temp_low_store(v0_dev: u64, v1_attr: u64, v2_buf: u64, v3_count: u64) -> u64 needs { Kernel } {
+    let v5: u64 = 0
+    let v7_client: u64 = 0
+    let v9_data: u64 = 0
+    let v11_nr: u32 = 0
+    let v12_err: u32 = 0
+    let v15: u64 = 0
+    let v17: u64 = 0
+    let v27: u8 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                v5 = Kernel.stack_i64(1u32)
+                let v6: u64 = Kernel.offset_i8(v0_dev, 120u64)
+                v7_client = Kernel.read_ptr(v6)
+                let v8: u64 = Kernel.offset_i8(v7_client, 152u64)
+                v9_data = Kernel.read_ptr(v8)
+                let v10: u64 = Kernel.offset_i8(v1_attr, 32u64)
+                v11_nr = Kernel.read_i32(v10)
+                Kernel.call_llvm_lifetime_start_p0(8u64, v5)
+                Kernel.write_i64(0u64, v5)
+                v12_err = Kernel.call_kstrtoll(v2_buf, 10u32, v5)
+                let v13: bool = v12_err == 0u32
+                if v13 { continue(16, 4) } else { continue(14, 4) }
+            }
+            14 => {
+                v15 = Kernel.op_sext_i64(v12_err)
+                continue(36, 14)
+            }
+            16 => {
+                Kernel.call_mutex_lock_2(v9_data)
+                v17 = Kernel.read_i64(v5)
+                let v18: bool = v17.to_i64() < 18446744073709424117u64.to_i64()
+                if v18 { continue(28, 16) } else { continue(19, 16) }
+            }
+            19 => {
+                let v20: bool = v17.to_i64() > 126499u64.to_i64()
+                if v20 { continue(28, 19) } else { continue(21, 19) }
+            }
+            21 => {
+                let v22: bool = v17.to_i64() < 0u64.to_i64()
+                let v23: u64 = if v22 { 4294966796u64 } else { 500u64 }
+                let v24: u64 = v23 + v17
+                let v25: u32 = v24.to_u32()
+                let v26: u32 = Kernel.op_sdiv_i32(v25, 1000u32)
+                v27 = v26.to_u8()
+                continue(28, 21)
+            }
+            28 => {
+                let t29: u8 = match prev { 16 => 128u8, 21 => v27, 19 => 127u8, _ => 0 }
+                let v29: u8 = t29
+                let v30: u64 = Kernel.offset_i8(v9_data, 88u64)
+                let v31: u64 = Kernel.op_sext_i64(v11_nr)
+                let v32: u64 = Kernel.offset_3_x_i8(v30, 0u64, v31)
+                Kernel.write_i8_2(v29, v32)
+                let v33: u64 = Kernel.offset_3_x_i8(Kernel.addr_lm87_reg_temp_low(), 0u64, v31)
+                let v34: u8 = Kernel.read_i8(v33)
+                let v35: u32 = Kernel.call_i2c_smbus_write_byte_data_2(v7_client, v34, v29)
+                Kernel.call_mutex_unlock_2(v9_data)
+                continue(36, 28)
+            }
+            36 => {
+                let t37: u64 = match prev { 14 => v15, 28 => v3_count, _ => 0 }
+                let v37: u64 = t37
+                Kernel.call_llvm_lifetime_end_p0(8u64, v5)
+                return v37
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_temp1_crit_show(v0_dev: u64, v1: u64, v2_buf: u64) -> u64 needs { Kernel } {
+    let v4_data: u64 = Kernel.call_lm87_update_device(v0_dev)
+    let v5: u64 = Kernel.offset_i8(v4_data, 91u64)
+    let v6: u8 = Kernel.read_i8(v5)
+    let v7: u32 = Kernel.op_sext_i32(v6)
+    let v8: u32 = v7 * 1000u32
+    let v9: u32 = Kernel.call_sprintf(v2_buf, Kernel.addr_str_47(), v8)
+    let v10: u64 = Kernel.op_sext_i64(v9)
+    return v10
+}
+
+@overflow(wrap)
+pub fn k_temp2_crit_show(v0_dev: u64, v1: u64, v2_buf: u64) -> u64 needs { Kernel } {
+    let v4_data: u64 = Kernel.call_lm87_update_device(v0_dev)
+    let v5: u64 = Kernel.offset_i8(v4_data, 92u64)
+    let v6: u8 = Kernel.read_i8_3(v5)
+    let v7: u32 = Kernel.op_sext_i32(v6)
+    let v8: u32 = v7 * 1000u32
+    let v9: u32 = Kernel.call_sprintf(v2_buf, Kernel.addr_str_47(), v8)
+    let v10: u64 = Kernel.op_sext_i64(v9)
+    return v10
+}
+
+@overflow(wrap)
+pub fn k_alarms_show(v0_dev: u64, v1: u64, v2_buf: u64) -> u64 needs { Kernel } {
+    let v4_data: u64 = Kernel.call_lm87_update_device(v0_dev)
+    let v5: u64 = Kernel.offset_i8(v4_data, 100u64)
+    let v6: u16 = Kernel.read_i16_2(v5)
+    let v7: u32 = v6.to_u32()
+    let v8: u32 = Kernel.call_sprintf(v2_buf, Kernel.addr_str_47(), v7)
+    let v9: u64 = Kernel.op_sext_i64(v8)
+    return v9
+}
+
+@overflow(wrap)
+pub fn k_aout_output_show(v0_dev: u64, v1: u64, v2_buf: u64) -> u64 needs { Kernel } {
+    let v4_data: u64 = Kernel.call_lm87_update_device(v0_dev)
+    let v5: u64 = Kernel.offset_i8(v4_data, 99u64)
+    let v6: u8 = Kernel.read_i8(v5)
+    let v7: u16 = v6.to_u16()
+    let v8: u16 = v7 * 98u16
+    let v9: u16 = v8 + 5u16
+    let v10: u16 = v9 / 10u16
+    let v11: u32 = v10.to_u32()
+    let v12: u32 = Kernel.call_sprintf(v2_buf, Kernel.addr_str_47(), v11)
+    let v13: u64 = Kernel.op_sext_i64(v12)
+    return v13
+}
+
+@overflow(wrap)
+pub fn k_aout_output_store(v0_dev: u64, v1: u64, v2_buf: u64, v3_count: u64) -> u64 needs { Kernel } {
+    let v5: u64 = 0
+    let v7_client: u64 = 0
+    let v9_data: u64 = 0
+    let v10_err: u32 = 0
+    let v13: u64 = 0
+    let v15: u64 = 0
+    let v24: u8 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                v5 = Kernel.stack_i64(1u32)
+                let v6: u64 = Kernel.offset_i8(v0_dev, 120u64)
+                v7_client = Kernel.read_ptr(v6)
+                let v8: u64 = Kernel.offset_i8(v7_client, 152u64)
+                v9_data = Kernel.read_ptr(v8)
+                Kernel.call_llvm_lifetime_start_p0(8u64, v5)
+                Kernel.write_i64(0u64, v5)
+                v10_err = Kernel.call_kstrtoll(v2_buf, 10u32, v5)
+                let v11: bool = v10_err == 0u32
+                if v11 { continue(14, 4) } else { continue(12, 4) }
+            }
+            12 => {
+                v13 = Kernel.op_sext_i64(v10_err)
+                continue(29, 12)
+            }
+            14 => {
+                Kernel.call_mutex_lock_2(v9_data)
+                v15 = Kernel.read_i64(v5)
+                let v16: bool = v15.to_i64() < 1u64.to_i64()
+                if v16 { continue(25, 14) } else { continue(17, 14) }
+            }
+            17 => {
+                let v18: bool = v15 > 2499u64
+                if v18 { continue(25, 17) } else { continue(19, 17) }
+            }
+            19 => {
+                let v20: u16 = v15.to_u16()
+                let v21: u16 = v20 * 10u16
+                let v22: u16 = v21 + 49u16
+                let v23: u16 = v22 / 98u16
+                v24 = v23.to_u8()
+                continue(25, 19)
+            }
+            25 => {
+                let t26: u8 = match prev { 14 => 0u8, 19 => v24, 17 => 255u8, _ => 0 }
+                let v26: u8 = t26
+                let v27: u64 = Kernel.offset_i8(v9_data, 99u64)
+                Kernel.write_i8_2(v26, v27)
+                let v28: u32 = Kernel.call_i2c_smbus_write_byte_data_2(v7_client, 25u8, v26)
+                Kernel.call_mutex_unlock_2(v9_data)
+                continue(29, 25)
+            }
+            29 => {
+                let t30: u64 = match prev { 12 => v13, 25 => v3_count, _ => 0 }
+                let v30: u64 = t30
+                Kernel.call_llvm_lifetime_end_p0(8u64, v5)
+                return v30
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_fan_input_show(v0_dev: u64, v1_attr: u64, v2_buf: u64) -> u64 needs { Kernel } {
+    let v4_data: u64 = 0
+    let v8: u64 = 0
+    let v10: u8 = 0
+    let v20: u32 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                v4_data = Kernel.call_lm87_update_device(v0_dev)
+                let v5: u64 = Kernel.offset_i8(v1_attr, 32u64)
+                let v6_nr: u32 = Kernel.read_i32(v5)
+                let v7: u64 = Kernel.offset_i8(v4_data, 93u64)
+                v8 = Kernel.op_sext_i64(v6_nr)
+                let v9: u64 = Kernel.offset_2_x_i8(v7, 0u64, v8)
+                v10 = Kernel.read_i8(v9)
+                match v10 {
+                    255 => continue(21, 3)
+                    0 => continue(21, 3)
+                    _ => continue(11, 3)
+                }
+            }
+            11 => {
+                let v12: u64 = Kernel.offset_i8(v4_data, 97u64)
+                let v13: u64 = Kernel.offset_2_x_i8(v12, 0u64, v8)
+                let v14: u8 = Kernel.read_i8(v13)
+                let v15: u32 = v14.to_u32()
+                let v16: u32 = v10.to_u32()
+                let v17: u32 = v16 << v15
+                let v18: u32 = Kernel.op_sdiv_i32(v17, 2u32)
+                let v19: u32 = v18 + 1350000u32
+                v20 = Kernel.op_sdiv_i32(v19, v17)
+                continue(21, 11)
+            }
+            21 => {
+                let t22: u32 = match prev { 11 => v20, 3 => 0u32, _ => 0 }
+                let v22: u32 = t22
+                let v23: u32 = Kernel.call_sprintf(v2_buf, Kernel.addr_str_47(), v22)
+                let v24: u64 = Kernel.op_sext_i64(v23)
+                return v24
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_fan_min_show(v0_dev: u64, v1_attr: u64, v2_buf: u64) -> u64 needs { Kernel } {
+    let v4_data: u64 = 0
+    let v8: u64 = 0
+    let v10: u8 = 0
+    let v20: u32 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                v4_data = Kernel.call_lm87_update_device(v0_dev)
+                let v5: u64 = Kernel.offset_i8(v1_attr, 32u64)
+                let v6_nr: u32 = Kernel.read_i32(v5)
+                let v7: u64 = Kernel.offset_i8(v4_data, 95u64)
+                v8 = Kernel.op_sext_i64(v6_nr)
+                let v9: u64 = Kernel.offset_2_x_i8(v7, 0u64, v8)
+                v10 = Kernel.read_i8(v9)
+                match v10 {
+                    255 => continue(21, 3)
+                    0 => continue(21, 3)
+                    _ => continue(11, 3)
+                }
+            }
+            11 => {
+                let v12: u64 = Kernel.offset_i8(v4_data, 97u64)
+                let v13: u64 = Kernel.offset_2_x_i8(v12, 0u64, v8)
+                let v14: u8 = Kernel.read_i8(v13)
+                let v15: u32 = v14.to_u32()
+                let v16: u32 = v10.to_u32()
+                let v17: u32 = v16 << v15
+                let v18: u32 = Kernel.op_sdiv_i32(v17, 2u32)
+                let v19: u32 = v18 + 1350000u32
+                v20 = Kernel.op_sdiv_i32(v19, v17)
+                continue(21, 11)
+            }
+            21 => {
+                let t22: u32 = match prev { 11 => v20, 3 => 0u32, _ => 0 }
+                let v22: u32 = t22
+                let v23: u32 = Kernel.call_sprintf(v2_buf, Kernel.addr_str_47(), v22)
+                let v24: u64 = Kernel.op_sext_i64(v23)
+                return v24
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_fan_min_store(v0_dev: u64, v1_attr: u64, v2_buf: u64, v3_count: u64) -> u64 needs { Kernel } {
+    let v5: u64 = 0
+    let v7_client: u64 = 0
+    let v9_data: u64 = 0
+    let v11_nr: u32 = 0
+    let v12_err: u32 = 0
+    let v15: u64 = 0
+    let v19: u64 = 0
+    let v25: u64 = 0
+    let v32: u8 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                v5 = Kernel.stack_i64(1u32)
+                let v6: u64 = Kernel.offset_i8(v0_dev, 120u64)
+                v7_client = Kernel.read_ptr(v6)
+                let v8: u64 = Kernel.offset_i8(v7_client, 152u64)
+                v9_data = Kernel.read_ptr(v8)
+                let v10: u64 = Kernel.offset_i8(v1_attr, 32u64)
+                v11_nr = Kernel.read_i32(v10)
+                Kernel.call_llvm_lifetime_start_p0(8u64, v5)
+                Kernel.write_i64(0u64, v5)
+                v12_err = Kernel.call_kstrtoll(v2_buf, 10u32, v5)
+                let v13: bool = v12_err == 0u32
+                if v13 { continue(16, 4) } else { continue(14, 4) }
+            }
+            14 => {
+                v15 = Kernel.op_sext_i64(v12_err)
+                continue(40, 14)
+            }
+            16 => {
+                Kernel.call_mutex_lock_2(v9_data)
+                let v17: u64 = Kernel.read_i64(v5)
+                let v18: u64 = Kernel.offset_i8(v9_data, 97u64)
+                v19 = Kernel.op_sext_i64(v11_nr)
+                let v20: u64 = Kernel.offset_2_x_i8(v18, 0u64, v19)
+                let v21: u8 = Kernel.read_i8(v20)
+                let v22: u32 = v21.to_u32()
+                let v23: u32 = 1u32 << v22
+                let v24: u64 = Kernel.op_sext_i64(v23)
+                v25 = v17 * v24
+                let v26: u64 = v25 * 255u64
+                let v27: bool = v26.to_i64() < 1350001u64.to_i64()
+                if v27 { continue(33, 16) } else { continue(28, 16) }
+            }
+            28 => {
+                let v29: u64 = Kernel.op_sdiv_i64(v25, 2u64)
+                let v30: u64 = v29 + 1350000u64
+                let v31: u64 = Kernel.op_sdiv_i64(v30, v25)
+                v32 = v31.to_u8()
+                continue(33, 28)
+            }
+            33 => {
+                let t34: u8 = match prev { 28 => v32, 16 => 255u8, _ => 0 }
+                let v34: u8 = t34
+                let v35: u64 = Kernel.offset_i8(v9_data, 95u64)
+                let v36: u64 = Kernel.offset_2_x_i8(v35, 0u64, v19)
+                Kernel.write_i8_2(v34, v36)
+                let v37: u8 = v11_nr.to_u8()
+                let v38: u8 = v37 + 59u8
+                let v39: u32 = Kernel.call_i2c_smbus_write_byte_data_2(v7_client, v38, v34)
+                Kernel.call_mutex_unlock_2(v9_data)
+                continue(40, 33)
+            }
+            40 => {
+                let t41: u64 = match prev { 14 => v15, 33 => v3_count, _ => 0 }
+                let v41: u64 = t41
+                Kernel.call_llvm_lifetime_end_p0(8u64, v5)
+                return v41
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_fan_div_show(v0_dev: u64, v1_attr: u64, v2_buf: u64) -> u64 needs { Kernel } {
+    let v4_data: u64 = Kernel.call_lm87_update_device(v0_dev)
+    let v5: u64 = Kernel.offset_i8(v1_attr, 32u64)
+    let v6_nr: u32 = Kernel.read_i32(v5)
+    let v7: u64 = Kernel.offset_i8(v4_data, 97u64)
+    let v8: u64 = Kernel.op_sext_i64(v6_nr)
+    let v9: u64 = Kernel.offset_2_x_i8(v7, 0u64, v8)
+    let v10: u8 = Kernel.read_i8(v9)
+    let v11: u32 = v10.to_u32()
+    let v12: u32 = 1u32 << v11
+    let v13: u32 = Kernel.call_sprintf(v2_buf, Kernel.addr_str_47(), v12)
+    let v14: u64 = Kernel.op_sext_i64(v13)
+    return v14
+}
+
+@overflow(wrap)
+pub fn k_fan_div_store(v0_dev: u64, v1_attr: u64, v2_buf: u64, v3_count: u64) -> u64 needs { Kernel } {
+    let v5: u64 = 0
+    let v7_client: u64 = 0
+    let v9_data: u64 = 0
+    let v11_nr: u32 = 0
+    let v12_err: u32 = 0
+    let v15: u64 = 0
+    let v19: u64 = 0
+    let v20: u8 = 0
+    let v21: u64 = 0
+    let v22: u64 = 0
+    let v31: u64 = 0
+    let v33_min: u64 = 0
+    let v41: u32 = 0
+    let v47: u32 = 0
+    let v54: u32 = 0
+    let v60: u64 = 0
+    let v67: u8 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                v5 = Kernel.stack_i64(1u32)
+                let v6: u64 = Kernel.offset_i8(v0_dev, 120u64)
+                v7_client = Kernel.read_ptr(v6)
+                let v8: u64 = Kernel.offset_i8(v7_client, 152u64)
+                v9_data = Kernel.read_ptr(v8)
+                let v10: u64 = Kernel.offset_i8(v1_attr, 32u64)
+                v11_nr = Kernel.read_i32(v10)
+                Kernel.call_llvm_lifetime_start_p0(8u64, v5)
+                Kernel.write_i64(0u64, v5)
+                v12_err = Kernel.call_kstrtoll(v2_buf, 10u32, v5)
+                let v13: bool = v12_err == 0u32
+                if v13 { continue(16, 4) } else { continue(14, 4) }
+            }
+            14 => {
+                v15 = Kernel.op_sext_i64(v12_err)
+                continue(73, 14)
+            }
+            16 => {
+                Kernel.call_mutex_lock_2(v9_data)
+                let v17: u64 = Kernel.offset_i8(v9_data, 95u64)
+                let v18: u64 = Kernel.op_sext_i64(v11_nr)
+                v19 = Kernel.offset_2_x_i8(v17, 0u64, v18)
+                v20 = Kernel.read_i8(v19)
+                v21 = Kernel.offset_i8(v9_data, 97u64)
+                v22 = Kernel.offset_2_x_i8(v21, 0u64, v18)
+                match v20 {
+                    255 => continue(32, 16)
+                    0 => continue(32, 16)
+                    _ => continue(23, 16)
+                }
+            }
+            23 => {
+                let v24: u8 = Kernel.read_i8(v22)
+                let v25: u32 = v24.to_u32()
+                let v26: u32 = v20.to_u32()
+                let v27: u32 = v26 << v25
+                let v28: u32 = Kernel.op_sdiv_i32(v27, 2u32)
+                let v29: u32 = v28 + 1350000u32
+                let v30: u32 = Kernel.op_sdiv_i32(v29, v27)
+                v31 = Kernel.op_sext_i64(v30)
+                continue(32, 23)
+            }
+            32 => {
+                let t33: u64 = match prev { 23 => v31, 16 => 0u64, _ => 0 }
+                v33_min = t33
+                let v34: u64 = Kernel.read_i64(v5)
+                match v34 {
+                    1 => continue(39, 32)
+                    2 => continue(35, 32)
+                    4 => continue(36, 32)
+                    8 => continue(37, 32)
+                    _ => continue(38, 32)
+                }
+            }
+            35 => {
+                continue(39, 35)
+            }
+            36 => {
+                continue(39, 36)
+            }
+            37 => {
+                continue(39, 37)
+            }
+            38 => {
+                Kernel.call_mutex_unlock_2(v9_data)
+                continue(73, 38)
+            }
+            39 => {
+                let t40: u8 = match prev { 37 => 3u8, 36 => 2u8, 35 => 1u8, 32 => 0u8, _ => 0 }
+                let v40: u8 = t40
+                Kernel.write_i8_2(v40, v22)
+                v41 = Kernel.call_i2c_smbus_read_byte_data_2(v7_client, 71u8)
+                match v11_nr {
+                    0 => continue(42, 39)
+                    1 => continue(48, 39)
+                    _ => continue(55, 39)
+                }
+            }
+            42 => {
+                let v43: u32 = v41 & 207u32
+                let v44: u8 = Kernel.read_i8(v21)
+                let v45: u32 = v44.to_u32()
+                let v46: u32 = v45 << 4u32
+                v47 = v46 | v43
+                continue(55, 42)
+            }
+            48 => {
+                let v49: u32 = v41 & 63u32
+                let v50: u64 = Kernel.offset_i8(v9_data, 98u64)
+                let v51: u8 = Kernel.read_i8(v50)
+                let v52: u32 = v51.to_u32()
+                let v53: u32 = v52 << 6u32
+                v54 = v53 | v49
+                continue(55, 48)
+            }
+            55 => {
+                let t56: u32 = match prev { 39 => v41, 42 => v47, 48 => v54, _ => 0 }
+                let v56: u32 = t56
+                let v57_reg: u8 = v56.to_u8()
+                let v58: u32 = Kernel.call_i2c_smbus_write_byte_data_2(v7_client, 71u8, v57_reg)
+                let v59: u64 = Kernel.read_i64(v5)
+                v60 = v59 * v33_min
+                let v61: u64 = v60 * 255u64
+                let v62: bool = v61 < 1350001u64
+                if v62 { continue(68, 55) } else { continue(63, 55) }
+            }
+            63 => {
+                let v64: u64 = v60 >> 1u64
+                let v65: u64 = v64 + 1350000u64
+                let v66: u64 = v65 / v60
+                v67 = v66.to_u8()
+                continue(68, 63)
+            }
+            68 => {
+                let t69: u8 = match prev { 63 => v67, 55 => 255u8, _ => 0 }
+                let v69: u8 = t69
+                Kernel.write_i8_2(v69, v19)
+                let v70: u8 = v11_nr.to_u8()
+                let v71: u8 = v70 + 59u8
+                let v72: u32 = Kernel.call_i2c_smbus_write_byte_data_2(v7_client, v71, v69)
+                Kernel.call_mutex_unlock_2(v9_data)
+                continue(73, 68)
+            }
+            73 => {
+                let t74: u64 = match prev { 14 => v15, 38 => 18446744073709551594u64, 68 => v3_count, _ => 0 }
+                let v74: u64 = t74
+                Kernel.call_llvm_lifetime_end_p0(8u64, v5)
+                return v74
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_cpu0_vid_show(v0_dev: u64, v1: u64, v2_buf: u64) -> u64 needs { Kernel } {
+    let v4_data: u64 = Kernel.call_lm87_update_device(v0_dev)
+    let v5: u64 = Kernel.offset_i8(v4_data, 102u64)
+    let v6: u8 = Kernel.read_i8_4(v5)
+    let v7: u32 = v6.to_u32()
+    let v8: u64 = Kernel.offset_i8(v4_data, 103u64)
+    let v9: u8 = Kernel.read_i8(v8)
+    let v10: u32 = Kernel.call_vid_from_reg(v7, v9)
+    let v11: u32 = Kernel.call_sprintf(v2_buf, Kernel.addr_str_47(), v10)
+    let v12: u64 = Kernel.op_sext_i64(v11)
+    return v12
+}
+
+@overflow(wrap)
+pub fn k_vrm_show(v0_dev: u64, v1: u64, v2_buf: u64) -> u64 needs { Kernel } {
+    let v4: u64 = Kernel.offset_i8(v0_dev, 120u64)
+    let v5_client: u64 = Kernel.read_ptr(v4)
+    let v6: u64 = Kernel.offset_i8(v5_client, 152u64)
+    let v7_data: u64 = Kernel.read_ptr(v6)
+    let v8: u64 = Kernel.offset_i8(v7_data, 103u64)
+    let v9: u8 = Kernel.read_i8(v8)
+    let v10: u32 = v9.to_u32()
+    let v11: u32 = Kernel.call_sprintf(v2_buf, Kernel.addr_str_47(), v10)
+    let v12: u64 = Kernel.op_sext_i64(v11)
+    return v12
+}
+
+@overflow(wrap)
+pub fn k_vrm_store(v0_dev: u64, v1: u64, v2_buf: u64, v3_count: u64) -> u64 needs { Kernel } {
+    let v5: u64 = 0
+    let v9_data: u64 = 0
+    let v10_err: u32 = 0
+    let v13: u64 = 0
+    let v15: u64 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                v5 = Kernel.stack_i64(1u32)
+                let v6: u64 = Kernel.offset_i8(v0_dev, 120u64)
+                let v7_client: u64 = Kernel.read_ptr(v6)
+                let v8: u64 = Kernel.offset_i8(v7_client, 152u64)
+                v9_data = Kernel.read_ptr(v8)
+                Kernel.call_llvm_lifetime_start_p0(8u64, v5)
+                Kernel.write_i64(0u64, v5)
+                v10_err = Kernel.call_kstrtoull(v2_buf, 10u32, v5)
+                let v11: bool = v10_err == 0u32
+                if v11 { continue(14, 4) } else { continue(12, 4) }
+            }
+            12 => {
+                v13 = Kernel.op_sext_i64(v10_err)
+                continue(20, 12)
+            }
+            14 => {
+                v15 = Kernel.read_i64(v5)
+                let v16: bool = v15 > 255u64
+                if v16 { continue(20, 14) } else { continue(17, 14) }
+            }
+            17 => {
+                let v18: u8 = v15.to_u8()
+                let v19: u64 = Kernel.offset_i8(v9_data, 103u64)
+                Kernel.write_i8_2(v18, v19)
+                continue(20, 17)
+            }
+            20 => {
+                let t21: u64 = match prev { 12 => v13, 17 => v3_count, 14 => 18446744073709551594u64, _ => 0 }
+                let v21: u64 = t21
+                Kernel.call_llvm_lifetime_end_p0(8u64, v5)
+                return v21
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

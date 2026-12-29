@@ -1,0 +1,132 @@
+// SPDX-License-Identifier: GPL-2.0-only
+namespace kb
+
+priv fn field_type(kind: str) -> str {
+    if kind == "null" { return "u64" }
+    if kind == "fill" { return "Fill" }
+    if kind == "ref" || kind == "escaped" || kind == "wide" || kind.starts_with("s") || kind.starts_with("h") { return "str" }
+    kind.clone()
+}
+
+priv fn field_value(kind: str, literal: str) -> str fails { Invalid } {
+    if kind == "fill" {
+        match literal {
+            "Fill.zero" => { return "zeroinitializer" }
+            "Fill.undefined" => { return "undef" }
+            "Fill.poison" => { return "poison" }
+            _ => { fail reject("unknown storage initializer '$literal'") }
+        }
+    }
+    if kind == "bool" {
+        if literal != "true" && literal != "false" { fail reject("invalid boolean initializer") }
+        return literal.clone()
+    }
+    if kind == "null" {
+        if literal != "0" { fail reject("expected a null pointer") }
+        return "null"
+    }
+    if kind.starts_with("u") {
+        let bits = number(kind[1..kind.len()])?
+        let value = number(literal)?
+        if bits == 0 || bits > 64 || (bits < 64 && value >= (1u64 << bits)) {
+            fail reject("initializer does not fit $kind")
+        }
+        return literal.clone()
+    }
+    let content = inside(literal, "\"", "\"")?
+    let raw = content.replace("$$$$", "$$")
+    if raw.contains("\"") { fail reject("unescaped quote in initializer") }
+    if kind == "wide" {
+        if raw.is_empty() { fail reject("missing integer bits") }
+        for i in 0..raw.len() {
+            if raw.byte(i) < 48 || raw.byte(i) > 57 { fail reject("invalid integer '$raw'") }
+        }
+        return move raw
+    }
+    if kind == "escaped" {
+        let symbol = raw.replace("\\x5C", "\\").replace("\\x2C", ",")
+        return "@\"$symbol\""
+    }
+    if kind == "ref" {
+        if raw.is_empty() || raw.contains(" ") || raw.contains("\\") {
+            fail reject("invalid link symbol '$raw'")
+        }
+        return "@$raw"
+    }
+    let expected = number(kind[1..kind.len()])?
+    let out = "c\""
+    if kind.starts_with("s") {
+        let data = raw.replace("\\x", "\\")
+        let plain = data.replace("\\", "")
+        let escapes = data.len() - plain.len()
+        if plain.len() < escapes || plain.len() - escapes != expected {
+            fail reject("expected $expected bytes in $literal, data length ${data.len()}, plain length ${plain.len()}")
+        }
+        out.push(data)
+    } else if kind.starts_with("h") {
+        if raw.len() != expected * 2 { fail reject("incorrect hex data size") }
+        for i in 0..expected {
+            out.push("\\")
+            out.push(raw[i * 2..i * 2 + 2])
+        }
+    } else {
+        fail reject("invalid field kind '$kind'")
+    }
+    out.push("\"")
+    move out
+}
+
+priv fn data_fields(mut code: Lines, spec: Vec<str>) -> Vec<str> fails { Invalid } {
+    if spec.len() < 3 { fail reject("empty initializer") }
+    if spec[0] == "@R" {
+        if spec.len() != 4 { fail reject("invalid repeated initializer") }
+        let n = number(spec[3])?
+        let ty = field_type(spec[2])
+        let decl = "pub const ${spec[1]}: [$ty; $n] = ["
+        let val = inside(next(mut code)?, decl, "; $n]")?
+        let field = field_value(spec[2], val)?
+        let values = Vec.new<str>()
+        for _ in 0..n { values.push(field.clone()) }
+        return move values
+    }
+    let types = Vec.new<str>()
+    let uniform = true
+    for i in 2..spec.len() {
+        let ty = field_type(spec[i])
+        if !types.is_empty() && ty != types[0] { uniform = false }
+        types.push(move ty)
+    }
+    let ty = if types.len() == 1 { types[0].clone() }
+        else if uniform { "Vec<${types[0]}>" }
+        else { "(${std.text.join(types, ", ")})" }
+    let decl = next(mut code)?
+    let expr = if decl.starts_with("pub fn ") {
+        inside(decl, "pub fn ${spec[1]}() -> $ty { ", " }")?
+    } else {
+        inside(decl, "pub const ${spec[1]}: $ty = ", "")?
+    }
+    let literals: Vec<str> = if types.len() == 1 { [expr.clone()] }
+        else if uniform { inside(expr, "[", "]")?.split(", ") }
+        else { inside(expr, "(", ")")?.split(", ") }
+    if literals.len() != types.len() { fail reject("initializer length mismatch for ${spec[1]}") }
+    let values = Vec.new<str>()
+    for i in 0..literals.len() { values.push(field_value(spec[i + 2], literals[i])?) }
+    move values
+}
+
+priv fn global_data(template: str, mut code: Lines, mut layout: Lines, mut out: str) fails { Invalid } {
+    let fragments = template.split("\x1f")
+    let i = 0u64
+    out.push(fragments[0])
+    while begins(layout, "@D\t") || begins(layout, "@R\t") {
+        let values = data_fields(mut code, next(mut layout)?.split("\t"))?
+        for value in values {
+            i += 1
+            if i >= fragments.len() { fail reject("too many data fields") }
+            out.push(value)
+            out.push(fragments[i])
+        }
+    }
+    if i + 1 != fragments.len() { fail reject("missing data fields") }
+    out.push("\n")
+}

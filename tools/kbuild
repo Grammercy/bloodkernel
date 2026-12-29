@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+source "$root/tools/arch-env"
+export BK_OBJ="$root/build/${BK_TREE:-arch}"
+export BK_UNITS="$root/build/${BK_TREE:-arch}-units"
+export KBUILD_BUILD_USER=linux KBUILD_BUILD_HOST=archlinux KBUILD_BUILD_VERSION=1
+export KBUILD_BUILD_TIMESTAMP='Thu, 24 Dec 2026 19:23:27 +0000'
+mkdir -p "$BK_OBJ" "$BK_UNITS"
+if [[ ! -f $BK_OBJ/.config ]]; then cp "$root/build/arch.config" "$BK_OBJ/.config"; fi
+if [[ -n ${BK_GNU_TARGET:-} ]]; then
+    [[ ${BK_TREE:-} == wide-* && $BK_GNU_TARGET =~ ^[a-z0-9_.+-]+$ ]] || exit 2
+    exec make -C "$root/build/linux" -j"${JOBS:-9}" O="$BK_OBJ" \
+        CROSS_COMPILE="$BK_GNU_TARGET-" CC="$root/tools/clang" "$@"
+fi
+exec make -C "${BK_SRCTREE:-$root/build/linux}" -j"${JOBS:-9}" O="$BK_OBJ" \
+    LLVM=-21 OBJCOPY=objcopy CC="$root/tools/clang" RUSTC="$root/tools/rustc" \
+    CONFIG_REGULATOR_DA903X=m "$@"

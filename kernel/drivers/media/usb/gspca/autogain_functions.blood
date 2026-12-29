@@ -1,0 +1,509 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Functions for auto gain.
+//
+// Copyright (C) 2010-2012 Hans de Goede <hdegoede@redhat.com>
+// drivers/media/usb/gspca/autogain_functions.c
+
+namespace unit_365673615573d006
+
+extern service Kernel {
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn call_v4l2_ctrl_g_ctrl(a0: u64) -> u32 = "bk_call_v4l2_ctrl_g_ctrl"
+    fn call_llvm_abs_i32(a0: u32, a1: bool) -> u32 = "bk_call_llvm_abs_i32"
+    fn op_sdiv_i32(a0: u32, a1: u32) -> u32 = "bk_op_sdiv_i32"
+    fn addr_gspca_debug() -> u64 = "bk_addr_gspca_debug"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn call_printk(a0: u64, a1: u64, a2: u32, a3: u32, a4: u32) -> u32 = "bk_call_printk"
+    fn op_sext_i64(a0: u32) -> u64 = "bk_op_sext_i64"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn call_mutex_lock(a0: u64) = "bk_call_mutex_lock"
+    fn call_v4l2_ctrl_s_ctrl(a0: u64, a1: u32) -> u32 = "bk_call_v4l2_ctrl_s_ctrl"
+    fn call_mutex_unlock(a0: u64) = "bk_call_mutex_unlock"
+    fn addr_str_4() -> u64 = "bk_addr_str_4"
+    fn call_printk_2(a0: u64, a1: u64, a2: u32, a3: u32) -> u32 = "bk_call_printk_2"
+    fn call_llvm_smax_i64(a0: u64, a1: u64) -> u64 = "bk_call_llvm_smax_i64"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn write_i32_2(a0: u32, a1: u64) = "bk_write_i32_2"
+    fn read_i32_2(a0: u64) -> u32 = "bk_read_i32_2"
+}
+
+pub const module_asm_0: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_gspca_expo_autogain: ; .asciz \x22\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad gspca_expo_autogain ; .previous"
+pub const module_asm_1: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_gspca_coarse_grained_expo_autogain: ; .asciz \x22\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad gspca_coarse_grained_expo_autogain ; .previous"
+pub const init_gspca_expo_autogain_entry: (str, str, str, u32, u64, u64) = (".str", ".str.1", ".str.2", 36, 0, 0)
+pub const init_str: str = "\x017%s: autogain: lum: %d\x2C desired: %d\x2C steps: %d\x0A\x00"
+pub const init_str_1: str = "gspca_expo_autogain\x00"
+pub const init_str_2: str = "drivers/media/usb/gspca/autogain_functions.c\x00"
+pub const init_gspca_expo_autogain_entry_ptr: str = "gspca_expo_autogain._entry"
+pub const init_gspca_expo_autogain_entry_3: (str, str, str, u32, u64, u64) = (".str.4", ".str.1", ".str.2", 79, 0, 0)
+pub const init_str_4: str = "\x017%s: autogain: changed gain: %d\x2C expo: %d\x0A\x00"
+pub const init_gspca_expo_autogain_entry_ptr_5: str = "gspca_expo_autogain._entry.3"
+pub const init_unique_id_addressable_gspca_expo_autogain_550: str = "gspca_expo_autogain"
+pub const init_gspca_coarse_grained_expo_autogain_entry: (str, str, str, u32, u64, u64) = (".str", ".str.6", ".str.2", 121, 0, 0)
+pub const init_str_6: str = "gspca_coarse_grained_expo_autogain\x00"
+pub const init_gspca_coarse_grained_expo_autogain_entry_ptr: str = "gspca_coarse_grained_expo_autogain._entry"
+pub const init_gspca_coarse_grained_expo_autogain_entry_7: (str, str, str, u32, u64, u64) = (".str.4", ".str.6", ".str.2", 162, 0, 0)
+pub const init_gspca_coarse_grained_expo_autogain_entry_ptr_8: str = "gspca_coarse_grained_expo_autogain._entry.7"
+pub const init_unique_id_addressable_gspca_coarse_grained_expo_autogain_551: str = "gspca_coarse_grained_expo_autogain"
+
+@overflow(wrap)
+pub fn k_gspca_expo_autogain(v0_gspca_dev: u64, v1_avg_lum: u32, v2_desired_avg_lum: u32, v3_deadzone: u32, v4_gain_knee: u32, v5_exposure_knee: u32) -> u32 needs { Kernel } {
+    let v12: u64 = 0
+    let v14: u32 = 0
+    let v15: u64 = 0
+    let v17: u32 = 0
+    let v20_steps: u32 = 0
+    let v29: bool = false
+    let v31_gain: u32 = 0
+    let v32_exposure: u32 = 0
+    let v33_i: u32 = 0
+    let v37_gain: u32 = 0
+    let v41_exposure: u32 = 0
+    let v43: u64 = 0
+    let v44: u64 = 0
+    let v49_gain: u32 = 0
+    let v57_exposure: u32 = 0
+    let v63_gain: u32 = 0
+    let v65: u64 = 0
+    let v66: u64 = 0
+    let v71_gain: u32 = 0
+    let v75_exposure: u32 = 0
+    let v79_gain: u32 = 0
+    let v87_exposure: u32 = 0
+    let v93_gain: u32 = 0
+    let v95_exposure: u32 = 0
+    let v96_gain: u32 = 0
+    let v97_i: u32 = 0
+    let v100: u32 = 0
+    let v101: u32 = 0
+    let v114_retval: u32 = 0
+    let v127_retval: u32 = 0
+    loop (pc: u32 = 6, prev: u32 = 6) {
+        match pc {
+            6 => {
+                let v7: u64 = Kernel.offset_i8(v0_gspca_dev, 1672u64)
+                let v8: u64 = Kernel.read_ptr(v7)
+                let v9: u32 = Kernel.call_v4l2_ctrl_g_ctrl(v8)
+                let v10: bool = v9 == 0u32
+                if v10 { continue(135, 6) } else { continue(11, 6) }
+            }
+            11 => {
+                v12 = Kernel.offset_i8(v0_gspca_dev, 1688u64)
+                let v13: u64 = Kernel.read_ptr(v12)
+                v14 = Kernel.call_v4l2_ctrl_g_ctrl(v13)
+                v15 = Kernel.offset_i8(v0_gspca_dev, 1680u64)
+                let v16: u64 = Kernel.read_ptr(v15)
+                v17 = Kernel.call_v4l2_ctrl_g_ctrl(v16)
+                let v18_x: u32 = v2_desired_avg_lum - v1_avg_lum
+                let v19: u32 = Kernel.call_llvm_abs_i32(v18_x, false)
+                v20_steps = Kernel.op_sdiv_i32(v19, v3_deadzone)
+                let v21: u32 = Kernel.read_i32(Kernel.addr_gspca_debug())
+                let v22: bool = v21.to_i32() > 3u32.to_i32()
+                if v22 { continue(23, 11) } else { continue(26, 11) }
+            }
+            23 => {
+                let v24: u64 = Kernel.offset_i8(v0_gspca_dev, 1268u64)
+                let v25: u32 = Kernel.call_printk(Kernel.addr_str(), v24, v1_avg_lum, v2_desired_avg_lum, v20_steps)
+                continue(26, 23)
+            }
+            26 => {
+                let v27: bool = v20_steps.to_i32() > 0u32.to_i32()
+                if v27 { continue(28, 26) } else { continue(135, 26) }
+            }
+            28 => {
+                v29 = v1_avg_lum.to_i32() > v2_desired_avg_lum.to_i32()
+                continue(30, 28)
+            }
+            30 => {
+                let t31: u32 = match prev { 28 => v14, 94 => v96_gain, _ => 0 }
+                let t32: u32 = match prev { 28 => v17, 94 => v95_exposure, _ => 0 }
+                let t33: u32 = match prev { 28 => 0u32, 94 => v97_i, _ => 0 }
+                v31_gain = t31
+                v32_exposure = t32
+                v33_i = t33
+                if v29 { continue(34, 30) } else { continue(64, 30) }
+            }
+            34 => {
+                let v35: bool = v31_gain.to_i32() > v4_gain_knee.to_i32()
+                if v35 { continue(36, 34) } else { continue(38, 34) }
+            }
+            36 => {
+                v37_gain = v31_gain + 4294967295u32
+                continue(94, 36)
+            }
+            38 => {
+                let v39: bool = v32_exposure.to_i32() > v5_exposure_knee.to_i32()
+                if v39 { continue(40, 38) } else { continue(42, 38) }
+            }
+            40 => {
+                v41_exposure = v32_exposure + 4294967295u32
+                continue(94, 40)
+            }
+            42 => {
+                v43 = Kernel.op_sext_i64(v31_gain)
+                v44 = Kernel.read_ptr(v12)
+                let v45: u64 = Kernel.offset_i8(v44, 112u64)
+                let v46: u64 = Kernel.read_i64(v45)
+                let v47: bool = v46.to_i64() < v43.to_i64()
+                if v47 { continue(48, 42) } else { continue(50, 42) }
+            }
+            48 => {
+                v49_gain = v31_gain + 4294967295u32
+                continue(94, 48)
+            }
+            50 => {
+                let v51: u64 = Kernel.op_sext_i64(v32_exposure)
+                let v52: u64 = Kernel.read_ptr(v15)
+                let v53: u64 = Kernel.offset_i8(v52, 96u64)
+                let v54: u64 = Kernel.read_i64(v53)
+                let v55: bool = v54.to_i64() < v51.to_i64()
+                if v55 { continue(56, 50) } else { continue(58, 50) }
+            }
+            56 => {
+                v57_exposure = v32_exposure + 4294967295u32
+                continue(94, 56)
+            }
+            58 => {
+                let v59: u64 = Kernel.offset_i8(v44, 96u64)
+                let v60: u64 = Kernel.read_i64(v59)
+                let v61: bool = v60.to_i64() < v43.to_i64()
+                if v61 { continue(62, 58) } else { continue(99, 58) }
+            }
+            62 => {
+                v63_gain = v31_gain + 4294967295u32
+                continue(94, 62)
+            }
+            64 => {
+                v65 = Kernel.op_sext_i64(v31_gain)
+                v66 = Kernel.read_ptr(v12)
+                let v67: u64 = Kernel.offset_i8(v66, 112u64)
+                let v68: u64 = Kernel.read_i64(v67)
+                let v69: bool = v68.to_i64() > v65.to_i64()
+                if v69 { continue(70, 64) } else { continue(72, 64) }
+            }
+            70 => {
+                v71_gain = v31_gain + 1u32
+                continue(94, 70)
+            }
+            72 => {
+                let v73: bool = v32_exposure.to_i32() < v5_exposure_knee.to_i32()
+                if v73 { continue(74, 72) } else { continue(76, 72) }
+            }
+            74 => {
+                v75_exposure = v32_exposure + 1u32
+                continue(94, 74)
+            }
+            76 => {
+                let v77: bool = v31_gain.to_i32() < v4_gain_knee.to_i32()
+                if v77 { continue(78, 76) } else { continue(80, 76) }
+            }
+            78 => {
+                v79_gain = v31_gain + 1u32
+                continue(94, 78)
+            }
+            80 => {
+                let v81: u64 = Kernel.op_sext_i64(v32_exposure)
+                let v82: u64 = Kernel.read_ptr(v15)
+                let v83: u64 = Kernel.offset_i8(v82, 104u64)
+                let v84: u64 = Kernel.read_i64(v83)
+                let v85: bool = v84.to_i64() > v81.to_i64()
+                if v85 { continue(86, 80) } else { continue(88, 80) }
+            }
+            86 => {
+                v87_exposure = v32_exposure + 1u32
+                continue(94, 86)
+            }
+            88 => {
+                let v89: u64 = Kernel.offset_i8(v66, 104u64)
+                let v90: u64 = Kernel.read_i64(v89)
+                let v91: bool = v90.to_i64() > v65.to_i64()
+                if v91 { continue(92, 88) } else { continue(99, 88) }
+            }
+            92 => {
+                v93_gain = v31_gain + 1u32
+                continue(94, 92)
+            }
+            94 => {
+                let t95: u32 = match prev { 36 => v32_exposure, 40 => v41_exposure, 48 => v32_exposure, 56 => v57_exposure, 62 => v32_exposure, 70 => v32_exposure, 74 => v75_exposure, 78 => v32_exposure, 86 => v87_exposure, 92 => v32_exposure, _ => 0 }
+                let t96: u32 = match prev { 36 => v37_gain, 40 => v31_gain, 48 => v49_gain, 56 => v31_gain, 62 => v63_gain, 70 => v71_gain, 74 => v31_gain, 78 => v79_gain, 86 => v31_gain, 92 => v93_gain, _ => 0 }
+                v95_exposure = t95
+                v96_gain = t96
+                v97_i = v33_i + 1u32
+                let v98: bool = v97_i == v20_steps
+                if v98 { continue(99, 94) } else { continue(30, 94) }
+            }
+            99 => {
+                let t100: u32 = match prev { 94 => v95_exposure, 58 => v32_exposure, 88 => v32_exposure, _ => 0 }
+                let t101: u32 = match prev { 94 => v96_gain, 58 => v31_gain, 88 => v31_gain, _ => 0 }
+                v100 = t100
+                v101 = t101
+                let v102: bool = v101 == v14
+                if v102 { continue(113, 99) } else { continue(103, 99) }
+            }
+            103 => {
+                let v104: u64 = Kernel.read_ptr(v12)
+                let v105: u64 = Kernel.offset_i8(v104, 32u64)
+                let v106: u64 = Kernel.read_ptr(v105)
+                let v107: u64 = Kernel.offset_i8(v106, 24u64)
+                let v108: u64 = Kernel.read_ptr(v107)
+                Kernel.call_mutex_lock(v108)
+                let v109: u32 = Kernel.call_v4l2_ctrl_s_ctrl(v104, v101)
+                let v110: u64 = Kernel.read_ptr(v105)
+                let v111: u64 = Kernel.offset_i8(v110, 24u64)
+                let v112: u64 = Kernel.read_ptr(v111)
+                Kernel.call_mutex_unlock(v112)
+                continue(113, 103)
+            }
+            113 => {
+                let t114: u32 = match prev { 103 => 1u32, 99 => 0u32, _ => 0 }
+                v114_retval = t114
+                let v115: bool = v100 == v17
+                if v115 { continue(126, 113) } else { continue(116, 113) }
+            }
+            116 => {
+                let v117: u64 = Kernel.read_ptr(v15)
+                let v118: u64 = Kernel.offset_i8(v117, 32u64)
+                let v119: u64 = Kernel.read_ptr(v118)
+                let v120: u64 = Kernel.offset_i8(v119, 24u64)
+                let v121: u64 = Kernel.read_ptr(v120)
+                Kernel.call_mutex_lock(v121)
+                let v122: u32 = Kernel.call_v4l2_ctrl_s_ctrl(v117, v100)
+                let v123: u64 = Kernel.read_ptr(v118)
+                let v124: u64 = Kernel.offset_i8(v123, 24u64)
+                let v125: u64 = Kernel.read_ptr(v124)
+                Kernel.call_mutex_unlock(v125)
+                continue(126, 116)
+            }
+            126 => {
+                let t127: u32 = match prev { 116 => 1u32, 113 => v114_retval, _ => 0 }
+                v127_retval = t127
+                let v128: bool = v127_retval != 0u32
+                let v129: u32 = Kernel.read_i32(Kernel.addr_gspca_debug())
+                let v130: bool = v129.to_i32() > 3u32.to_i32()
+                let v131: bool = if v128 { v130 } else { false }
+                if v131 { continue(132, 126) } else { continue(135, 126) }
+            }
+            132 => {
+                let v133: u64 = Kernel.offset_i8(v0_gspca_dev, 1268u64)
+                let v134: u32 = Kernel.call_printk_2(Kernel.addr_str_4(), v133, v101, v100)
+                continue(135, 132)
+            }
+            135 => {
+                let t136: u32 = match prev { 6 => 0u32, 132 => 1u32, 126 => v127_retval, 26 => 0u32, _ => 0 }
+                let v136: u32 = t136
+                return v136
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_gspca_coarse_grained_expo_autogain(v0_gspca_dev: u64, v1_avg_lum: u32, v2_desired_avg_lum: u32, v3_deadzone: u32) -> u32 needs { Kernel } {
+    let v10: u64 = 0
+    let v12: u32 = 0
+    let v13: u64 = 0
+    let v15: u32 = 0
+    let v26: u32 = 0
+    let v28: u32 = 0
+    let v30_steps: u32 = 0
+    let v37_gain: u32 = 0
+    let v54: u64 = 0
+    let v55: u64 = 0
+    let v57: u64 = 0
+    let v62: u64 = 0
+    let v65_gain: u32 = 0
+    let v76_exposure: u32 = 0
+    let v85_exposure: u32 = 0
+    let v87: u32 = 0
+    let v88_exposure: u32 = 0
+    let v101_retval: u32 = 0
+    let v114_retval: u32 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                let v5: u64 = Kernel.offset_i8(v0_gspca_dev, 1672u64)
+                let v6: u64 = Kernel.read_ptr(v5)
+                let v7: u32 = Kernel.call_v4l2_ctrl_g_ctrl(v6)
+                let v8: bool = v7 == 0u32
+                if v8 { continue(122, 4) } else { continue(9, 4) }
+            }
+            9 => {
+                v10 = Kernel.offset_i8(v0_gspca_dev, 1688u64)
+                let v11: u64 = Kernel.read_ptr(v10)
+                v12 = Kernel.call_v4l2_ctrl_g_ctrl(v11)
+                v13 = Kernel.offset_i8(v0_gspca_dev, 1680u64)
+                let v14: u64 = Kernel.read_ptr(v13)
+                v15 = Kernel.call_v4l2_ctrl_g_ctrl(v14)
+                let v16: u64 = Kernel.read_ptr(v10)
+                let v17: u64 = Kernel.offset_i8(v16, 104u64)
+                let v18: u64 = Kernel.read_i64(v17)
+                let v19: u64 = Kernel.offset_i8(v16, 96u64)
+                let v20: u64 = Kernel.read_i64(v19)
+                let v21: u64 = v18 - v20
+                let v22: u32 = v21.to_u32()
+                let v23: u32 = Kernel.op_sdiv_i32(v22, 5u32)
+                let v24: u32 = v23 << 1u32
+                let v25: u32 = v20.to_u32()
+                v26 = v24 + v25
+                let v27: u32 = v23 << 2u32
+                v28 = v27 + v25
+                let v29: u32 = v2_desired_avg_lum - v1_avg_lum
+                v30_steps = Kernel.op_sdiv_i32(v29, v3_deadzone)
+                let v31: u32 = Kernel.read_i32(Kernel.addr_gspca_debug())
+                let v32: bool = v31.to_i32() > 3u32.to_i32()
+                if v32 { continue(33, 9) } else { continue(36, 9) }
+            }
+            33 => {
+                let v34: u64 = Kernel.offset_i8(v0_gspca_dev, 1268u64)
+                let v35: u32 = Kernel.call_printk(Kernel.addr_str(), v34, v1_avg_lum, v2_desired_avg_lum, v30_steps)
+                continue(36, 33)
+            }
+            36 => {
+                v37_gain = v30_steps + v12
+                let v38: bool = v37_gain.to_i32() > v28.to_i32()
+                if v38 { continue(39, 36) } else { continue(45, 36) }
+            }
+            39 => {
+                let v40: u64 = Kernel.op_sext_i64(v15)
+                let v41: u64 = Kernel.read_ptr(v13)
+                let v42: u64 = Kernel.offset_i8(v41, 104u64)
+                let v43: u64 = Kernel.read_i64(v42)
+                let v44: bool = v43.to_i64() > v40.to_i64()
+                if v44 { continue(77, 39) } else { continue(45, 39) }
+            }
+            45 => {
+                let v46: bool = v37_gain.to_i32() < v26.to_i32()
+                if v46 { continue(47, 45) } else { continue(53, 45) }
+            }
+            47 => {
+                let v48: u64 = Kernel.op_sext_i64(v15)
+                let v49: u64 = Kernel.read_ptr(v13)
+                let v50: u64 = Kernel.offset_i8(v49, 96u64)
+                let v51: u64 = Kernel.read_i64(v50)
+                let v52: bool = v51.to_i64() < v48.to_i64()
+                if v52 { continue(68, 47) } else { continue(53, 47) }
+            }
+            53 => {
+                v54 = Kernel.op_sext_i64(v37_gain)
+                v55 = Kernel.read_ptr(v10)
+                let v56: u64 = Kernel.offset_i8(v55, 104u64)
+                v57 = Kernel.read_i64(v56)
+                let v58: bool = v57.to_i64() < v54.to_i64()
+                if v58 { continue(63, 53) } else { continue(59, 53) }
+            }
+            59 => {
+                let v60: u64 = Kernel.offset_i8(v55, 96u64)
+                let v61: u64 = Kernel.read_i64(v60)
+                v62 = Kernel.call_llvm_smax_i64(v61, v54)
+                continue(63, 59)
+            }
+            63 => {
+                let t64: u64 = match prev { 59 => v62, 53 => v57, _ => 0 }
+                let v64: u64 = t64
+                v65_gain = v64.to_u32()
+                let v66: u64 = Kernel.offset_i8(v0_gspca_dev, 1700u64)
+                Kernel.write_i32(0u32, v66)
+                let v67: u64 = Kernel.offset_i8(v0_gspca_dev, 1696u64)
+                Kernel.write_i32_2(0u32, v67)
+                continue(86, 63)
+            }
+            68 => {
+                let v69: u64 = Kernel.offset_i8(v0_gspca_dev, 1700u64)
+                let v70: u32 = Kernel.read_i32(v69)
+                let v71: u32 = v70 + 1u32
+                Kernel.write_i32(v71, v69)
+                let v72: u64 = Kernel.offset_i8(v0_gspca_dev, 1696u64)
+                Kernel.write_i32_2(0u32, v72)
+                let v73: bool = v71.to_i32() > 3u32.to_i32()
+                if v73 { continue(74, 68) } else { continue(86, 68) }
+            }
+            74 => {
+                let v75: u64 = Kernel.offset_i8(v0_gspca_dev, 1700u64)
+                v76_exposure = v15 + 4294967295u32
+                Kernel.write_i32(0u32, v75)
+                continue(86, 74)
+            }
+            77 => {
+                let v78: u64 = Kernel.offset_i8(v0_gspca_dev, 1696u64)
+                let v79: u32 = Kernel.read_i32_2(v78)
+                let v80: u32 = v79 + 1u32
+                Kernel.write_i32_2(v80, v78)
+                let v81: u64 = Kernel.offset_i8(v0_gspca_dev, 1700u64)
+                Kernel.write_i32(0u32, v81)
+                let v82: bool = v80.to_i32() > 3u32.to_i32()
+                if v82 { continue(83, 77) } else { continue(86, 77) }
+            }
+            83 => {
+                let v84: u64 = Kernel.offset_i8(v0_gspca_dev, 1696u64)
+                v85_exposure = v15 + 1u32
+                Kernel.write_i32_2(0u32, v84)
+                continue(86, 83)
+            }
+            86 => {
+                let t87: u32 = match prev { 74 => v26, 83 => v28, 77 => v28, 63 => v65_gain, 68 => v26, _ => 0 }
+                let t88: u32 = match prev { 74 => v76_exposure, 83 => v85_exposure, 77 => v15, 63 => v15, 68 => v15, _ => 0 }
+                v87 = t87
+                v88_exposure = t88
+                let v89: bool = v87 == v12
+                if v89 { continue(100, 86) } else { continue(90, 86) }
+            }
+            90 => {
+                let v91: u64 = Kernel.read_ptr(v10)
+                let v92: u64 = Kernel.offset_i8(v91, 32u64)
+                let v93: u64 = Kernel.read_ptr(v92)
+                let v94: u64 = Kernel.offset_i8(v93, 24u64)
+                let v95: u64 = Kernel.read_ptr(v94)
+                Kernel.call_mutex_lock(v95)
+                let v96: u32 = Kernel.call_v4l2_ctrl_s_ctrl(v91, v87)
+                let v97: u64 = Kernel.read_ptr(v92)
+                let v98: u64 = Kernel.offset_i8(v97, 24u64)
+                let v99: u64 = Kernel.read_ptr(v98)
+                Kernel.call_mutex_unlock(v99)
+                continue(100, 90)
+            }
+            100 => {
+                let t101: u32 = match prev { 90 => 1u32, 86 => 0u32, _ => 0 }
+                v101_retval = t101
+                let v102: bool = v88_exposure == v15
+                if v102 { continue(113, 100) } else { continue(103, 100) }
+            }
+            103 => {
+                let v104: u64 = Kernel.read_ptr(v13)
+                let v105: u64 = Kernel.offset_i8(v104, 32u64)
+                let v106: u64 = Kernel.read_ptr(v105)
+                let v107: u64 = Kernel.offset_i8(v106, 24u64)
+                let v108: u64 = Kernel.read_ptr(v107)
+                Kernel.call_mutex_lock(v108)
+                let v109: u32 = Kernel.call_v4l2_ctrl_s_ctrl(v104, v88_exposure)
+                let v110: u64 = Kernel.read_ptr(v105)
+                let v111: u64 = Kernel.offset_i8(v110, 24u64)
+                let v112: u64 = Kernel.read_ptr(v111)
+                Kernel.call_mutex_unlock(v112)
+                continue(113, 103)
+            }
+            113 => {
+                let t114: u32 = match prev { 103 => 1u32, 100 => v101_retval, _ => 0 }
+                v114_retval = t114
+                let v115: bool = v114_retval != 0u32
+                let v116: u32 = Kernel.read_i32(Kernel.addr_gspca_debug())
+                let v117: bool = v116.to_i32() > 3u32.to_i32()
+                let v118: bool = if v115 { v117 } else { false }
+                if v118 { continue(119, 113) } else { continue(122, 113) }
+            }
+            119 => {
+                let v120: u64 = Kernel.offset_i8(v0_gspca_dev, 1268u64)
+                let v121: u32 = Kernel.call_printk_2(Kernel.addr_str_4(), v120, v87, v88_exposure)
+                continue(122, 119)
+            }
+            122 => {
+                let t123: u32 = match prev { 4 => 0u32, 119 => 1u32, 113 => v114_retval, _ => 0 }
+                let v123: u32 = t123
+                return v123
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

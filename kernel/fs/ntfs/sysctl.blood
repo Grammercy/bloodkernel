@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Code for sysctl handling in NTFS Linux kernel driver.
+//
+// Copyright (C) 1997 Martin von Löwis, Régis Duchesne
+// Copyright (c) 2002-2005 Anton Altaparmakov
+// fs/ntfs/sysctl.c
+
+namespace unit_22b35ad2beb963ce
+
+extern service Kernel {
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn addr_ntfs_sysctls() -> u64 = "bk_addr_ntfs_sysctls"
+    fn call_register_sysctl_sz(a0: u64, a1: u64, a2: u64) -> u64 = "bk_call_register_sysctl_sz"
+    fn addr_sysctls_root_table() -> u64 = "bk_addr_sysctls_root_table"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn const_null() -> u64 = "bk_const_null"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn call_unregister_sysctl_table(a0: u64) = "bk_call_unregister_sysctl_table"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_str: str = "fs/ntfs\x00"
+pub const init_sysctls_root_table: u64 = 0
+pub const init_str_1: str = "ntfs-debug\x00"
+pub const init_ntfs_sysctls: (str, str, u32, u16, Fill, str, u64, u64, u64) = (".str.1", "debug_msgs", 4, 420, Fill.zero, "proc_dointvec", 0, 0, 0)
+
+@overflow(wrap)
+pub fn k_ntfs_sysctl(v0_add: u32) -> u32 needs { Kernel } {
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: bool = v0_add == 0u32
+                if v2 { continue(6, 1) } else { continue(3, 1) }
+            }
+            3 => {
+                let v4: u64 = Kernel.call_register_sysctl_sz(Kernel.addr_str(), Kernel.addr_ntfs_sysctls(), 1u64)
+                Kernel.write_ptr(v4, Kernel.addr_sysctls_root_table())
+                let v5: bool = v4 == Kernel.const_null()
+                if v5 { continue(9, 3) } else { continue(8, 3) }
+            }
+            6 => {
+                let v7: u64 = Kernel.read_ptr(Kernel.addr_sysctls_root_table())
+                Kernel.call_unregister_sysctl_table(v7)
+                Kernel.write_ptr(Kernel.const_null(), Kernel.addr_sysctls_root_table())
+                continue(8, 6)
+            }
+            8 => {
+                continue(9, 8)
+            }
+            9 => {
+                let t10: u32 = match prev { 8 => 0u32, 3 => 4294967284u32, _ => 0 }
+                let v10: u32 = t10
+                return v10
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

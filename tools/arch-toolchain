@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+cache=${KERNEL_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/bloodkernel}/arch-tools
+mkdir -p "$cache" build
+cache=$(realpath "$cache")
+manifest=profiles/arch-tools.tsv
+dest=${BK_ARCH_TOOLS:-$cache/release-23}
+id=$(sha256sum "$manifest" |cut -d' ' -f1)
+if [[ ! -e "$dest" ]]; then
+    temp=$(mktemp -d "$cache/.install.XXXXXXXX")
+    trap 'rm -rf "$temp"' EXIT
+    gpg --batch --yes --dearmor -o "$temp/keys.gpg" /usr/share/keyrings/archlinux.gpg
+    mkdir "$temp/root"
+    while IFS=$'\t' read -r name archive sha fingerprint; do
+        for file in "$archive.sig" "$archive"; do
+            if [[ ! -s "$cache/$file" ]]; then
+                curl -fsSL --retry 3 "https://archive.archlinux.org/packages/${name:0:1}/$name/$file" -o "$temp/$file"
+                mv "$temp/$file" "$cache/$file"
+            fi
+        done
+        echo "$sha  $cache/$archive" |sha256sum -c -
+        gpgv --keyring "$temp/keys.gpg" --status-fd=1 "$cache/$archive.sig" "$cache/$archive" |grep -F "VALIDSIG $fingerprint "
+        bsdtar -xf "$cache/$archive" --no-same-owner -C "$temp/root" usr
+    done <"$manifest"
+    echo "$id" >"$temp/root/.bloodkernel-version"
+    mv -T "$temp/root" "$dest"
+fi
+grep -qFx "$id" "$dest/.bloodkernel-version"
+export BK_ARCH_TOOLS="$dest"
+tools/arch-bin/rustc -vV |grep -F 'rustc 1.101.0 (4fe83d837 2026-12-22) (Arch Linux rust 1:1.101.0-1)'
+tools/arch-bin/bindgen --version |grep -Fx 'bindgen 0.73.2'
+tools/arch-bin/llvm-config-23 --version |grep -Fx '23.1.7'
+tools/arch-bin/pahole --version |grep -Fx 'v1.32'
+tools/arch-bin/objcopy --version |grep -Fx 'GNU objcopy (GNU Binutils) 2.47'
+if [[ "${1:-}" = --enable ]]; then
+    echo "$id" >build/arch-rust
+fi

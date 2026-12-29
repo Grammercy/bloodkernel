@@ -1,0 +1,113 @@
+// fs/nls/nls_utf8.c
+
+namespace unit_ddf6dc7ffcaa1bab
+
+extern service Kernel {
+    fn addr_identity() -> u64 = "bk_addr_identity"
+    fn offset_256_x_i8(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_256_x_i8"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+    fn addr_table() -> u64 = "bk_addr_table"
+    fn addr_this_module() -> u64 = "bk_addr_this_module"
+    fn call_register_nls(a0: u64, a1: u64) -> u32 = "bk_call_register_nls"
+    fn call_unregister_nls(a0: u64) -> u32 = "bk_call_unregister_nls"
+    fn call_utf32_to_utf8(a0: u32, a1: u64, a2: u32) -> u32 = "bk_call_utf32_to_utf8"
+    fn stack_i32(a0: u32) -> u64 = "bk_stack_i32"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn call_utf8_to_utf32(a0: u64, a1: u32, a2: u64) -> u32 = "bk_call_utf8_to_utf32"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn write_i16(a0: u16, a1: u64) = "bk_write_i16"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_unique_id_addressable_init_module_339: str = "init_module"
+pub const init_unique_id_addressable_cleanup_module_340: str = "cleanup_module"
+pub const init_unique_id_modinfo_341: str = "description=NLS UTF-8\x00"
+pub const init_unique_id_modinfo_342: str = "license=Dual BSD/GPL\x00"
+pub const init_identity: Fill = Fill.zero
+pub const init_table: (str, u64, str, str, str, str, u64, u64) = (".str", 0, "uni2char", "char2uni", "identity", "identity", 0, 0)
+pub const init_str: str = "utf8\x00"
+
+@overflow(wrap)
+pub fn k_init_module() -> u32 needs { Kernel } {
+    let v5_i: u64 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                continue(1, 0)
+            }
+            1 => {
+                let t2: u64 = match prev { 0 => 0u64, 1 => v5_i, _ => 0 }
+                let v2_i: u64 = t2
+                let v3: u8 = v2_i.to_u8()
+                let v4: u64 = Kernel.offset_256_x_i8(Kernel.addr_identity(), 0u64, v2_i)
+                Kernel.write_i8(v3, v4)
+                v5_i = v2_i + 1u64
+                let v6: bool = v5_i == 256u64
+                if v6 { continue(7, 1) } else { continue(1, 1) }
+            }
+            7 => {
+                let v8: u32 = Kernel.call_register_nls(Kernel.addr_table(), Kernel.addr_this_module())
+                return v8
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_cleanup_module() needs { Kernel } {
+    let v1: u32 = Kernel.call_unregister_nls(Kernel.addr_table())
+    return
+}
+
+@overflow(wrap)
+pub fn k_uni2char(v0_uni: u16, v1_out: u64, v2_boundlen: u32) -> u32 needs { Kernel } {
+    let v7_n: u32 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                let v4: bool = v2_boundlen.to_i32() < 1u32.to_i32()
+                if v4 { continue(10, 3) } else { continue(5, 3) }
+            }
+            5 => {
+                let v6: u32 = v0_uni.to_u32()
+                v7_n = Kernel.call_utf32_to_utf8(v6, v1_out, v2_boundlen)
+                let v8: bool = v7_n.to_i32() < 0u32.to_i32()
+                if v8 { continue(9, 5) } else { continue(10, 5) }
+            }
+            9 => {
+                Kernel.write_i8(63u8, v1_out)
+                continue(10, 9)
+            }
+            10 => {
+                let t11: u32 = match prev { 9 => 4294967274u32, 3 => 4294967260u32, 5 => v7_n, _ => 0 }
+                let v11: u32 = t11
+                return v11
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_char2uni(v0_rawstring: u64, v1_boundlen: u32, v2_uni: u64) -> u32 needs { Kernel } {
+    let v4: u64 = Kernel.stack_i32(1u32)
+    Kernel.call_llvm_lifetime_start_p0(4u64, v4)
+    Kernel.write_i32(0u32, v4)
+    let v5_n: u32 = Kernel.call_utf8_to_utf32(v0_rawstring, v1_boundlen, v4)
+    let v6: bool = v5_n.to_i32() < 0u32.to_i32()
+    let v7: u32 = Kernel.read_i32(v4)
+    let v8: bool = v7 > 65535u32
+    let v9: bool = if v6 { true } else { v8 }
+    let v10: u16 = v7.to_u16()
+    let v11: u16 = if v9 { 63u16 } else { v10 }
+    let v12: u32 = if v9 { 4294967274u32 } else { v5_n }
+    Kernel.write_i16(v11, v2_uni)
+    Kernel.call_llvm_lifetime_end_p0(4u64, v4)
+    return v12
+}
+

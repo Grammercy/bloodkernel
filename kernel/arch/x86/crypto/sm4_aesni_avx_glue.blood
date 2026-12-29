@@ -1,0 +1,926 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// SM4 Cipher Algorithm, AES-NI/AVX optimized.
+// as specified in
+// https://tools.ietf.org/id/draft-ribose-cfrg-sm4-10.html
+//
+// Copyright (c) 2021, Alibaba Group.
+// Copyright (c) 2021 Tianjia Zhang <tianjia.zhang@linux.alibaba.com>
+// arch/x86/crypto/sm4_aesni_avx_glue.c
+
+namespace unit_f1d9973321655460
+
+extern service Kernel {
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn call_ecb_do_crypt(a0: u64, a1: u64) -> u32 = "bk_call_ecb_do_crypt"
+    fn stack_struct_skcipher_walk(a0: u32) -> u64 = "bk_stack_struct_skcipher_walk"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn call_llvm_memset_p0_i64(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64"
+    fn call_skcipher_walk_virt(a0: u64, a1: u64, a2: bool) -> u32 = "bk_call_skcipher_walk_virt"
+    fn offset_i8_2(a0: u64, a1: u64) -> u64 = "bk_offset_i8_2"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn call_kernel_fpu_begin_mask(a0: u32) = "bk_call_kernel_fpu_begin_mask"
+    fn call_sm4_aesni_avx_crypt8(a0: u64, a1: u64, a2: u64, a3: u32) = "bk_call_sm4_aesni_avx_crypt8"
+    fn call_llvm_umin_i32(a0: u32, a1: u32) -> u32 = "bk_call_llvm_umin_i32"
+    fn call_sm4_aesni_avx_crypt4(a0: u64, a1: u64, a2: u64, a3: u32) = "bk_call_sm4_aesni_avx_crypt4"
+    fn call_kernel_fpu_end() = "bk_call_kernel_fpu_end"
+    fn call_skcipher_walk_done(a0: u64, a1: u32) -> u32 = "bk_call_skcipher_walk_done"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn write_i64(a0: u64, a1: u64) = "bk_write_i64"
+    fn call_sm4_crypt_block(a0: u64, a1: u64, a2: u64) = "bk_call_sm4_crypt_block"
+    fn call_llvm_memcpy_p0_p0_i64(a0: u64, a1: u64, a2: u64, a3: bool) = "bk_call_llvm_memcpy_p0_p0_i64"
+    fn stack_128_x_i8(a0: u32) -> u64 = "bk_stack_128_x_i8"
+    fn stack_16_x_i8(a0: u32) -> u64 = "bk_stack_16_x_i8"
+    fn call_indirect(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) = "bk_call_indirect"
+    fn call_llvm_memset_p0_i64_2(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64_2"
+    fn call_llvm_lifetime_start_p0_2(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0_2"
+    fn call_llvm_memset_p0_i64_3(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64_3"
+    fn call_sm4_aesni_avx_crypt8_2(a0: u64, a1: u64, a2: u64, a3: u32) = "bk_call_sm4_aesni_avx_crypt8_2"
+    fn call_llvm_memcpy_p0_p0_i64_2(a0: u64, a1: u64, a2: u64, a3: bool) = "bk_call_llvm_memcpy_p0_p0_i64_2"
+    fn offset_128_x_i8(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_128_x_i8"
+    fn read_i64_2(a0: u64) -> u64 = "bk_read_i64_2"
+    fn read_i64_3(a0: u64) -> u64 = "bk_read_i64_3"
+    fn call_llvm_memcpy_p0_p0_i64_3(a0: u64, a1: u64, a2: u64, a3: bool) = "bk_call_llvm_memcpy_p0_p0_i64_3"
+    fn call_llvm_lifetime_end_p0_2(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0_2"
+    fn call_llvm_memcpy_p0_p0_i64_4(a0: u64, a1: u64, a2: u64, a3: bool) = "bk_call_llvm_memcpy_p0_p0_i64_4"
+    fn call_crypto_inc(a0: u64, a1: u32) = "bk_call_crypto_inc"
+    fn call_sm4_aesni_avx_crypt8_3(a0: u64, a1: u64, a2: u64, a3: u32) = "bk_call_sm4_aesni_avx_crypt8_3"
+    fn call_crypto_xor(a0: u64, a1: u64, a2: u64, a3: u32) = "bk_call_crypto_xor"
+    fn read_i32_2(a0: u64) -> u32 = "bk_read_i32_2"
+    fn call_sm4_crypt_block_2(a0: u64, a1: u64, a2: u64) = "bk_call_sm4_crypt_block_2"
+    fn stack_ptr(a0: u32) -> u64 = "bk_stack_ptr"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_boot_c() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_boot_c"
+    fn read_volatile_i64(a0: u64) -> u64 = "bk_read_volatile_i64"
+    fn addr_str_7() -> u64 = "bk_addr_str_7"
+    fn call_printk(a0: u64) -> u32 = "bk_call_printk"
+    fn const_null() -> u64 = "bk_const_null"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn call_cpu_has_xfeatures(a0: u64, a1: u64) -> u32 = "bk_call_cpu_has_xfeatures"
+    fn addr_str_10() -> u64 = "bk_addr_str_10"
+    fn call_printk_2(a0: u64, a1: u64) -> u32 = "bk_call_printk_2"
+    fn addr_sm4_aesni_avx_skciphers() -> u64 = "bk_addr_sm4_aesni_avx_skciphers"
+    fn call_crypto_register_skciphers(a0: u64, a1: u32) -> u32 = "bk_call_crypto_register_skciphers"
+    fn call_crypto_unregister_skciphers(a0: u64, a1: u32) = "bk_call_crypto_unregister_skciphers"
+    fn call_sm4_expandkey(a0: u64, a1: u64, a2: u32) -> u32 = "bk_call_sm4_expandkey"
+    fn addr_sm4_aesni_avx_cbc_dec_blk8() -> u64 = "bk_addr_sm4_aesni_avx_cbc_dec_blk8"
+    fn call_sm4_avx_cbc_decrypt(a0: u64, a1: u32, a2: u64) -> u32 = "bk_call_sm4_avx_cbc_decrypt"
+    fn addr_sm4_aesni_avx_ctr_enc_blk8() -> u64 = "bk_addr_sm4_aesni_avx_ctr_enc_blk8"
+    fn call_sm4_avx_ctr_crypt(a0: u64, a1: u32, a2: u64) -> u32 = "bk_call_sm4_avx_ctr_crypt"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const module_asm_0: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_sm4_avx_ecb_encrypt: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad sm4_avx_ecb_encrypt ; .previous"
+pub const module_asm_1: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_sm4_avx_ecb_decrypt: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad sm4_avx_ecb_decrypt ; .previous"
+pub const module_asm_2: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_sm4_cbc_encrypt: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad sm4_cbc_encrypt ; .previous"
+pub const module_asm_3: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_sm4_avx_cbc_decrypt: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad sm4_avx_cbc_decrypt ; .previous"
+pub const module_asm_4: str = ".section \x22.export_symbol\x22,\x22a\x22 ; __export_symbol_sm4_avx_ctr_crypt: ; .asciz \x22GPL\x22 ; .ascii \x22\x22 \x22\x5C0\x22 ; .balign 8 ; .quad sm4_avx_ctr_crypt ; .previous"
+pub const init_unique_id_addressable_sm4_avx_ecb_encrypt_342: str = "sm4_avx_ecb_encrypt"
+pub const init_unique_id_addressable_sm4_avx_ecb_decrypt_343: str = "sm4_avx_ecb_decrypt"
+pub const init_str_2: str = "arch/x86/crypto/sm4_aesni_avx_glue.c\x00"
+pub const init_unique_id_addressable_sm4_cbc_encrypt_344: str = "sm4_cbc_encrypt"
+pub const init_unique_id_addressable_sm4_avx_cbc_decrypt_348: str = "sm4_avx_cbc_decrypt"
+pub const init_unique_id_addressable_sm4_avx_ctr_crypt_352: str = "sm4_avx_ctr_crypt"
+pub const init_unique_id_addressable_init_module_353: str = "init_module"
+pub const init_unique_id_addressable_cleanup_module_354: str = "cleanup_module"
+pub const init_unique_id_modinfo_355: str = "license=GPL v2\x00"
+pub const init_unique_id_modinfo_356: str = "author=Tianjia Zhang <tianjia.zhang@linux.alibaba.com>\x00"
+pub const init_unique_id_modinfo_357: str = "description=SM4 Cipher Algorithm\x2C AES-NI/AVX optimized\x00"
+pub const init_unique_id_modinfo_358: str = "alias=sm4\x00"
+pub const init_unique_id_modinfo_359: str = "alias=crypto-sm4\x00"
+pub const init_unique_id_modinfo_360: str = "alias=sm4-aesni-avx\x00"
+pub const init_unique_id_modinfo_361: str = "alias=crypto-sm4-aesni-avx\x00"
+pub const init_sm4_init_entry: (str, str, str, u32, u64, u64) = (".str.7", ".str.8", ".str.2", 322, 0, 0)
+pub const init_str_7: str = "\x016AVX or AES-NI instructions are not detected.\x0A\x00"
+pub const init_str_8: str = "sm4_init\x00"
+pub const init_sm4_init_entry_ptr: str = "sm4_init._entry"
+pub const init_sm4_init_entry_9: (str, str, str, u32, u64, u64) = (".str.10", ".str.8", ".str.2", 328, 0, 0)
+pub const init_str_10: str = "\x016CPU feature '%s' is not supported.\x0A\x00"
+pub const init_sm4_init_entry_ptr_11: str = "sm4_init._entry.9"
+pub fn init_sm4_aesni_avx_skciphers() -> (str, str, str, u64, u64, u64, u64, u32, Fill, u32, u32, u32, u32, u32, Fill, Fill, Fill, u32, u32, u32, u32, u32, u32, Fill, str, str, Fill, u64, Fill, u64, u64, u64) { ("sm4_skcipher_setkey", "sm4_avx_ecb_encrypt", "sm4_avx_ecb_decrypt", 0, 0, 0, 0, 128, Fill.zero, 16, 16, 0, 0, 0, Fill.zero, Fill.zero, Fill.zero, 0, 16, 256, 0, 0, 400, Fill.zero, "ecb(sm4)\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", "ecb-sm4-aesni-avx\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, 0, Fill.zero, 0, 0, 0) }
+pub fn init_sm4_aesni_avx_skciphers_at_32() -> (str, str, str, str, u64, u64, u64, u64, u32, Fill, u32, u32, u32, u32, u32, Fill, Fill, Fill, u32, u32, u32, u32, u32, u32, Fill, str, str, Fill, u64, Fill, u64, u64) { ("__this_module", "sm4_skcipher_setkey", "sm4_cbc_encrypt", "cbc_decrypt", 0, 0, 0, 0, 128, Fill.zero, 16, 16, 16, 0, 0, Fill.zero, Fill.zero, Fill.zero, 0, 16, 256, 0, 0, 400, Fill.zero, "cbc(sm4)\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", "cbc-sm4-aesni-avx\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, 0, Fill.zero, 0, 0) }
+pub fn init_sm4_aesni_avx_skciphers_at_64() -> (u64, str, str, str, str, u64, u64, u64, u64, u32, Fill, u32, u32, u32, u32, u32, Fill, Fill, Fill, u32, u32, u32, u32, u32, u32, Fill, str, str, Fill, u64, Fill, u64) { (0, "__this_module", "sm4_skcipher_setkey", "ctr_crypt", "ctr_crypt", 0, 0, 0, 0, 128, Fill.zero, 16, 16, 16, 16, 0, Fill.zero, Fill.zero, Fill.zero, 0, 1, 256, 0, 0, 400, Fill.zero, "ctr(sm4)\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", "ctr-sm4-aesni-avx\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00", Fill.zero, 0, Fill.zero, 0) }
+pub fn init_sm4_aesni_avx_skciphers_at_96() -> (u64, u64, str) { (0, 0, "__this_module") }
+
+@overflow(wrap)
+pub fn k_sm4_avx_ecb_encrypt(v0_req: u64) -> u32 needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_req, 64u64)
+    let v3: u64 = Kernel.read_ptr(v2)
+    let v4_ctx: u64 = Kernel.offset_i8(v3, 32u64)
+    let v5: u32 = Kernel.call_ecb_do_crypt(v0_req, v4_ctx)
+    return v5
+}
+
+@overflow(wrap)
+pub fn k_ecb_do_crypt(v0_req: u64, v1_rkey: u64) -> u32 needs { Kernel } {
+    let v3: u64 = 0
+    let v4_err: u32 = 0
+    let v5: u64 = 0
+    let v6: u32 = 0
+    let v9: u64 = 0
+    let v11_nbytes: u32 = 0
+    let v12_src: u64 = 0
+    let v13_dst: u64 = 0
+    let v16_dst: u64 = 0
+    let v17_src: u64 = 0
+    let v18_nbytes: u32 = 0
+    let v24_dst: u64 = 0
+    let v25_src: u64 = 0
+    let v26_nbytes: u32 = 0
+    let v36_dst: u64 = 0
+    let v37_src: u64 = 0
+    let v38_nbytes: u32 = 0
+    let v42_err: u32 = 0
+    let v43_nbytes: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = Kernel.stack_struct_skcipher_walk(1u32)
+                Kernel.call_llvm_lifetime_start_p0(112u64, v3)
+                Kernel.call_llvm_memset_p0_i64(v3, 0u8, 112u64, false)
+                v4_err = Kernel.call_skcipher_walk_virt(v3, v0_req, false)
+                v5 = Kernel.offset_i8_2(v3, 48u64)
+                v6 = Kernel.read_i32(v5)
+                let v7: bool = v6 == 0u32
+                if v7 { continue(45, 2) } else { continue(8, 2) }
+            }
+            8 => {
+                v9 = Kernel.offset_i8_2(v3, 24u64)
+                continue(10, 8)
+            }
+            10 => {
+                let t11: u32 = match prev { 8 => v6, 40 => v43_nbytes, _ => 0 }
+                v11_nbytes = t11
+                v12_src = Kernel.read_ptr(v3)
+                v13_dst = Kernel.read_ptr(v9)
+                Kernel.call_kernel_fpu_begin_mask(2u32)
+                let v14: bool = v11_nbytes > 127u32
+                if v14 { continue(20, 10) } else { continue(15, 10) }
+            }
+            15 => {
+                let t16: u64 = match prev { 10 => v13_dst, 20 => v24_dst, _ => 0 }
+                let t17: u64 = match prev { 10 => v12_src, 20 => v25_src, _ => 0 }
+                let t18: u32 = match prev { 10 => v11_nbytes, 20 => v26_nbytes, _ => 0 }
+                v16_dst = t16
+                v17_src = t17
+                v18_nbytes = t18
+                let v19: bool = v18_nbytes > 15u32
+                if v19 { continue(28, 15) } else { continue(40, 15) }
+            }
+            20 => {
+                let t21: u32 = match prev { 20 => v26_nbytes, 10 => v11_nbytes, _ => 0 }
+                let t22: u64 = match prev { 20 => v25_src, 10 => v12_src, _ => 0 }
+                let t23: u64 = match prev { 20 => v24_dst, 10 => v13_dst, _ => 0 }
+                let v21_nbytes: u32 = t21
+                let v22_src: u64 = t22
+                let v23_dst: u64 = t23
+                Kernel.call_sm4_aesni_avx_crypt8(v1_rkey, v23_dst, v22_src, 8u32)
+                v24_dst = Kernel.offset_i8(v23_dst, 128u64)
+                v25_src = Kernel.offset_i8(v22_src, 128u64)
+                v26_nbytes = v21_nbytes + 4294967168u32
+                let v27: bool = v26_nbytes > 127u32
+                if v27 { continue(20, 20) } else { continue(15, 20) }
+            }
+            28 => {
+                let t29: u32 = match prev { 28 => v38_nbytes, 15 => v18_nbytes, _ => 0 }
+                let t30: u64 = match prev { 28 => v37_src, 15 => v17_src, _ => 0 }
+                let t31: u64 = match prev { 28 => v36_dst, 15 => v16_dst, _ => 0 }
+                let v29_nbytes: u32 = t29
+                let v30_src: u64 = t30
+                let v31_dst: u64 = t31
+                let v32_unique_id_x_339: u32 = v29_nbytes >> 4u32
+                let v33_nblocks: u32 = Kernel.call_llvm_umin_i32(v32_unique_id_x_339, 4u32)
+                Kernel.call_sm4_aesni_avx_crypt4(v1_rkey, v31_dst, v30_src, v33_nblocks)
+                let v34: u32 = v33_nblocks << 4u32
+                let v35: u64 = v34.to_u64()
+                v36_dst = Kernel.offset_i8(v31_dst, v35)
+                v37_src = Kernel.offset_i8(v30_src, v35)
+                v38_nbytes = v29_nbytes - v34
+                let v39: bool = v38_nbytes > 15u32
+                if v39 { continue(28, 28) } else { continue(40, 28) }
+            }
+            40 => {
+                let t41: u32 = match prev { 15 => v18_nbytes, 28 => v38_nbytes, _ => 0 }
+                let v41: u32 = t41
+                Kernel.call_kernel_fpu_end()
+                v42_err = Kernel.call_skcipher_walk_done(v3, v41)
+                v43_nbytes = Kernel.read_i32(v5)
+                let v44: bool = v43_nbytes == 0u32
+                if v44 { continue(45, 40) } else { continue(10, 40) }
+            }
+            45 => {
+                let t46: u32 = match prev { 2 => v4_err, 40 => v42_err, _ => 0 }
+                let v46: u32 = t46
+                Kernel.call_llvm_lifetime_end_p0(112u64, v3)
+                return v46
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_sm4_avx_ecb_decrypt(v0_req: u64) -> u32 needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_req, 64u64)
+    let v3: u64 = Kernel.read_ptr(v2)
+    let v4: u64 = Kernel.offset_i8(v3, 160u64)
+    let v5: u32 = Kernel.call_ecb_do_crypt(v0_req, v4)
+    return v5
+}
+
+@overflow(wrap)
+pub fn k_sm4_cbc_encrypt(v0_req: u64) -> u32 needs { Kernel } {
+    let v2: u64 = 0
+    let v5_ctx: u64 = 0
+    let v6_err: u32 = 0
+    let v7: u64 = 0
+    let v8: u32 = 0
+    let v11: u64 = 0
+    let v12: u64 = 0
+    let v14_nbytes: u32 = 0
+    let v17_iv: u64 = 0
+    let v18_dst: u64 = 0
+    let v19_src: u64 = 0
+    let v24: u64 = 0
+    let v34_src: u64 = 0
+    let v35_dst: u64 = 0
+    let v36_nbytes: u32 = 0
+    let v45_err: u32 = 0
+    let v46_nbytes: u32 = 0
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                v2 = Kernel.stack_struct_skcipher_walk(1u32)
+                let v3: u64 = Kernel.offset_i8(v0_req, 64u64)
+                let v4: u64 = Kernel.read_ptr(v3)
+                v5_ctx = Kernel.offset_i8(v4, 32u64)
+                Kernel.call_llvm_lifetime_start_p0(112u64, v2)
+                Kernel.call_llvm_memset_p0_i64(v2, 0u8, 112u64, false)
+                v6_err = Kernel.call_skcipher_walk_virt(v2, v0_req, false)
+                v7 = Kernel.offset_i8_2(v2, 48u64)
+                v8 = Kernel.read_i32(v7)
+                let v9: bool = v8 == 0u32
+                if v9 { continue(48, 1) } else { continue(10, 1) }
+            }
+            10 => {
+                v11 = Kernel.offset_i8_2(v2, 80u64)
+                v12 = Kernel.offset_i8_2(v2, 24u64)
+                continue(13, 10)
+            }
+            13 => {
+                let t14: u32 = match prev { 10 => v8, 43 => v46_nbytes, _ => 0 }
+                v14_nbytes = t14
+                let v15: bool = v14_nbytes > 15u32
+                if v15 { continue(16, 13) } else { continue(43, 13) }
+            }
+            16 => {
+                v17_iv = Kernel.read_ptr(v11)
+                v18_dst = Kernel.read_ptr(v12)
+                v19_src = Kernel.read_ptr(v2)
+                continue(20, 16)
+            }
+            20 => {
+                let t21: u32 = match prev { 20 => v36_nbytes, 16 => v14_nbytes, _ => 0 }
+                let t22: u64 = match prev { 20 => v24, 16 => v17_iv, _ => 0 }
+                let t23: u64 = match prev { 20 => v34_src, 16 => v19_src, _ => 0 }
+                let t24: u64 = match prev { 20 => v35_dst, 16 => v18_dst, _ => 0 }
+                let v21_nbytes: u32 = t21
+                let v22_iv: u64 = t22
+                let v23_src: u64 = t23
+                v24 = t24
+                let v25: u64 = Kernel.offset_i8(v23_src, 8u64)
+                let v26: u64 = Kernel.read_i64(v23_src)
+                let v27: u64 = Kernel.offset_i8(v22_iv, 8u64)
+                let v28: u64 = Kernel.read_i64(v22_iv)
+                let v29: u64 = v28 ^ v26
+                let v30: u64 = Kernel.offset_i8(v24, 8u64)
+                Kernel.write_i64(v29, v24)
+                let v31: u64 = Kernel.read_i64(v25)
+                let v32: u64 = Kernel.read_i64(v27)
+                let v33: u64 = v32 ^ v31
+                Kernel.write_i64(v33, v30)
+                Kernel.call_sm4_crypt_block(v5_ctx, v24, v24)
+                v34_src = Kernel.offset_i8(v23_src, 16u64)
+                v35_dst = Kernel.offset_i8(v24, 16u64)
+                v36_nbytes = v21_nbytes + 4294967280u32
+                let v37: bool = v36_nbytes > 15u32
+                if v37 { continue(20, 20) } else { continue(38, 20) }
+            }
+            38 => {
+                let v39: u64 = Kernel.read_ptr(v11)
+                let v40: bool = v24 == v39
+                if v40 { continue(43, 38) } else { continue(41, 38) }
+            }
+            41 => {
+                let v42: u64 = Kernel.read_ptr(v11)
+                Kernel.call_llvm_memcpy_p0_p0_i64(v42, v24, 16u64, false)
+                continue(43, 41)
+            }
+            43 => {
+                let t44: u32 = match prev { 41 => v36_nbytes, 38 => v36_nbytes, 13 => v14_nbytes, _ => 0 }
+                let v44: u32 = t44
+                v45_err = Kernel.call_skcipher_walk_done(v2, v44)
+                v46_nbytes = Kernel.read_i32(v7)
+                let v47: bool = v46_nbytes == 0u32
+                if v47 { continue(48, 43) } else { continue(13, 43) }
+            }
+            48 => {
+                let t49: u32 = match prev { 1 => v6_err, 43 => v45_err, _ => 0 }
+                let v49: u32 = t49
+                Kernel.call_llvm_lifetime_end_p0(112u64, v2)
+                return v49
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_sm4_avx_cbc_decrypt(v0_req: u64, v1_bsize: u32, v2_func: u64) -> u32 needs { Kernel } {
+    let v4: u64 = 0
+    let v5: u64 = 0
+    let v6: u64 = 0
+    let v8: u64 = 0
+    let v9_err: u32 = 0
+    let v10: u64 = 0
+    let v11: u32 = 0
+    let v14: u64 = 0
+    let v15: u64 = 0
+    let v16: u64 = 0
+    let v17: u64 = 0
+    let v18: u64 = 0
+    let v20_nbytes: u32 = 0
+    let v21_src: u64 = 0
+    let v22_dst: u64 = 0
+    let v25_dst: u64 = 0
+    let v26_src: u64 = 0
+    let v27_nbytes: u32 = 0
+    let v34_dst: u64 = 0
+    let v35_src: u64 = 0
+    let v36_nbytes: u32 = 0
+    let v39_nbytes: u32 = 0
+    let v44: u32 = 0
+    let v45: u64 = 0
+    let v46: u64 = 0
+    let v50: u64 = 0
+    let v51_dst: u64 = 0
+    let v52_src: u64 = 0
+    let v57: u64 = 0
+    let v58_i: u64 = 0
+    let v70_src: u64 = 0
+    let v71_dst: u64 = 0
+    let v74_i: u64 = 0
+    let v86_src: u64 = 0
+    let v87_dst: u64 = 0
+    let v90_i: u64 = 0
+    let v102_src: u64 = 0
+    let v103_dst: u64 = 0
+    let v106_i: u64 = 0
+    let v118_src: u64 = 0
+    let v119_dst: u64 = 0
+    let v122_i: u64 = 0
+    let v134_src: u64 = 0
+    let v135_dst: u64 = 0
+    let v150_src: u64 = 0
+    let v151_dst: u64 = 0
+    let v166_src: u64 = 0
+    let v167_dst: u64 = 0
+    let v181_dst: u64 = 0
+    let v183_src: u64 = 0
+    let v184_nbytes: u32 = 0
+    let v188_err: u32 = 0
+    let v189_nbytes: u32 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                v4 = Kernel.stack_struct_skcipher_walk(1u32)
+                v5 = Kernel.stack_128_x_i8(1u32)
+                v6 = Kernel.stack_16_x_i8(1u32)
+                let v7: u64 = Kernel.offset_i8(v0_req, 64u64)
+                v8 = Kernel.read_ptr(v7)
+                Kernel.call_llvm_lifetime_start_p0(112u64, v4)
+                Kernel.call_llvm_memset_p0_i64(v4, 0u8, 112u64, false)
+                v9_err = Kernel.call_skcipher_walk_virt(v4, v0_req, false)
+                v10 = Kernel.offset_i8_2(v4, 48u64)
+                v11 = Kernel.read_i32(v10)
+                let v12: bool = v11 == 0u32
+                if v12 { continue(191, 3) } else { continue(13, 3) }
+            }
+            13 => {
+                v14 = Kernel.offset_i8_2(v4, 24u64)
+                v15 = Kernel.offset_i8(v8, 160u64)
+                v16 = Kernel.offset_i8_2(v4, 80u64)
+                v17 = v1_bsize.to_u64()
+                v18 = Kernel.offset_i8_2(v5, 8u64)
+                continue(19, 13)
+            }
+            19 => {
+                let t20: u32 = match prev { 13 => v11, 186 => v189_nbytes, _ => 0 }
+                v20_nbytes = t20
+                v21_src = Kernel.read_ptr(v4)
+                v22_dst = Kernel.read_ptr(v14)
+                Kernel.call_kernel_fpu_begin_mask(2u32)
+                let v23: bool = v20_nbytes < v1_bsize
+                if v23 { continue(24, 19) } else { continue(29, 19) }
+            }
+            24 => {
+                let t25: u64 = match prev { 19 => v22_dst, 29 => v34_dst, _ => 0 }
+                let t26: u64 = match prev { 19 => v21_src, 29 => v35_src, _ => 0 }
+                let t27: u32 = match prev { 19 => v20_nbytes, 29 => v36_nbytes, _ => 0 }
+                v25_dst = t25
+                v26_src = t26
+                v27_nbytes = t27
+                let v28: bool = v27_nbytes > 15u32
+                if v28 { continue(38, 24) } else { continue(186, 24) }
+            }
+            29 => {
+                let t30: u32 = match prev { 29 => v36_nbytes, 19 => v20_nbytes, _ => 0 }
+                let t31: u64 = match prev { 29 => v35_src, 19 => v21_src, _ => 0 }
+                let t32: u64 = match prev { 29 => v34_dst, 19 => v22_dst, _ => 0 }
+                let v30_nbytes: u32 = t30
+                let v31_src: u64 = t31
+                let v32_dst: u64 = t32
+                let v33: u64 = Kernel.read_ptr(v16)
+                Kernel.call_indirect(v2_func, v15, v32_dst, v31_src, v33)
+                v34_dst = Kernel.offset_i8(v32_dst, v17)
+                v35_src = Kernel.offset_i8(v31_src, v17)
+                v36_nbytes = v30_nbytes - v1_bsize
+                let v37: bool = v36_nbytes < v1_bsize
+                if v37 { continue(24, 29) } else { continue(29, 29) }
+            }
+            38 => {
+                let t39: u32 = match prev { 168 => v184_nbytes, 24 => v27_nbytes, _ => 0 }
+                let t40: u64 = match prev { 168 => v183_src, 24 => v26_src, _ => 0 }
+                let t41: u64 = match prev { 168 => v181_dst, 24 => v25_dst, _ => 0 }
+                v39_nbytes = t39
+                let v40_src: u64 = t40
+                let v41_dst: u64 = t41
+                Kernel.call_llvm_lifetime_start_p0(128u64, v5)
+                Kernel.call_llvm_memset_p0_i64_2(v5, 0u8, 128u64, false)
+                Kernel.call_llvm_lifetime_start_p0_2(16u64, v6)
+                Kernel.call_llvm_memset_p0_i64_3(v6, 0u8, 16u64, false)
+                let v42_unique_id_x_345: u32 = v39_nbytes >> 4u32
+                let v43_nblocks: u32 = Kernel.call_llvm_umin_i32(v42_unique_id_x_345, 8u32)
+                Kernel.call_sm4_aesni_avx_crypt8_2(v15, v5, v40_src, v43_nblocks)
+                v44 = v43_nblocks << 4u32
+                v45 = v44.to_u64()
+                v46 = Kernel.offset_i8(v40_src, v45)
+                let v47: u64 = Kernel.offset_i8(v46, 18446744073709551600u64)
+                let v48: u32 = v43_nblocks << 4u32
+                let v49: u64 = v48.to_u64()
+                v50 = Kernel.offset_i8(v41_dst, v49)
+                v51_dst = Kernel.offset_i8(v50, 18446744073709551600u64)
+                v52_src = Kernel.offset_i8(v46, 18446744073709551584u64)
+                Kernel.call_llvm_memcpy_p0_p0_i64_2(v6, v47, 16u64, false)
+                let v53: bool = v39_nbytes > 31u32
+                if v53 { continue(54, 38) } else { continue(168, 38) }
+            }
+            54 => {
+                let v55: u32 = v39_nbytes >> 4u32
+                let v56: u32 = Kernel.call_llvm_umin_i32(v55, 8u32)
+                v57 = v56.to_u64()
+                v58_i = v57 + 18446744073709551615u64
+                let v59: u64 = v58_i << 4u64
+                let v60: u64 = Kernel.offset_128_x_i8(v5, 0u64, v59)
+                let v61: u64 = Kernel.offset_i8(v46, 18446744073709551592u64)
+                let v62: u64 = Kernel.read_i64(v52_src)
+                let v63: u64 = Kernel.offset_i8(v60, 8u64)
+                let v64: u64 = Kernel.read_i64_2(v60)
+                let v65: u64 = v64 ^ v62
+                let v66: u64 = Kernel.offset_i8(v50, 18446744073709551608u64)
+                Kernel.write_i64(v65, v51_dst)
+                let v67: u64 = Kernel.read_i64(v61)
+                let v68: u64 = Kernel.read_i64_3(v63)
+                let v69: u64 = v68 ^ v67
+                Kernel.write_i64(v69, v66)
+                v70_src = Kernel.offset_i8(v46, 18446744073709551568u64)
+                v71_dst = Kernel.offset_i8(v50, 18446744073709551584u64)
+                let v72: bool = v39_nbytes > 47u32
+                if v72 { continue(73, 54) } else { continue(168, 54) }
+            }
+            73 => {
+                v74_i = v57 + 18446744073709551614u64
+                let v75: u64 = v74_i << 4u64
+                let v76: u64 = Kernel.offset_128_x_i8(v5, 0u64, v75)
+                let v77: u64 = Kernel.offset_i8(v46, 18446744073709551576u64)
+                let v78: u64 = Kernel.read_i64(v70_src)
+                let v79: u64 = Kernel.offset_i8(v76, 8u64)
+                let v80: u64 = Kernel.read_i64_2(v76)
+                let v81: u64 = v80 ^ v78
+                let v82: u64 = Kernel.offset_i8(v50, 18446744073709551592u64)
+                Kernel.write_i64(v81, v71_dst)
+                let v83: u64 = Kernel.read_i64(v77)
+                let v84: u64 = Kernel.read_i64_3(v79)
+                let v85: u64 = v84 ^ v83
+                Kernel.write_i64(v85, v82)
+                v86_src = Kernel.offset_i8(v46, 18446744073709551552u64)
+                v87_dst = Kernel.offset_i8(v50, 18446744073709551568u64)
+                let v88: bool = v58_i > 2u64
+                if v88 { continue(89, 73) } else { continue(168, 73) }
+            }
+            89 => {
+                v90_i = v57 + 18446744073709551613u64
+                let v91: u64 = v90_i << 4u64
+                let v92: u64 = Kernel.offset_128_x_i8(v5, 0u64, v91)
+                let v93: u64 = Kernel.offset_i8(v46, 18446744073709551560u64)
+                let v94: u64 = Kernel.read_i64(v86_src)
+                let v95: u64 = Kernel.offset_i8(v92, 8u64)
+                let v96: u64 = Kernel.read_i64_2(v92)
+                let v97: u64 = v96 ^ v94
+                let v98: u64 = Kernel.offset_i8(v50, 18446744073709551576u64)
+                Kernel.write_i64(v97, v87_dst)
+                let v99: u64 = Kernel.read_i64(v93)
+                let v100: u64 = Kernel.read_i64_3(v95)
+                let v101: u64 = v100 ^ v99
+                Kernel.write_i64(v101, v98)
+                v102_src = Kernel.offset_i8(v46, 18446744073709551536u64)
+                v103_dst = Kernel.offset_i8(v50, 18446744073709551552u64)
+                let v104: bool = v74_i > 2u64
+                if v104 { continue(105, 89) } else { continue(168, 89) }
+            }
+            105 => {
+                v106_i = v57 + 18446744073709551612u64
+                let v107: u64 = v106_i << 4u64
+                let v108: u64 = Kernel.offset_128_x_i8(v5, 0u64, v107)
+                let v109: u64 = Kernel.offset_i8(v46, 18446744073709551544u64)
+                let v110: u64 = Kernel.read_i64(v102_src)
+                let v111: u64 = Kernel.offset_i8(v108, 8u64)
+                let v112: u64 = Kernel.read_i64_2(v108)
+                let v113: u64 = v112 ^ v110
+                let v114: u64 = Kernel.offset_i8(v50, 18446744073709551560u64)
+                Kernel.write_i64(v113, v103_dst)
+                let v115: u64 = Kernel.read_i64(v109)
+                let v116: u64 = Kernel.read_i64_3(v111)
+                let v117: u64 = v116 ^ v115
+                Kernel.write_i64(v117, v114)
+                v118_src = Kernel.offset_i8(v46, 18446744073709551520u64)
+                v119_dst = Kernel.offset_i8(v50, 18446744073709551536u64)
+                let v120: bool = v90_i > 2u64
+                if v120 { continue(121, 105) } else { continue(168, 105) }
+            }
+            121 => {
+                v122_i = v57 + 18446744073709551611u64
+                let v123: u64 = v122_i << 4u64
+                let v124: u64 = Kernel.offset_128_x_i8(v5, 0u64, v123)
+                let v125: u64 = Kernel.offset_i8(v46, 18446744073709551528u64)
+                let v126: u64 = Kernel.read_i64(v118_src)
+                let v127: u64 = Kernel.offset_i8(v124, 8u64)
+                let v128: u64 = Kernel.read_i64_2(v124)
+                let v129: u64 = v128 ^ v126
+                let v130: u64 = Kernel.offset_i8(v50, 18446744073709551544u64)
+                Kernel.write_i64(v129, v119_dst)
+                let v131: u64 = Kernel.read_i64(v125)
+                let v132: u64 = Kernel.read_i64_3(v127)
+                let v133: u64 = v132 ^ v131
+                Kernel.write_i64(v133, v130)
+                v134_src = Kernel.offset_i8(v46, 18446744073709551504u64)
+                v135_dst = Kernel.offset_i8(v50, 18446744073709551520u64)
+                let v136: bool = v106_i > 2u64
+                if v136 { continue(137, 121) } else { continue(168, 121) }
+            }
+            137 => {
+                let v138: u64 = v57 << 4u64
+                let v139: u64 = v138 + 18446744073709551520u64
+                let v140: u64 = Kernel.offset_128_x_i8(v5, 0u64, v139)
+                let v141: u64 = Kernel.offset_i8(v46, 18446744073709551512u64)
+                let v142: u64 = Kernel.read_i64(v134_src)
+                let v143: u64 = Kernel.offset_i8(v140, 8u64)
+                let v144: u64 = Kernel.read_i64_2(v140)
+                let v145: u64 = v144 ^ v142
+                let v146: u64 = Kernel.offset_i8(v50, 18446744073709551528u64)
+                Kernel.write_i64(v145, v135_dst)
+                let v147: u64 = Kernel.read_i64(v141)
+                let v148: u64 = Kernel.read_i64_3(v143)
+                let v149: u64 = v148 ^ v147
+                Kernel.write_i64(v149, v146)
+                v150_src = Kernel.offset_i8(v46, 18446744073709551488u64)
+                v151_dst = Kernel.offset_i8(v50, 18446744073709551504u64)
+                let v152: bool = v122_i > 2u64
+                if v152 { continue(153, 137) } else { continue(168, 137) }
+            }
+            153 => {
+                let v154: u64 = v57 << 4u64
+                let v155: u64 = v154 + 18446744073709551504u64
+                let v156: u64 = Kernel.offset_128_x_i8(v5, 0u64, v155)
+                let v157: u64 = Kernel.offset_i8(v46, 18446744073709551496u64)
+                let v158: u64 = Kernel.read_i64(v150_src)
+                let v159: u64 = Kernel.offset_i8(v156, 8u64)
+                let v160: u64 = Kernel.read_i64_2(v156)
+                let v161: u64 = v160 ^ v158
+                let v162: u64 = Kernel.offset_i8(v50, 18446744073709551512u64)
+                Kernel.write_i64(v161, v151_dst)
+                let v163: u64 = Kernel.read_i64(v157)
+                let v164: u64 = Kernel.read_i64_3(v159)
+                let v165: u64 = v164 ^ v163
+                Kernel.write_i64(v165, v162)
+                v166_src = Kernel.offset_i8(v46, 18446744073709551472u64)
+                v167_dst = Kernel.offset_i8(v50, 18446744073709551488u64)
+                continue(168, 153)
+            }
+            168 => {
+                let t169: u64 = match prev { 38 => v51_dst, 54 => v71_dst, 73 => v87_dst, 89 => v103_dst, 105 => v119_dst, 121 => v135_dst, 137 => v151_dst, 153 => v167_dst, _ => 0 }
+                let t170: u64 = match prev { 38 => v52_src, 54 => v70_src, 73 => v86_src, 89 => v102_src, 105 => v118_src, 121 => v134_src, 137 => v150_src, 153 => v166_src, _ => 0 }
+                let v169: u64 = t169
+                let v170: u64 = t170
+                let v171: u64 = Kernel.read_ptr(v16)
+                let v172: u64 = Kernel.offset_i8(v171, 8u64)
+                let v173: u64 = Kernel.read_i64(v171)
+                let v174: u64 = Kernel.read_i64_2(v5)
+                let v175: u64 = v174 ^ v173
+                let v176: u64 = Kernel.offset_i8(v169, 8u64)
+                Kernel.write_i64(v175, v169)
+                let v177: u64 = Kernel.read_i64(v172)
+                let v178: u64 = Kernel.read_i64_3(v18)
+                let v179: u64 = v178 ^ v177
+                Kernel.write_i64(v179, v176)
+                let v180: u64 = Kernel.read_ptr(v16)
+                Kernel.call_llvm_memcpy_p0_p0_i64_3(v180, v6, 16u64, false)
+                v181_dst = Kernel.offset_i8(v169, v45)
+                let v182: u64 = Kernel.offset_i8(v170, v45)
+                v183_src = Kernel.offset_i8(v182, 16u64)
+                v184_nbytes = v39_nbytes - v44
+                Kernel.call_llvm_lifetime_end_p0_2(16u64, v6)
+                Kernel.call_llvm_lifetime_end_p0(128u64, v5)
+                let v185: bool = v184_nbytes > 15u32
+                if v185 { continue(38, 168) } else { continue(186, 168) }
+            }
+            186 => {
+                let t187: u32 = match prev { 24 => v27_nbytes, 168 => v184_nbytes, _ => 0 }
+                let v187: u32 = t187
+                Kernel.call_kernel_fpu_end()
+                v188_err = Kernel.call_skcipher_walk_done(v4, v187)
+                v189_nbytes = Kernel.read_i32(v10)
+                let v190: bool = v189_nbytes == 0u32
+                if v190 { continue(191, 186) } else { continue(19, 186) }
+            }
+            191 => {
+                let t192: u32 = match prev { 3 => v9_err, 186 => v188_err, _ => 0 }
+                let v192: u32 = t192
+                Kernel.call_llvm_lifetime_end_p0(112u64, v4)
+                return v192
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_sm4_avx_ctr_crypt(v0_req: u64, v1_bsize: u32, v2_func: u64) -> u32 needs { Kernel } {
+    let v4: u64 = 0
+    let v5: u64 = 0
+    let v6: u64 = 0
+    let v9_ctx: u64 = 0
+    let v10_err: u32 = 0
+    let v11: u64 = 0
+    let v12: u32 = 0
+    let v15: u64 = 0
+    let v16: u64 = 0
+    let v17: u64 = 0
+    let v18: u64 = 0
+    let v20_nbytes: u32 = 0
+    let v21_src: u64 = 0
+    let v22_dst: u64 = 0
+    let v25_dst: u64 = 0
+    let v26_src: u64 = 0
+    let v27_nbytes: u32 = 0
+    let v34_dst: u64 = 0
+    let v35_src: u64 = 0
+    let v36_nbytes: u32 = 0
+    let v39_nbytes: u32 = 0
+    let v40_src: u64 = 0
+    let v41_dst: u64 = 0
+    let v43_nblocks: u32 = 0
+    let v44: u64 = 0
+    let v50_i: u64 = 0
+    let v55_dst: u64 = 0
+    let v56_src: u64 = 0
+    let v57_nbytes: u32 = 0
+    let v60: u64 = 0
+    let v61: u64 = 0
+    let v62: u32 = 0
+    let v72_err: u32 = 0
+    let v73_nbytes: u32 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                v4 = Kernel.stack_struct_skcipher_walk(1u32)
+                v5 = Kernel.stack_128_x_i8(1u32)
+                v6 = Kernel.stack_16_x_i8(1u32)
+                let v7: u64 = Kernel.offset_i8(v0_req, 64u64)
+                let v8: u64 = Kernel.read_ptr(v7)
+                v9_ctx = Kernel.offset_i8(v8, 32u64)
+                Kernel.call_llvm_lifetime_start_p0(112u64, v4)
+                Kernel.call_llvm_memset_p0_i64(v4, 0u8, 112u64, false)
+                v10_err = Kernel.call_skcipher_walk_virt(v4, v0_req, false)
+                v11 = Kernel.offset_i8_2(v4, 48u64)
+                v12 = Kernel.read_i32(v11)
+                let v13: bool = v12 == 0u32
+                if v13 { continue(75, 3) } else { continue(14, 3) }
+            }
+            14 => {
+                v15 = Kernel.offset_i8_2(v4, 24u64)
+                v16 = Kernel.offset_i8_2(v4, 80u64)
+                v17 = v1_bsize.to_u64()
+                v18 = Kernel.offset_i8_2(v4, 52u64)
+                continue(19, 14)
+            }
+            19 => {
+                let t20: u32 = match prev { 14 => v12, 70 => v73_nbytes, _ => 0 }
+                v20_nbytes = t20
+                v21_src = Kernel.read_ptr(v4)
+                v22_dst = Kernel.read_ptr(v15)
+                Kernel.call_kernel_fpu_begin_mask(2u32)
+                let v23: bool = v20_nbytes < v1_bsize
+                if v23 { continue(24, 19) } else { continue(29, 19) }
+            }
+            24 => {
+                let t25: u64 = match prev { 19 => v22_dst, 29 => v34_dst, _ => 0 }
+                let t26: u64 = match prev { 19 => v21_src, 29 => v35_src, _ => 0 }
+                let t27: u32 = match prev { 19 => v20_nbytes, 29 => v36_nbytes, _ => 0 }
+                v25_dst = t25
+                v26_src = t26
+                v27_nbytes = t27
+                let v28: bool = v27_nbytes > 15u32
+                if v28 { continue(38, 24) } else { continue(59, 24) }
+            }
+            29 => {
+                let t30: u32 = match prev { 29 => v36_nbytes, 19 => v20_nbytes, _ => 0 }
+                let t31: u64 = match prev { 29 => v35_src, 19 => v21_src, _ => 0 }
+                let t32: u64 = match prev { 29 => v34_dst, 19 => v22_dst, _ => 0 }
+                let v30_nbytes: u32 = t30
+                let v31_src: u64 = t31
+                let v32_dst: u64 = t32
+                let v33: u64 = Kernel.read_ptr(v16)
+                Kernel.call_indirect(v2_func, v9_ctx, v32_dst, v31_src, v33)
+                v34_dst = Kernel.offset_i8(v32_dst, v17)
+                v35_src = Kernel.offset_i8(v31_src, v17)
+                v36_nbytes = v30_nbytes - v1_bsize
+                let v37: bool = v36_nbytes < v1_bsize
+                if v37 { continue(24, 29) } else { continue(29, 29) }
+            }
+            38 => {
+                let t39: u32 = match prev { 52 => v57_nbytes, 24 => v27_nbytes, _ => 0 }
+                let t40: u64 = match prev { 52 => v56_src, 24 => v26_src, _ => 0 }
+                let t41: u64 = match prev { 52 => v55_dst, 24 => v25_dst, _ => 0 }
+                v39_nbytes = t39
+                v40_src = t40
+                v41_dst = t41
+                Kernel.call_llvm_lifetime_start_p0(128u64, v5)
+                Kernel.call_llvm_memset_p0_i64_2(v5, 0u8, 128u64, false)
+                let v42_unique_id_x_349: u32 = v39_nbytes >> 4u32
+                v43_nblocks = Kernel.call_llvm_umin_i32(v42_unique_id_x_349, 8u32)
+                v44 = v43_nblocks.to_u64()
+                continue(45, 38)
+            }
+            45 => {
+                let t46: u64 = match prev { 38 => 0u64, 45 => v50_i, _ => 0 }
+                let v46_i: u64 = t46
+                let v47: u64 = Kernel.read_ptr(v16)
+                let v48: u64 = v46_i << 4u64
+                let v49: u64 = Kernel.offset_128_x_i8(v5, 0u64, v48)
+                Kernel.call_llvm_memcpy_p0_p0_i64_4(v49, v47, 16u64, false)
+                Kernel.call_crypto_inc(v47, 16u32)
+                v50_i = v46_i + 1u64
+                let v51: bool = v50_i == v44
+                if v51 { continue(52, 45) } else { continue(45, 45) }
+            }
+            52 => {
+                Kernel.call_sm4_aesni_avx_crypt8_3(v9_ctx, v5, v5, v43_nblocks)
+                let v53: u32 = v43_nblocks << 4u32
+                Kernel.call_crypto_xor(v41_dst, v40_src, v5, v53)
+                let v54: u64 = v53.to_u64()
+                v55_dst = Kernel.offset_i8(v41_dst, v54)
+                v56_src = Kernel.offset_i8(v40_src, v54)
+                v57_nbytes = v39_nbytes - v53
+                Kernel.call_llvm_lifetime_end_p0(128u64, v5)
+                let v58: bool = v57_nbytes > 15u32
+                if v58 { continue(38, 52) } else { continue(59, 52) }
+            }
+            59 => {
+                let t60: u64 = match prev { 24 => v25_dst, 52 => v55_dst, _ => 0 }
+                let t61: u64 = match prev { 24 => v26_src, 52 => v56_src, _ => 0 }
+                let t62: u32 = match prev { 24 => v27_nbytes, 52 => v57_nbytes, _ => 0 }
+                v60 = t60
+                v61 = t61
+                v62 = t62
+                Kernel.call_kernel_fpu_end()
+                let v63: u32 = Kernel.read_i32(v11)
+                let v64: u32 = Kernel.read_i32_2(v18)
+                let v65: bool = v63 == v64
+                let v66: bool = v62 != 0u32
+                let v67: bool = v66 && v65
+                if v67 { continue(68, 59) } else { continue(70, 59) }
+            }
+            68 => {
+                Kernel.call_llvm_lifetime_start_p0(16u64, v6)
+                Kernel.call_llvm_memset_p0_i64_3(v6, 0u8, 16u64, false)
+                let v69: u64 = Kernel.read_ptr(v16)
+                Kernel.call_llvm_memcpy_p0_p0_i64_2(v6, v69, 16u64, false)
+                Kernel.call_crypto_inc(v69, 16u32)
+                Kernel.call_sm4_crypt_block_2(v9_ctx, v6, v6)
+                Kernel.call_crypto_xor(v60, v61, v6, v62)
+                Kernel.call_llvm_lifetime_end_p0(16u64, v6)
+                continue(70, 68)
+            }
+            70 => {
+                let t71: u32 = match prev { 68 => 0u32, 59 => v62, _ => 0 }
+                let v71_nbytes: u32 = t71
+                v72_err = Kernel.call_skcipher_walk_done(v4, v71_nbytes)
+                v73_nbytes = Kernel.read_i32(v11)
+                let v74: bool = v73_nbytes == 0u32
+                if v74 { continue(75, 70) } else { continue(19, 70) }
+            }
+            75 => {
+                let t76: u32 = match prev { 3 => v10_err, 70 => v72_err, _ => 0 }
+                let v76: u32 = t76
+                Kernel.call_llvm_lifetime_end_p0(112u64, v4)
+                return v76
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_init_module() -> u32 needs { Kernel } {
+    let v1: u64 = 0
+    let v22: u32 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                v1 = Kernel.stack_ptr(1u32)
+                Kernel.call_llvm_lifetime_start_p0(8u64, v1)
+                let v2: u64 = Kernel.read_volatile_i64(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c())
+                let v3: u64 = v2 & 268435456u64
+                let v4: bool = v3 == 0u64
+                if v4 { continue(13, 0) } else { continue(5, 0) }
+            }
+            5 => {
+                let v6: u64 = Kernel.read_volatile_i64(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c())
+                let v7: u64 = v6 & 33554432u64
+                let v8: bool = v7 == 0u64
+                if v8 { continue(13, 5) } else { continue(9, 5) }
+            }
+            9 => {
+                let v10: u64 = Kernel.read_volatile_i64(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c())
+                let v11: u64 = v10 & 134217728u64
+                let v12: bool = v11 == 0u64
+                if v12 { continue(13, 9) } else { continue(15, 9) }
+            }
+            13 => {
+                let v14: u32 = Kernel.call_printk(Kernel.addr_str_7())
+                continue(23, 13)
+            }
+            15 => {
+                Kernel.write_ptr(Kernel.const_null(), v1)
+                let v16: u32 = Kernel.call_cpu_has_xfeatures(6u64, v1)
+                let v17: bool = v16 == 0u32
+                if v17 { continue(18, 15) } else { continue(21, 15) }
+            }
+            18 => {
+                let v19: u64 = Kernel.read_ptr(v1)
+                let v20: u32 = Kernel.call_printk_2(Kernel.addr_str_10(), v19)
+                continue(23, 18)
+            }
+            21 => {
+                v22 = Kernel.call_crypto_register_skciphers(Kernel.addr_sm4_aesni_avx_skciphers(), 3u32)
+                continue(23, 21)
+            }
+            23 => {
+                let t24: u32 = match prev { 21 => v22, 18 => 4294967277u32, 13 => 4294967277u32, _ => 0 }
+                let v24: u32 = t24
+                Kernel.call_llvm_lifetime_end_p0(8u64, v1)
+                return v24
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_cleanup_module() needs { Kernel } {
+    Kernel.call_crypto_unregister_skciphers(Kernel.addr_sm4_aesni_avx_skciphers(), 3u32)
+    return
+}
+
+@overflow(wrap)
+pub fn k_sm4_skcipher_setkey(v0_tfm: u64, v1_key: u64, v2_key_len: u32) -> u32 needs { Kernel } {
+    let v4_ctx: u64 = Kernel.offset_i8(v0_tfm, 40u64)
+    let v5: u32 = Kernel.call_sm4_expandkey(v4_ctx, v1_key, v2_key_len)
+    return v5
+}
+
+@overflow(wrap)
+pub fn k_cbc_decrypt(v0_req: u64) -> u32 needs { Kernel } {
+    let v2: u32 = Kernel.call_sm4_avx_cbc_decrypt(v0_req, 128u32, Kernel.addr_sm4_aesni_avx_cbc_dec_blk8())
+    return v2
+}
+
+@overflow(wrap)
+pub fn k_ctr_crypt(v0_req: u64) -> u32 needs { Kernel } {
+    let v2: u32 = Kernel.call_sm4_avx_ctr_crypt(v0_req, 128u32, Kernel.addr_sm4_aesni_avx_ctr_enc_blk8())
+    return v2
+}
+

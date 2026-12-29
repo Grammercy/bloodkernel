@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// mpihelp-sub.c  -  MPI helper functions
+// 	Copyright (C) 1994, 1996 Free Software Foundation, Inc.
+// 	Copyright (C) 1998, 1999, 2000, 2001 Free Software Foundation, Inc.
+//
+// This file is part of GnuPG.
+//
+// Note: This code is heavily based on the GNU MP Library.
+// 	 Actually it's the same code with only minor changes in the
+// 	 way the data is stored; this is to support the abstraction
+// 	 of an optional secure memory allocation which may be used
+// 	 to avoid revealing of sensitive data due to paging etc.
+// 	 The GNU MP Library itself is published under the LGPL;
+// 	 however I decided to publish this code under the plain GPL.
+// lib/crypto/mpi/mpih-cmp.c
+
+namespace unit_e015b84afab4ce24
+
+extern service Kernel {
+    fn offset_i64(a0: u64, a1: u64) -> u64 = "bk_offset_i64"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+}
+
+@overflow(wrap)
+pub fn k_mpihelp_cmp(v0_op1_ptr: u64, v1_op2_ptr: u64, v2_size: u32) -> u32 needs { Kernel } {
+    let v4: u64 = 0
+    let v7: u64 = 0
+    let v13_op1_word: u64 = 0
+    let v15_op2_word: u64 = 0
+    let v19: u32 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                v4 = v2_size.to_u64()
+                continue(5, 3)
+            }
+            5 => {
+                let t6: u64 = match prev { 10 => v7, 3 => v4, _ => 0 }
+                let v6: u64 = t6
+                v7 = v6 + 18446744073709551615u64
+                let v8: u64 = v7 & 2147483648u64
+                let v9: bool = v8 == 0u64
+                if v9 { continue(10, 5) } else { continue(20, 5) }
+            }
+            10 => {
+                let v11: u64 = v7 & 2147483647u64
+                let v12: u64 = Kernel.offset_i64(v0_op1_ptr, v11)
+                v13_op1_word = Kernel.read_i64(v12)
+                let v14: u64 = Kernel.offset_i64(v1_op2_ptr, v11)
+                v15_op2_word = Kernel.read_i64(v14)
+                let v16: bool = v13_op1_word == v15_op2_word
+                if v16 { continue(5, 10) } else { continue(17, 10) }
+            }
+            17 => {
+                let v18: bool = v13_op1_word > v15_op2_word
+                v19 = if v18 { 1u32 } else { 4294967295u32 }
+                continue(20, 17)
+            }
+            20 => {
+                let t21: u32 = match prev { 17 => v19, 5 => 0u32, _ => 0 }
+                let v21: u32 = t21
+                return v21
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Copyright (C) 2010 IBM Corporation
+// Copyright (C) 2010 Politecnico di Torino, Italy
+//                    TORSEC group -- https://security.polito.it
+//
+// Authors:
+// Mimi Zohar <zohar@us.ibm.com>
+// Roberto Sassu <roberto.sassu@polito.it>
+//
+// See Documentation/security/keys/trusted-encrypted.rst
+// security/keys/encrypted-keys/masterkey_trusted.c
+
+namespace unit_fce313313a9607df
+
+extern service Kernel {
+    fn addr_key_type_trusted() -> u64 = "bk_addr_key_type_trusted"
+    fn const_null() -> u64 = "bk_const_null"
+    fn call_request_key_tag(a0: u64, a1: u64, a2: u64, a3: u64) -> u64 = "bk_call_request_key_tag"
+    fn const_inttoptr_i64_4096_to_ptr() -> u64 = "bk_const_inttoptr_i64_4096_to_ptr"
+    fn op_icmp_i1(a0: u64, a1: u64) -> bool = "bk_op_icmp_i1"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn call_down_read(a0: u64) = "bk_call_down_read"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn write_i64(a0: u64, a1: u64) = "bk_write_i64"
+}
+
+@overflow(wrap)
+pub fn k_request_trusted_key(v0_trusted_desc: u64, v1_master_key: u64, v2_master_keylen: u64) -> u64 needs { Kernel } {
+    let v4_tkey: u64 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                v4_tkey = Kernel.call_request_key_tag(Kernel.addr_key_type_trusted(), v0_trusted_desc, Kernel.const_null(), Kernel.const_null())
+                let v5: bool = Kernel.op_icmp_i1(v4_tkey, Kernel.const_inttoptr_i64_4096_to_ptr())
+                if v5 { continue(14, 3) } else { continue(6, 3) }
+            }
+            6 => {
+                let v7: u64 = Kernel.offset_i8(v4_tkey, 40u64)
+                Kernel.call_down_read(v7)
+                let v8: u64 = Kernel.offset_i8(v4_tkey, 192u64)
+                let v9_tpayload: u64 = Kernel.read_ptr(v8)
+                let v10: u64 = Kernel.offset_i8(v9_tpayload, 26u64)
+                Kernel.write_ptr(v10, v1_master_key)
+                let v11: u64 = Kernel.offset_i8(v9_tpayload, 16u64)
+                let v12: u32 = Kernel.read_i32(v11)
+                let v13: u64 = v12.to_u64()
+                Kernel.write_i64(v13, v2_master_keylen)
+                continue(14, 6)
+            }
+            14 => {
+                return v4_tkey
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

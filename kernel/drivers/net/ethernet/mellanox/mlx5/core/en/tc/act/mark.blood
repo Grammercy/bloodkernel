@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: GPL-2.0 OR Linux-OpenIB
+// Copyright (c) 2021, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// drivers/net/ethernet/mellanox/mlx5/core/en/tc/act/mark.c
+
+namespace unit_3ecdf205ad48a313
+
+extern service Kernel {
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn addr_tc_act_can_offload_mark_msg() -> u64 = "bk_addr_tc_act_can_offload_mark_msg"
+    fn call_do_trace_netlink_extack(a0: u64) = "bk_call_do_trace_netlink_extack"
+    fn const_null() -> u64 = "bk_const_null"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_mlx5e_tc_act_mark: (str, str, u64, u64, u64, u64, u64, u64, u64, u8, Fill) = ("tc_act_can_offload_mark", "tc_act_parse_mark", 0, 0, 0, 0, 0, 0, 0, 0, Fill.zero)
+pub const init_tc_act_can_offload_mark_msg: str = "mlx5_core: Bad flow mark\x2C only 16 bit supported\x00"
+
+@overflow(wrap)
+pub fn k_tc_act_can_offload_mark(v0_parse_state: u64, v1_act: u64, v2: u32, v3: u64) -> bool needs { Kernel } {
+    let v7: bool = false
+    let v10_extack: u64 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                let v5: u64 = Kernel.offset_i8(v1_act, 48u64)
+                let v6: u32 = Kernel.read_i32(v5)
+                v7 = v6 < 65536u32
+                if v7 { continue(13, 4) } else { continue(8, 4) }
+            }
+            8 => {
+                let v9: u64 = Kernel.offset_i8(v0_parse_state, 16u64)
+                v10_extack = Kernel.read_ptr(v9)
+                Kernel.call_do_trace_netlink_extack(Kernel.addr_tc_act_can_offload_mark_msg())
+                let v11: bool = v10_extack == Kernel.const_null()
+                if v11 { continue(13, 8) } else { continue(12, 8) }
+            }
+            12 => {
+                Kernel.write_ptr(Kernel.addr_tc_act_can_offload_mark_msg(), v10_extack)
+                continue(13, 12)
+            }
+            13 => {
+                return v7
+            }
+            _ => { assert false; return false }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_tc_act_parse_mark(v0: u64, v1_act: u64, v2: u64, v3_attr: u64) -> u32 needs { Kernel } {
+    let v5: u64 = Kernel.offset_i8(v1_act, 48u64)
+    let v6: u32 = Kernel.read_i32(v5)
+    let v7: u64 = Kernel.offset_i8(v3_attr, 544u64)
+    Kernel.write_i32(v6, v7)
+    let v8: u32 = Kernel.read_i32(v3_attr)
+    let v9: u32 = v8 | 4u32
+    Kernel.write_i32(v9, v3_attr)
+    return 0u32
+}
+

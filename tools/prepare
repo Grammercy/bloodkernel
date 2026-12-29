@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+cache=${KERNEL_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/bloodkernel}
+mkdir -p "$cache" build
+cache=$(realpath "$cache")
+pkg=https://gitlab.archlinux.org/archlinux/packaging/packages/linux/-/raw/7.3.11.arch1-2
+fetch() {
+    local path="$cache/${1##*/}"
+    if ! test -f "$path"; then
+        curl --fail --location --retry 3 --silent --show-error "$1" -o "$path.part"
+        echo "$2  $path.part" | sha256sum -c -
+        mv "$path.part" "$path"
+    fi
+    echo "$2  $path" | sha256sum -c -
+}
+fetch "$pkg/PKGBUILD" d29eee2ecd3e5a9254305a9f4540be4451de058b6f04bbbbace8cdf94b9df368
+fetch "$pkg/config.x86_64" 8e739a0709bb257d9b6fc5311d314417c80ffb54b493ea9986f27865cfe15a23
+fetch https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.11.tar.xz 8113b22d40f3b971283e134e5c666b3ad7f3874d9c1e9bbc0356ca3ff6cfc65e
+fetch https://github.com/archlinux/linux/releases/download/v7.3.11-arch1/linux-v7.3.11-arch1.patch.zst 14785d889ab2fca72ad3ecb28ea4b6ffb8bce42f9b7bc58a4d6b27c245c98887
+for file in config.x86_64 linux-7.3.11.tar.xz linux-v7.3.11-arch1.patch.zst; do
+    hash=$(b2sum "$cache/$file" | cut -d' ' -f1)
+    grep -qF "'$hash'" "$cache/PKGBUILD" || { echo "PKGBUILD mismatch on $file" >&2; exit 1; }
+    echo "$hash  $file"
+done
+cp "$cache/config.x86_64" build/arch.config
+if [[ ! -e build/linux ]]; then
+    dest=$(mktemp -d build/linux.XXXXXX)
+    tar -xJf "$cache/linux-7.3.11.tar.xz" --strip-components=1 -C "$dest"
+    zstdcat "$cache/linux-v7.3.11-arch1.patch.zst" | patch -d "$dest" -Np1 --fuzz=0
+    echo -2 > "$dest/localversion.10-pkgrel"
+    echo > "$dest/localversion.20-pkgname"
+    mv -T "$dest" build/linux
+fi
+grep -Fx 'EXTRAVERSION = -arch1' build/linux/Makefile
+grep -Fx -- '-2' build/linux/localversion.10-pkgrel

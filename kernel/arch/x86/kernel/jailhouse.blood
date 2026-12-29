@@ -1,0 +1,755 @@
+// SPDX-License-Identifier: GPL-2.0
+// Jailhouse paravirt_ops implementation
+//
+// Copyright (c) Siemens AG, 2015-2017
+//
+// Authors:
+//  Jan Kiszka <jan.kiszka@siemens.com>
+// arch/x86/kernel/jailhouse.c
+
+namespace unit_99223ee3fa95574a
+
+pub const text_asm_alt_oldinstr_771_911_pushsec: str = "# ALT: oldinstr\n771:\n\t911: .pushsection .discard.annotate_insn, \x22M\x22, @progbits, 8; .long 911b - ., 2; .popsection\n\tcall *$$5\n772:\n# ALT: padding\n.skip -(((775f-774f)-(772b-771b)) > 0) * ((775f-774f)-(772b-771b)),0x90\n773:\n.pushsection .altinstructions, \x22aM\x22, @progbits, 14\n .long 771b - .\n .long 774f - .\n .4byte (((1 << 1) << 16) $$| (( 3*32+21)))\n .byte 773b-771b\n .byte 775f-774f\n.popsection\n.pushsection .altinstr_replacement, \x22ax\x22\n912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n# ALT: replacement\n774:\n\tcall BUG_func\n775:\n.popsection\n"
+pub const text_asm_test_3_3_repe_cmpsb: str = "test $$3, $$3\n\trepe cmpsb"
+pub const text_asm_anon: str = ""
+pub const text_asm_goto_1_jmp_2_l_objtool_nops_this_: str = "1: jmp $${2:l} # objtool NOPs this \n\t.pushsection __jump_table,  \x22aw\x22 \n\t .balign 8 \n\t912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n.long 1b - . \n\t.long $${2:l} - . \n\t .quad  $${0:c} + $${1:c} + 2 - . \n\t.popsection \n\t"
+pub const text_asm_1_ud2_pushsection_bug_table_: str = "1:\t ud2 \n.pushsection __bug_table,\x22aw\x22\n\t912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n\t2:\n\t\t.long 1b - .\t# bug_entry::bug_addr\n\t.long $${0:c} - .\t# bug_entry::format\n\t.long $${1:c} - .\t# bug_entry::file\n\t.word $${2:c}\t# bug_entry::line\n\t.word $${3:c}\t# bug_entry::flags\n\t.org 2b + $${4:c}\n.popsection\n.pushsection .discard.annotate_insn, \x22M\x22, @progbits, 8; .long 1b - ., 8; .popsection"
+pub const text_asm_lock_orb_1_b_0: str = "lock orb $${1:b},$$0"
+pub const text_asm_alt_oldinstr_771_911_pushsec_2: str = "# ALT: oldinstr\n771:\n\t911: .pushsection .discard.annotate_insn, \x22M\x22, @progbits, 8; .long 911b - ., 2; .popsection\n\tcall *$$6\n772:\n# ALT: padding\n.skip -(((775f-774f)-(772b-771b)) > 0) * ((775f-774f)-(772b-771b)),0x90\n773:\n.pushsection .altinstructions, \x22aM\x22, @progbits, 14\n .long 771b - .\n .long 774f - .\n .4byte (((1 << 1) << 16) $$| (( 3*32+21)))\n .byte 773b-771b\n .byte 775f-774f\n.popsection\n.pushsection .altinstr_replacement, \x22ax\x22\n912: .pushsection .discard.annotate_data, \x22M\x22, @progbits, 8; .long 912b - ., 1; .popsection\n# ALT: replacement\n774:\n\tcall BUG_func\n775:\n.popsection\n"
+
+extern service Kernel {
+    fn stack_i32(a0: u32) -> u64 = "bk_stack_i32"
+    fn stack_3_x_i32(a0: u32) -> u64 = "bk_stack_3_x_i32"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_boot_c() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_boot_c"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_boot_c_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_boot_c_2"
+    fn read_volatile_i64(a0: u64) -> u64 = "bk_read_volatile_i64"
+    fn call_llvm_lifetime_start_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_start_p0"
+    fn call_llvm_memset_p0_i64(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn op_ptrtoint_i64(a0: u64) -> u64 = "bk_op_ptrtoint_i64"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn call_llvm_read_register_i64() -> u64 = "bk_call_llvm_read_register_i64"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_pv_ops() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_pv_ops"
+    fn asm_alt_oldinstr_771_911_pushsec(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64) -> u64 = "bk_asm_alt_oldinstr_771_911_pushsec"
+    fn op_extractvalue_i64(a0: u64) -> u64 = "bk_op_extractvalue_i64"
+    fn call_llvm_write_register_i64(a0: u64) = "bk_call_llvm_write_register_i64"
+    fn addr_str_1() -> u64 = "bk_addr_str_1"
+    fn asm_test_3_3_repe_cmpsb(a0: u64, a1: u64, a2: u64) -> u64 = "bk_asm_test_3_3_repe_cmpsb"
+    fn op_extractvalue_i8(a0: u64) -> u8 = "bk_op_extractvalue_i8"
+    fn call_llvm_assume(a0: bool) = "bk_call_llvm_assume"
+    fn call_llvm_lifetime_end_p0(a0: u64, a1: u64) = "bk_call_llvm_lifetime_end_p0"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_boot_p() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_boot_p"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn addr_x86_init_noop() -> u64 = "bk_addr_x86_init_noop"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_x86_in() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_x86_in"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn addr_jailhouse_timer_init() -> u64 = "bk_addr_jailhouse_timer_init"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_x86_in_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_x86_in_2"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_x86_in_3() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_x86_in_3"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_x86_in_4() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_x86_in_4"
+    fn addr_jailhouse_parse_smp_config() -> u64 = "bk_addr_jailhouse_parse_smp_config"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_x86_in_5() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_x86_in_5"
+    fn addr_jailhouse_pci_arch_init() -> u64 = "bk_addr_jailhouse_pci_arch_init"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_x86_in_6() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_x86_in_6"
+    fn addr_jailhouse_get_tsc() -> u64 = "bk_addr_jailhouse_get_tsc"
+    fn addr_x86_platform() -> u64 = "bk_addr_x86_platform"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_x86_pl() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_x86_pl"
+    fn addr_jailhouse_get_wallclock() -> u64 = "bk_addr_jailhouse_get_wallclock"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_x86_pl_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_x86_pl_2"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_x86_pl_3() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_x86_pl_3"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_x86_pl_4() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_x86_pl_4"
+    fn write_i32_2(a0: u32, a1: u64) = "bk_write_i32_2"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_x86_pl_5() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_x86_pl_5"
+    fn addr_null_legacy_pic() -> u64 = "bk_addr_null_legacy_pic"
+    fn addr_legacy_pic() -> u64 = "bk_addr_legacy_pic"
+    fn addr_jailhouse_no_restart() -> u64 = "bk_addr_jailhouse_no_restart"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_machin() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_machin"
+    fn call_early_memremap(a0: u64, a1: u64) -> u64 = "bk_call_early_memremap"
+    fn read_i32_2(a0: u64) -> u32 = "bk_read_i32_2"
+    fn call_early_memunmap(a0: u64, a1: u64) = "bk_call_early_memunmap"
+    fn addr_str_5() -> u64 = "bk_addr_str_5"
+    fn call_panic(a0: u64) = "bk_call_panic"
+    fn call_llvm_umin_i32(a0: u32, a1: u32) -> u32 = "bk_call_llvm_umin_i32"
+    fn asm_anon(a0: u64) -> u64 = "bk_asm_anon"
+    fn addr_setup_data() -> u64 = "bk_addr_setup_data"
+    fn call_llvm_memcpy_p0_p0_i64(a0: u64, a1: u64, a2: u64, a3: bool) = "bk_call_llvm_memcpy_p0_p0_i64"
+    fn read_i16(a0: u64) -> u16 = "bk_read_i16"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_setup_() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_setup_"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_setup__2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_setup__2"
+    fn addr_pmtmr_ioport() -> u64 = "bk_addr_pmtmr_ioport"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_jailho() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_jailho"
+    fn asm_goto_1_jmp_2_l_objtool_nops_this_(a0: u64, a1: bool) = "bk_asm_goto_1_jmp_2_l_objtool_nops_this_"
+    fn jump_index() -> u32 = "bk_jump_index"
+    fn read_i32_3(a0: u64) -> u32 = "bk_read_i32_3"
+    fn addr_jailhouse_init_platform_unique_id_ddebug_461() -> u64 = "bk_addr_jailhouse_init_platform_unique_id_ddebug_461"
+    fn addr_str_9() -> u64 = "bk_addr_str_9"
+    fn call_dynamic_pr_debug(a0: u64, a1: u64, a2: u32) = "bk_call_dynamic_pr_debug"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_jailho_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_jailho_2"
+    fn call_dump_stack() = "bk_call_dump_stack"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_setup__3() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_setup__3"
+    fn read_i32_4(a0: u64) -> u32 = "bk_read_i32_4"
+    fn addr_precalibrated_tsc_khz() -> u64 = "bk_addr_precalibrated_tsc_khz"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_boot_c_3() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_boot_c_3"
+    fn addr_alternatives_patched() -> u64 = "bk_addr_alternatives_patched"
+    fn addr_str_10() -> u64 = "bk_addr_str_10"
+    fn addr_str_4() -> u64 = "bk_addr_str_4"
+    fn asm_1_ud2_pushsection_bug_table_(a0: u64, a1: u64, a2: u32, a3: u32, a4: u64) = "bk_asm_1_ud2_pushsection_bug_table_"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_boot_c_4() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_boot_c_4"
+    fn asm_lock_orb_1_b_0(a0: u64, a1: u32, a2: u64) = "bk_asm_lock_orb_1_b_0"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_cpu_ca() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_cpu_ca"
+    fn addr_pci_probe() -> u64 = "bk_addr_pci_probe"
+    fn addr_acpi_disabled() -> u64 = "bk_addr_acpi_disabled"
+    fn addr_acpi_pci_disabled() -> u64 = "bk_addr_acpi_pci_disabled"
+    fn addr_acpi_noirq() -> u64 = "bk_addr_acpi_noirq"
+    fn addr_jailhouse_serial_fixup() -> u64 = "bk_addr_jailhouse_serial_fixup"
+    fn call_serial8250_set_isa_configurator(a0: u64) = "bk_call_serial8250_set_isa_configurator"
+    fn addr_str_11() -> u64 = "bk_addr_str_11"
+    fn stack_i64(a0: u32) -> u64 = "bk_stack_i64"
+    fn write_i64(a0: u64, a1: u64) = "bk_write_i64"
+    fn call_llvm_read_register_i64_2() -> u64 = "bk_call_llvm_read_register_i64_2"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_pv_ops_2() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_pv_ops_2"
+    fn asm_alt_oldinstr_771_911_pushsec_2(a0: u64, a1: u64, a2: u64, a3: u64) -> u64 = "bk_asm_alt_oldinstr_771_911_pushsec_2"
+    fn op_extractvalue_i64_2(a0: u64) -> u64 = "bk_op_extractvalue_i64_2"
+    fn op_extractvalue_i64_3(a0: u64) -> u64 = "bk_op_extractvalue_i64_3"
+    fn read_i64_2(a0: u64) -> u64 = "bk_read_i64_2"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_setup__4() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_setup__4"
+    fn addr_lapic_timer_period() -> u64 = "bk_addr_lapic_timer_period"
+    fn stack_struct_mpc_intsrc(a0: u32) -> u64 = "bk_stack_struct_mpc_intsrc"
+    fn stack_struct_ioapic_domain_cfg(a0: u32) -> u64 = "bk_stack_struct_ioapic_domain_cfg"
+    fn addr_const_jailhouse_parse_smp_config_ioapic_cfg() -> u64 = "bk_addr_const_jailhouse_parse_smp_config_ioapic_cfg"
+    fn call_llvm_memcpy_p0_p0_i64_2(a0: u64, a1: u64, a2: u64, a3: bool) = "bk_call_llvm_memcpy_p0_p0_i64_2"
+    fn call_jailhouse_x2apic_init() = "bk_call_jailhouse_x2apic_init"
+    fn call_register_lapic_address(a0: u64) = "bk_call_register_lapic_address"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_setup__5() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_setup__5"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_setup__6() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_setup__6"
+    fn offset_255_x_i8(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_255_x_i8"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn call_topology_register_apic(a0: u32, a1: u32, a2: bool) = "bk_call_topology_register_apic"
+    fn addr_smp_found_config() -> u64 = "bk_addr_smp_found_config"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_setup__7() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_setup__7"
+    fn read_i8_2(a0: u64) -> u8 = "bk_read_i8_2"
+    fn addr_gsi_top() -> u64 = "bk_addr_gsi_top"
+    fn call_mp_register_ioapic(a0: u32, a1: u32, a2: u32, a3: u64) -> u32 = "bk_call_mp_register_ioapic"
+    fn call_mp_save_irq(a0: u64) = "bk_call_mp_save_irq"
+    fn call_pci_direct_init(a0: u32) = "bk_call_pci_direct_init"
+    fn addr_pcibios_last_bus() -> u64 = "bk_addr_pcibios_last_bus"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_setup__8() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_setup__8"
+    fn read_i64_3(a0: u64) -> u64 = "bk_read_i64_3"
+    fn call_pci_mmconfig_add(a0: u32, a1: u32, a2: u32, a3: u64) -> u64 = "bk_call_pci_mmconfig_add"
+    fn call_pci_mmcfg_arch_init() -> u32 = "bk_call_pci_mmcfg_arch_init"
+    fn call_llvm_memset_p0_i64_2(a0: u64, a1: u8, a2: u64, a3: bool) = "bk_call_llvm_memset_p0_i64_2"
+    fn addr_str_13() -> u64 = "bk_addr_str_13"
+    fn call_printk(a0: u64) -> u32 = "bk_call_printk"
+    fn call_machine_halt() = "bk_call_machine_halt"
+    fn addr_x2apic_phys() -> u64 = "bk_addr_x2apic_phys"
+    fn addr_str_12() -> u64 = "bk_addr_str_12"
+    fn call_default_acpi_madt_oem_check(a0: u64, a1: u64) -> u32 = "bk_call_default_acpi_madt_oem_check"
+    fn offset_i8_2(a0: u64, a1: u64) -> u64 = "bk_offset_i8_2"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_setup__9() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_setup__9"
+    fn addr_str_15() -> u64 = "bk_addr_str_15"
+    fn call_printk_2(a0: u64, a1: u32, a2: u64) -> u32 = "bk_call_printk_2"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub const init_str: str = "Jailhouse\x00"
+pub const init_x86_hyper_jailhouse: (str, str, u32, Fill, str, u64, str, u64, u64, u64, Fill, u8, Fill) = (".str", "jailhouse_detect", 0, Fill.zero, "jailhouse_init_platform", 0, "jailhouse_x2apic_available", 0, 0, 0, Fill.zero, 1, Fill.zero)
+pub const init_str_1: str = "Jailhouse\x00\x00\x00\x00"
+pub const init_jailhouse_init_platform_unique_id_addressable_sck_warn_trap_457: str = "__SCK__WARN_trap"
+pub const init_str_4: str = "arch/x86/kernel/jailhouse.c\x00"
+pub const init_str_5: str = "Jailhouse: No valid setup data found\x00"
+pub const init_jailhouse_init_platform_unique_id_addressable_sck_warn_trap_460: str = "__SCK__WARN_trap"
+pub const init_setup_data: Fill = Fill.zero
+pub const init_jailhouse_init_platform_unique_id_ddebug_461: (str, str, str, str, u8, u8, u8, u8, Fill, Fill) = (".str.7", ".str.8", ".str.4", ".str.9", 1, 1, 252, 0, Fill.zero, Fill.zero)
+pub const init_str_7: str = "jailhouse\x00"
+pub const init_str_8: str = "jailhouse_init_platform\x00"
+pub const init_str_9: str = "Jailhouse: PM-Timer IO Port: %#x\x0A\x00"
+pub const init_precalibrated_tsc_khz: u32 = 0
+pub const init_str_10: str = "alternatives_patched\x00"
+pub const init_str_11: str = "Jailhouse: Unsupported setup data structure\x00"
+pub const init_const_jailhouse_parse_smp_config_ioapic_cfg: (u32, Fill, str, u64) = (2, Fill.zero, "mp_ioapic_irqdomain_ops", 0)
+pub const init_str_12: Fill = Fill.zero
+pub const init_jailhouse_no_restart_entry: (str, str, str, u32, u64, u64) = (".str.13", ".str.14", ".str.4", 125, 0, 0)
+pub const init_str_13: str = "\x015Jailhouse: Restart not supported\x2C halting\x0A\x00"
+pub const init_str_14: str = "jailhouse_no_restart\x00"
+pub const init_jailhouse_no_restart_entry_ptr: str = "jailhouse_no_restart._entry"
+pub const init_jailhouse_serial_fixup_entry: (str, str, str, u32, u64, u64) = (".str.15", ".str.16", ".str.4", 170, 0, 0)
+pub const init_str_15: str = "\x016Enabling UART%u (port 0x%lx)\x0A\x00"
+pub const init_str_16: str = "jailhouse_serial_fixup\x00"
+pub const init_jailhouse_serial_fixup_entry_ptr: str = "jailhouse_serial_fixup._entry"
+
+@overflow(wrap)
+pub fn k_jailhouse_paravirt() -> bool needs { Kernel } {
+    let v1: u64 = 0
+    let v2: u64 = 0
+    let v10: u64 = 0
+    let v12: u64 = 0
+    let v13: u64 = 0
+    let v14: u64 = 0
+    let v15: u64 = 0
+    let v24: bool = false
+    let v25: u32 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                v1 = Kernel.stack_i32(1u32)
+                v2 = Kernel.stack_3_x_i32(1u32)
+                let v3: u32 = Kernel.read_i32(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c())
+                let v4: bool = v3.to_i32() < 0u32.to_i32()
+                if v4 { continue(29, 0) } else { continue(5, 0) }
+            }
+            5 => {
+                let v6: u64 = Kernel.read_volatile_i64(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c_2())
+                let v7: u64 = v6 & 2147483648u64
+                let v8: bool = v7 == 0u64
+                if v8 { continue(29, 5) } else { continue(9, 5) }
+            }
+            9 => {
+                Kernel.call_llvm_lifetime_start_p0(4u64, v1)
+                Kernel.call_llvm_lifetime_start_p0(12u64, v2)
+                Kernel.call_llvm_memset_p0_i64(v2, 0u8, 12u64, false)
+                v10 = Kernel.offset_i8(v2, 4u64)
+                let v11: u64 = Kernel.offset_i8(v2, 8u64)
+                v12 = Kernel.op_ptrtoint_i64(v1)
+                v13 = Kernel.op_ptrtoint_i64(v2)
+                v14 = Kernel.op_ptrtoint_i64(v10)
+                v15 = Kernel.op_ptrtoint_i64(v11)
+                continue(16, 9)
+            }
+            16 => {
+                let t17: u32 = match prev { 9 => 1073741824u32, 16 => v25, _ => 0 }
+                let v17: u32 = t17
+                Kernel.write_i32(v17, v1)
+                Kernel.write_i32(0u32, v10)
+                let v18: u64 = Kernel.call_llvm_read_register_i64()
+                let v19: u64 = Kernel.asm_alt_oldinstr_771_911_pushsec(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_ops(), v12, v13, v14, v15, v18)
+                let v20: u64 = Kernel.op_extractvalue_i64(v19)
+                Kernel.call_llvm_write_register_i64(v20)
+                let v21: u64 = Kernel.asm_test_3_3_repe_cmpsb(Kernel.addr_str_1(), v2, 12u64)
+                let v22: u8 = Kernel.op_extractvalue_i8(v21)
+                let v23: bool = v22 < 2u8
+                Kernel.call_llvm_assume(v23)
+                v24 = v22 == 0u8
+                v25 = v17 + 256u32
+                let v26: bool = v17 > 1073807103u32
+                let v27: bool = if v24 { true } else { v26 }
+                if v27 { continue(28, 16) } else { continue(16, 16) }
+            }
+            28 => {
+                Kernel.call_llvm_lifetime_end_p0(12u64, v2)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v1)
+                continue(29, 28)
+            }
+            29 => {
+                let t30: bool = match prev { 28 => v24, 5 => false, 0 => false, _ => false }
+                let v30: bool = t30
+                return v30
+            }
+            _ => { assert false; return false }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_jailhouse_detect() -> u32 needs { Kernel } {
+    let v1: u64 = 0
+    let v2: u64 = 0
+    let v10: u64 = 0
+    let v12: u64 = 0
+    let v13: u64 = 0
+    let v14: u64 = 0
+    let v15: u64 = 0
+    let v17: u32 = 0
+    let v26: u32 = 0
+    let v29: u32 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                v1 = Kernel.stack_i32(1u32)
+                v2 = Kernel.stack_3_x_i32(1u32)
+                let v3: u32 = Kernel.read_i32(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c())
+                let v4: bool = v3.to_i32() < 0u32.to_i32()
+                if v4 { continue(30, 0) } else { continue(5, 0) }
+            }
+            5 => {
+                let v6: u64 = Kernel.read_volatile_i64(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c_2())
+                let v7: u64 = v6 & 2147483648u64
+                let v8: bool = v7 == 0u64
+                if v8 { continue(30, 5) } else { continue(9, 5) }
+            }
+            9 => {
+                Kernel.call_llvm_lifetime_start_p0(4u64, v1)
+                Kernel.call_llvm_lifetime_start_p0(12u64, v2)
+                Kernel.call_llvm_memset_p0_i64(v2, 0u8, 12u64, false)
+                v10 = Kernel.offset_i8(v2, 4u64)
+                let v11: u64 = Kernel.offset_i8(v2, 8u64)
+                v12 = Kernel.op_ptrtoint_i64(v1)
+                v13 = Kernel.op_ptrtoint_i64(v2)
+                v14 = Kernel.op_ptrtoint_i64(v10)
+                v15 = Kernel.op_ptrtoint_i64(v11)
+                continue(16, 9)
+            }
+            16 => {
+                let t17: u32 = match prev { 9 => 1073741824u32, 25 => v26, _ => 0 }
+                v17 = t17
+                Kernel.write_i32(v17, v1)
+                Kernel.write_i32(0u32, v10)
+                let v18: u64 = Kernel.call_llvm_read_register_i64()
+                let v19: u64 = Kernel.asm_alt_oldinstr_771_911_pushsec(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_ops(), v12, v13, v14, v15, v18)
+                let v20: u64 = Kernel.op_extractvalue_i64(v19)
+                Kernel.call_llvm_write_register_i64(v20)
+                let v21: u64 = Kernel.asm_test_3_3_repe_cmpsb(Kernel.addr_str_1(), v2, 12u64)
+                let v22: u8 = Kernel.op_extractvalue_i8(v21)
+                let v23: bool = v22 < 2u8
+                Kernel.call_llvm_assume(v23)
+                let v24: bool = v22 == 0u8
+                if v24 { continue(28, 16) } else { continue(25, 16) }
+            }
+            25 => {
+                v26 = v17 + 256u32
+                let v27: bool = v17 < 1073807104u32
+                if v27 { continue(16, 25) } else { continue(28, 25) }
+            }
+            28 => {
+                let t29: u32 = match prev { 16 => v17, 25 => 0u32, _ => 0 }
+                v29 = t29
+                Kernel.call_llvm_lifetime_end_p0(12u64, v2)
+                Kernel.call_llvm_lifetime_end_p0(4u64, v1)
+                continue(30, 28)
+            }
+            30 => {
+                let t31: u32 = match prev { 28 => v29, 5 => 0u32, 0 => 0u32, _ => 0 }
+                let v31: u32 = t31
+                return v31
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_jailhouse_init_platform() needs { Kernel } {
+    let v1_pa_data: u64 = 0
+    let v3_pa_data: u64 = 0
+    let v7: u64 = 0
+    let v11: u32 = 0
+    let v22: u16 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                v1_pa_data = Kernel.read_i64(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_p())
+                Kernel.write_ptr(Kernel.addr_x86_init_noop(), Kernel.const_getelementptr_inbounds_nuw_i8_ptr_x86_in())
+                Kernel.write_ptr(Kernel.addr_jailhouse_timer_init(), Kernel.const_getelementptr_inbounds_nuw_i8_ptr_x86_in_2())
+                Kernel.write_ptr(Kernel.addr_x86_init_noop(), Kernel.const_getelementptr_inbounds_nuw_i8_ptr_x86_in_3())
+                Kernel.write_ptr(Kernel.addr_x86_init_noop(), Kernel.const_getelementptr_inbounds_nuw_i8_ptr_x86_in_4())
+                Kernel.write_ptr(Kernel.addr_jailhouse_parse_smp_config(), Kernel.const_getelementptr_inbounds_nuw_i8_ptr_x86_in_5())
+                Kernel.write_ptr(Kernel.addr_jailhouse_pci_arch_init(), Kernel.const_getelementptr_inbounds_nuw_i8_ptr_x86_in_6())
+                Kernel.write_ptr(Kernel.addr_jailhouse_get_tsc(), Kernel.addr_x86_platform())
+                Kernel.write_ptr(Kernel.addr_jailhouse_get_tsc(), Kernel.const_getelementptr_inbounds_nuw_i8_ptr_x86_pl())
+                Kernel.write_ptr(Kernel.addr_jailhouse_get_wallclock(), Kernel.const_getelementptr_inbounds_nuw_i8_ptr_x86_pl_2())
+                Kernel.write_i32(0u32, Kernel.const_getelementptr_inbounds_nuw_i8_ptr_x86_pl_3())
+                Kernel.write_i32_2(0u32, Kernel.const_getelementptr_inbounds_nuw_i8_ptr_x86_pl_4())
+                Kernel.write_i32_2(0u32, Kernel.const_getelementptr_inbounds_nuw_i8_ptr_x86_pl_5())
+                Kernel.write_ptr(Kernel.addr_null_legacy_pic(), Kernel.addr_legacy_pic())
+                Kernel.write_ptr(Kernel.addr_jailhouse_no_restart(), Kernel.const_getelementptr_inbounds_nuw_i8_ptr_machin())
+                continue(2, 0)
+            }
+            2 => {
+                let t3: u64 = match prev { 0 => v1_pa_data, 5 => v7, _ => 0 }
+                v3_pa_data = t3
+                let v4: bool = v3_pa_data == 0u64
+                if v4 { continue(13, 2) } else { continue(5, 2) }
+            }
+            5 => {
+                let v6_mapping: u64 = Kernel.call_early_memremap(v3_pa_data, 16u64)
+                v7 = Kernel.read_i64(v6_mapping)
+                let v8: u64 = Kernel.offset_i8(v6_mapping, 8u64)
+                let v9: u32 = Kernel.read_i32_2(v8)
+                let v10: u64 = Kernel.offset_i8(v6_mapping, 12u64)
+                v11 = Kernel.read_i32_2(v10)
+                Kernel.call_early_memunmap(v6_mapping, 16u64)
+                let v12: bool = v9 == 6u32
+                if v12 { continue(14, 5) } else { continue(2, 5) }
+            }
+            13 => {
+                Kernel.call_panic(Kernel.addr_str_5())
+                assert false; return
+            }
+            14 => {
+                let v15: bool = v11 < 4u32
+                if v15 { continue(57, 14) } else { continue(16, 14) }
+            }
+            16 => {
+                let v17_pa_data: u64 = v3_pa_data + 16u64
+                let v18: u32 = Kernel.call_llvm_umin_i32(v11, 284u32)
+                let v19: u64 = v18.to_u64()
+                let v20_mapping: u64 = Kernel.call_early_memremap(v17_pa_data, v19)
+                let v21_copy_size: u64 = Kernel.asm_anon(v19)
+                Kernel.call_llvm_memcpy_p0_p0_i64(Kernel.addr_setup_data(), v20_mapping, v21_copy_size, false)
+                Kernel.call_early_memunmap(v20_mapping, v19)
+                v22 = Kernel.read_i16(Kernel.addr_setup_data())
+                let v23: bool = v22 == 0u16
+                let v24: u16 = Kernel.read_i16(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_setup_())
+                let v25: bool = v24 != 1u16
+                let v26: bool = if v23 { true } else { v25 }
+                if v26 { continue(57, 16) } else { continue(27, 16) }
+            }
+            27 => {
+                let v28: bool = v22 == 1u16
+                let v29: bool = v11 < 280u32
+                let v30: bool = if v28 { v29 } else { false }
+                if v30 { continue(57, 27) } else { continue(31, 27) }
+            }
+            31 => {
+                let v32: bool = v22 > 1u16
+                let v33: bool = v11 < 284u32
+                let v34: bool = if v32 { v33 } else { false }
+                if v34 { continue(57, 31) } else { continue(35, 31) }
+            }
+            35 => {
+                let v36: u16 = Kernel.read_i16(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_setup__2())
+                let v37: u32 = v36.to_u32()
+                Kernel.write_i32(v37, Kernel.addr_pmtmr_ioport())
+                Kernel.asm_goto_1_jmp_2_l_objtool_nops_this_(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_jailho(), false)
+                match Kernel.jump_index() {
+                    0 => continue(44, 35)
+                    _ => continue(38, 35)
+                }
+            }
+            38 => {
+                let v39: u32 = Kernel.read_i32_3(Kernel.addr_pmtmr_ioport())
+                Kernel.call_dynamic_pr_debug(Kernel.addr_jailhouse_init_platform_unique_id_ddebug_461(), Kernel.addr_str_9(), v39)
+                let v40: u32 = Kernel.read_i32(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_jailho_2())
+                let v41: u32 = v40 & 1073741824u32
+                let v42: bool = v41 == 0u32
+                if v42 { continue(44, 38) } else { continue(43, 38) }
+            }
+            43 => {
+                Kernel.call_dump_stack()
+                continue(44, 43)
+            }
+            44 => {
+                let v45: u32 = Kernel.read_i32_4(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_setup__3())
+                Kernel.write_i32(v45, Kernel.addr_precalibrated_tsc_khz())
+                let v46: u64 = Kernel.read_volatile_i64(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c_3())
+                let v47: bool = v46.to_i64() < 0u64.to_i64()
+                let v48: u32 = Kernel.read_i32_3(Kernel.addr_alternatives_patched())
+                let v49: bool = v48 == 0u32
+                let v50: bool = if v47 { true } else { v49 }
+                if v50 { continue(52, 44) } else { continue(51, 44) }
+            }
+            51 => {
+                Kernel.asm_1_ud2_pushsection_bug_table_(Kernel.addr_str_10(), Kernel.addr_str_4(), 260u32, 2305u32, 16u64)
+                continue(52, 51)
+            }
+            52 => {
+                Kernel.asm_lock_orb_1_b_0(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c_4(), 128u32, Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c_4())
+                Kernel.asm_lock_orb_1_b_0(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_cpu_ca(), 128u32, Kernel.const_getelementptr_inbounds_nuw_i8_ptr_cpu_ca())
+                Kernel.write_i32(0u32, Kernel.addr_pci_probe())
+                Kernel.write_i32(1u32, Kernel.addr_acpi_disabled())
+                Kernel.write_i32(1u32, Kernel.addr_acpi_pci_disabled())
+                Kernel.write_i32(1u32, Kernel.addr_acpi_noirq())
+                let v53: u16 = Kernel.read_i16(Kernel.addr_setup_data())
+                let v54: bool = v53 > 1u16
+                if v54 { continue(55, 52) } else { continue(56, 52) }
+            }
+            55 => {
+                Kernel.call_serial8250_set_isa_configurator(Kernel.addr_jailhouse_serial_fixup())
+                continue(56, 55)
+            }
+            56 => {
+                return
+            }
+            57 => {
+                Kernel.call_panic(Kernel.addr_str_11())
+                assert false; return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_jailhouse_x2apic_available() -> bool needs { Kernel } {
+    let v1: u64 = 0
+    let v16: bool = false
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                v1 = Kernel.stack_i64(1u32)
+                let v2: u64 = Kernel.read_volatile_i64(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c_2())
+                let v3: u64 = v2 & 2097152u64
+                let v4: bool = v3 == 0u64
+                if v4 { continue(17, 0) } else { continue(5, 0) }
+            }
+            5 => {
+                Kernel.call_llvm_lifetime_start_p0(8u64, v1)
+                Kernel.write_i64(0u64, v1)
+                let v6: u64 = Kernel.call_llvm_read_register_i64_2()
+                let v7: u64 = Kernel.op_ptrtoint_i64(v1)
+                let v8: u64 = Kernel.asm_alt_oldinstr_771_911_pushsec_2(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_ops_2(), 27u64, v7, v6)
+                let v9: u64 = Kernel.op_extractvalue_i64_2(v8)
+                let v10: u64 = Kernel.op_extractvalue_i64_3(v8)
+                Kernel.call_llvm_write_register_i64(v10)
+                let v11: u64 = v9 & 4294967295u64
+                let v12: bool = v11 == 0u64
+                let v13: u64 = Kernel.read_i64_2(v1)
+                let v14: u64 = v13 & 1024u64
+                let v15: bool = v14 != 0u64
+                v16 = if v12 { v15 } else { false }
+                Kernel.call_llvm_lifetime_end_p0(8u64, v1)
+                continue(17, 5)
+            }
+            17 => {
+                let t18: bool = match prev { 0 => false, 5 => v16, _ => false }
+                let v18: bool = t18
+                return v18
+            }
+            _ => { assert false; return false }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_jailhouse_timer_init() needs { Kernel } {
+    let v1: u32 = Kernel.read_i32_4(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_setup__4())
+    Kernel.write_i32(v1, Kernel.addr_lapic_timer_period())
+    return
+}
+
+@overflow(wrap)
+pub fn k_jailhouse_parse_smp_config() needs { Kernel } {
+    let v1: u64 = 0
+    let v2: u64 = 0
+    let v3: u64 = 0
+    let v11_cpu: u64 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                v1 = Kernel.stack_struct_mpc_intsrc(1u32)
+                v2 = Kernel.stack_struct_mpc_intsrc(1u32)
+                v3 = Kernel.stack_struct_ioapic_domain_cfg(1u32)
+                Kernel.call_llvm_lifetime_start_p0(24u64, v3)
+                Kernel.call_llvm_memcpy_p0_p0_i64_2(v3, Kernel.addr_const_jailhouse_parse_smp_config_ioapic_cfg(), 24u64, false)
+                Kernel.call_jailhouse_x2apic_init()
+                Kernel.call_register_lapic_address(4276092928u64)
+                let v4: u16 = Kernel.read_i16(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_setup__5())
+                let v5: bool = v4 == 0u16
+                if v5 { continue(15, 0) } else { continue(6, 0) }
+            }
+            6 => {
+                let t7: u64 = match prev { 6 => v11_cpu, 0 => 0u64, _ => 0 }
+                let v7_cpu: u64 = t7
+                let v8: u64 = Kernel.offset_255_x_i8(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_setup__6(), 0u64, v7_cpu)
+                let v9: u8 = Kernel.read_i8(v8)
+                let v10: u32 = v9.to_u32()
+                Kernel.call_topology_register_apic(v10, 4294967295u32, true)
+                v11_cpu = v7_cpu + 1u64
+                let v12: u16 = Kernel.read_i16(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_setup__5())
+                let v13: u64 = v12.to_u64()
+                let v14: bool = v11_cpu < v13
+                if v14 { continue(6, 6) } else { continue(15, 6) }
+            }
+            15 => {
+                Kernel.write_i32(1u32, Kernel.addr_smp_found_config())
+                let v16: u8 = Kernel.read_i8_2(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_setup__7())
+                let v17: bool = v16 == 0u8
+                if v17 { continue(24, 15) } else { continue(18, 15) }
+            }
+            18 => {
+                let v19: u32 = Kernel.read_i32_3(Kernel.addr_gsi_top())
+                let v20: u32 = Kernel.call_mp_register_ioapic(0u32, 4273995776u32, v19, v3)
+                let v21: u16 = Kernel.read_i16(Kernel.addr_setup_data())
+                let v22: bool = v21 < 2u16
+                if v22 { continue(23, 18) } else { continue(24, 18) }
+            }
+            23 => {
+                Kernel.call_llvm_lifetime_start_p0(8u64, v2)
+                Kernel.write_i64(216176080648994819u64, v2)
+                Kernel.call_mp_save_irq(v2)
+                Kernel.call_llvm_lifetime_end_p0(8u64, v2)
+                Kernel.call_llvm_lifetime_start_p0(8u64, v1)
+                Kernel.write_i64(288234774198550531u64, v1)
+                Kernel.call_mp_save_irq(v1)
+                Kernel.call_llvm_lifetime_end_p0(8u64, v1)
+                continue(24, 23)
+            }
+            24 => {
+                Kernel.call_llvm_lifetime_end_p0(24u64, v3)
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_jailhouse_pci_arch_init() -> u32 needs { Kernel } {
+    let v1: u32 = 0
+    let v5: u32 = 0
+    let v6: u64 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                Kernel.call_pci_direct_init(1u32)
+                v1 = Kernel.read_i32_3(Kernel.addr_pcibios_last_bus())
+                let v2: bool = v1.to_i32() < 0u32.to_i32()
+                if v2 { continue(3, 0) } else { continue(4, 0) }
+            }
+            3 => {
+                Kernel.write_i32(255u32, Kernel.addr_pcibios_last_bus())
+                continue(4, 3)
+            }
+            4 => {
+                let t5: u32 = match prev { 3 => 255u32, 0 => v1, _ => 0 }
+                v5 = t5
+                v6 = Kernel.read_i64_3(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_setup__8())
+                let v7: bool = v6 == 0u64
+                if v7 { continue(11, 4) } else { continue(8, 4) }
+            }
+            8 => {
+                let v9: u64 = Kernel.call_pci_mmconfig_add(0u32, 0u32, v5, v6)
+                let v10: u32 = Kernel.call_pci_mmcfg_arch_init()
+                continue(11, 8)
+            }
+            11 => {
+                return 0u32
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_jailhouse_get_tsc() -> u64 needs { Kernel } {
+    let v1: u32 = Kernel.read_i32_3(Kernel.addr_precalibrated_tsc_khz())
+    let v2: u64 = v1.to_u64()
+    return v2
+}
+
+@overflow(wrap)
+pub fn k_jailhouse_get_wallclock(v0_now: u64) needs { Kernel } {
+    Kernel.call_llvm_memset_p0_i64_2(v0_now, 0u8, 16u64, false)
+    return
+}
+
+@overflow(wrap)
+pub fn k_jailhouse_no_restart() needs { Kernel } {
+    let v1: u32 = Kernel.call_printk(Kernel.addr_str_13())
+    Kernel.call_machine_halt()
+    return
+}
+
+@overflow(wrap)
+pub fn k_jailhouse_x2apic_init() needs { Kernel } {
+    let v1: u64 = 0
+    loop (pc: u32 = 0, prev: u32 = 0) {
+        match pc {
+            0 => {
+                v1 = Kernel.stack_i64(1u32)
+                let v2: u64 = Kernel.read_volatile_i64(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_boot_c_2())
+                let v3: u64 = v2 & 2097152u64
+                let v4: bool = v3 == 0u64
+                if v4 { continue(19, 0) } else { continue(5, 0) }
+            }
+            5 => {
+                Kernel.call_llvm_lifetime_start_p0(8u64, v1)
+                Kernel.write_i64(0u64, v1)
+                let v6: u64 = Kernel.call_llvm_read_register_i64_2()
+                let v7: u64 = Kernel.op_ptrtoint_i64(v1)
+                let v8: u64 = Kernel.asm_alt_oldinstr_771_911_pushsec_2(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_pv_ops_2(), 27u64, v7, v6)
+                let v9: u64 = Kernel.op_extractvalue_i64_2(v8)
+                let v10: u64 = Kernel.op_extractvalue_i64_3(v8)
+                Kernel.call_llvm_write_register_i64(v10)
+                let v11: u64 = v9 & 4294967295u64
+                let v12: bool = v11 != 0u64
+                let v13: u64 = Kernel.read_i64_2(v1)
+                let v14: u64 = v13 & 1024u64
+                let v15: bool = v14 == 0u64
+                let v16: bool = if v12 { true } else { v15 }
+                Kernel.call_llvm_lifetime_end_p0(8u64, v1)
+                if v16 { continue(19, 5) } else { continue(17, 5) }
+            }
+            17 => {
+                Kernel.write_i32(1u32, Kernel.addr_x2apic_phys())
+                let v18: u32 = Kernel.call_default_acpi_madt_oem_check(Kernel.addr_str_12(), Kernel.addr_str_12())
+                continue(19, 17)
+            }
+            19 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_jailhouse_serial_fixup(v0: u32, v1_up: u64, v2: u64) needs { Kernel } {
+    let v4: u64 = 0
+    let v5: u64 = 0
+    let v6: u64 = 0
+    let v11: u64 = 0
+    loop (pc: u32 = 3, prev: u32 = 3) {
+        match pc {
+            3 => {
+                v4 = Kernel.stack_struct_mpc_intsrc(1u32)
+                v5 = Kernel.offset_i8_2(v1_up, 8u64)
+                v6 = Kernel.read_i64_2(v5)
+                match v6 {
+                    1016 => continue(10, 3)
+                    760 => continue(7, 3)
+                    1000 => continue(8, 3)
+                    744 => continue(9, 3)
+                    _ => continue(26, 3)
+                }
+            }
+            7 => {
+                continue(10, 7)
+            }
+            8 => {
+                continue(10, 8)
+            }
+            9 => {
+                continue(10, 9)
+            }
+            10 => {
+                let t11: u64 = match prev { 3 => 0u64, 7 => 1u64, 8 => 2u64, 9 => 3u64, _ => 0 }
+                v11 = t11
+                let v12: u32 = Kernel.read_i32_4(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_setup__9())
+                let v13: u64 = v12.to_u64()
+                let v14: u64 = 1u64 << v11
+                let v15: u64 = v14 & v13
+                let v16: bool = v15 == 0u64
+                if v16 { continue(25, 10) } else { continue(17, 10) }
+            }
+            17 => {
+                let v18: u32 = v11.to_u32()
+                let v19: u32 = Kernel.call_printk_2(Kernel.addr_str_15(), v18, v6)
+                let v20: u64 = Kernel.offset_i8_2(v1_up, 192u64)
+                let v21: u32 = Kernel.read_i32(v20)
+                Kernel.call_llvm_lifetime_start_p0(8u64, v4)
+                Kernel.write_i64(327683u64, v4)
+                let v22: u64 = Kernel.offset_i8(v4, 5u64)
+                let v23: u8 = v21.to_u8()
+                Kernel.write_i8(v23, v22)
+                let v24: u64 = Kernel.offset_i8(v4, 7u64)
+                Kernel.write_i8(v23, v24)
+                Kernel.call_mp_save_irq(v4)
+                Kernel.call_llvm_lifetime_end_p0(8u64, v4)
+                continue(26, 17)
+            }
+            25 => {
+                Kernel.write_i64(0u64, v5)
+                continue(26, 25)
+            }
+            26 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+

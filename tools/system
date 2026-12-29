@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Boot the kernel with an Arch Linux userspace on a temporary virtio disk."""
+import argparse
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+from inventory import BUILD, ROOT, RELEASE
+
+CHECKS = ["systemd multi-user target on virtio ext4", "signed module via kmod",
+          "cgroup v2 and private mount namespace", "network namespaces veth and nftables counters",
+          "loop mount and compressed archive readback", "no failed system services"]
+
+
+def boot(kernel, disk, console, programs, cpus):
+    args = ["qemu-system-x86_64", "-accel", "kvm", "-cpu", "host", "-m", "2560", "-smp", str(cpus), "-no-reboot",
+            "-nodefaults", "-nic", "none", "-monitor", "none", "-serial", "stdio", "-display", "none",
+            "-device", "virtio-rng-pci", "-device", "virtio-blk-pci,drive=d0",
+            "-drive", f"file={str(disk).replace(',', ',,')},if=none,id=d0,format=raw,cache=none",
+            "-kernel", kernel / "vmlinuz", "-append", "root=/dev/vda rw rootwait rootfstype=ext4 console=ttyS0 "
+            "loglevel=4 panic=-1 module.sig_enforce=1 systemd.unit=bloodkernel.service systemd.firstboot=no "
+            "systemd.getty_auto=no systemd.show_status=error systemd.log_color=no"]
+    with console.open("wb") as output:
+        result = subprocess.run(args, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
+                                timeout=480 if programs else 240)
+    text = console.read_text(errors="replace")
+    checks = [line for line in text.splitlines() if line.startswith("BKU ")]
+    print("\n".join(checks), flush=True)
+    expected = [f"BKU BOOT arch {RELEASE} x86_64", *("BKU PASS " + name for name in CHECKS), "BKU COMPLETE"]
+    warnings = re.search(r"Kernel panic|Oops:|BUG:|WARNING: CPU:|Call Trace:|BKU FAIL", text)
+    results = [line for line in text.splitlines() if line.startswith("BKT RESULT ")]
+    if programs:
+        print("\n".join(results), flush=True)
+    passed = results == ["BKT RESULT " + name + " 0" for name in programs]
+    if result.returncode or not passed or checks != expected or warnings or "reboot: Power down" not in text:
+        print("\n".join(text.splitlines()[-25:]))
+        raise SystemExit(f"Arch guest failed. See {console}")
+    subprocess.run(["e2fsck", "-fn", disk], check=True)
+    print(f"Verified {len(CHECKS)} system checks and the root filesystem. Log in {console}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("tree", nargs="?", default="blood")
+    parser.add_argument("--cpus", type=int, choices=(1, 2, 4), default=4)
+    parser.add_argument("--selftests", action="store_true", help="also run the upstream suite built by tools/selftests")
+    args = parser.parse_args()
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+", args.tree):
+        parser.error("invalid tree name")
+    archive = subprocess.check_output([ROOT / "tools/arch-bootstrap"], text=True).strip()
+    stage = BUILD / args.tree
+    if args.tree != "reference":
+        stage = stage / "staging"
+    kernel = stage / "usr/lib/modules" / RELEASE
+    work = BUILD / "guest"
+    work.mkdir(exist_ok=True)
+    programs = []
+    tests = []
+    if args.selftests:
+        directory = BUILD / "selftests/bin"
+        programs = (ROOT / "profiles/selftests.list").read_text().splitlines()
+        if not programs or programs != (directory / "programs").read_text().splitlines():
+            parser.error("run tools/selftests to build the current selection")
+        tests.append(directory)
+    suffix = "-selftests" if programs else ""
+    if args.cpus != 4:
+        suffix += f"-{args.cpus}cpu"
+    with tempfile.TemporaryDirectory(dir=work, prefix="system-") as temp:
+        subprocess.run(["fakeroot", "--", ROOT / "tools/arch-image", temp, archive, kernel, *tests], cwd=ROOT, check=True)
+        boot(kernel, Path(temp) / "arch.ext4", work / ("system-" + args.tree + suffix + ".log"), programs, args.cpus)
+
+
+if __name__ == "__main__":
+    main()

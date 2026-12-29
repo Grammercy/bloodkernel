@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: GPL-2.0-only
+namespace kb
+
+priv struct Invalid { reason: str }
+
+priv fn reject(move reason: str) -> Invalid { Invalid { reason: move reason } }
+
+priv fn number(text: str) -> u64 fails { Invalid } {
+    std.num.parse_u64(text) ?? { fail reject("expected an unsigned number, got '$text'") }
+}
+
+priv fn split(text: str, sep: str) -> std.text.Pair fails { Invalid } {
+    std.text.split_once(text, sep) ?? { fail reject("missing '$sep' in '$text'") }
+}
+
+priv fn inside(text: str, start: str, end: str) -> str fails { Invalid } {
+    if !text.starts_with(start) || !text.ends_with(end) || text.len() < start.len() + end.len() {
+        fail reject("expected '$start' ... '$end' in '$text'")
+    }
+    text[start.len()..text.len() - end.len()].clone()
+}
+
+priv struct Lines {
+    rows: Vec<str>
+    at: u64 = 0
+}
+
+priv fn next(mut lines: Lines) -> str fails { Invalid } {
+    if lines.at >= lines.rows.len() { fail reject("unexpected end of file") }
+    lines.at += 1
+    lines.rows[lines.at - 1].clone()
+}
+
+priv fn expect(mut lines: Lines, want: str) fails { Invalid } {
+    let got = next(mut lines)?
+    if got != want { fail reject("expected '$want' at line ${lines.at}, got '$got'") }
+}
+
+priv fn begins(lines: Lines, prefix: str) -> bool {
+    lines.at < lines.rows.len() && lines.rows[lines.at].starts_with(prefix)
+}
+
+priv struct Library {
+    rules: Map<str, Vec<str>>
+    types: Map<str, str>
+}
+
+priv fn assembly(mut code: Lines, name: str) -> str fails { Invalid } {
+    let body = inside(next(mut code)?, "pub const $name: str = \"", "\"")?
+    if body.contains("\"") { fail reject("unexpected quote in $name") }
+    body.replace("$$$$", "$$").replace("\\n", "\\0A").replace("\\t", "\\09").replace("\\x", "\\")
+}
+
+priv fn library(mut layout: Lines, mut code: Lines) -> Library fails { Invalid } {
+    expect(mut layout, "BLOOD-KERNEL-5")?
+    let rules = Map.new<str, Vec<str>>()
+    let types = Map.new<str, str>()
+    while !begins(layout, "@IR") && !begins(layout, "@S\t") {
+        let line = next(mut layout)?
+        if line.starts_with("@A\t") {
+            let op = split(line[3..line.len()], "\t")?
+            let text = assembly(mut code, "text_${op.before}")?
+            let site = split(op.after, "\x1e")?
+            line = "${op.before}\t${site.before}$text${site.after}"
+        } else if line.starts_with("@C\t") {
+            let typed = split(line[3..line.len()], "\t")?
+            let name = split(typed.after, "\t")?.before.clone()
+            types.insert(move name, typed.before.clone())
+            line = typed.after.clone()
+        }
+        let row = split(line, "\t")?
+        if rules.contains(row.before) { fail reject("duplicate intrinsic ${row.before}") }
+        rules.insert(row.before.clone(), row.after.split("\x1f"))
+    }
+    if begins(layout, "@S\t") {
+        expect(mut code, "extern service Kernel {")?
+        while begins(layout, "@S\t") {
+            let signature = next(mut layout)?
+            expect(mut code, signature[3..signature.len()])?
+        }
+        expect(mut code, "}")?
+    }
+    expect(mut layout, "@IR")?
+    Library { rules: move rules, types: move types }
+}
+
+priv fn compile(source: str, abi: str) -> str fails { Invalid } {
+    let layout = Lines { rows: abi.lines() }
+    let code = Lines { rows: [] }
+    let names = Map.new<str, str>()
+    let in_function = false
+    for raw in source.lines() {
+        let line = raw.trim()
+        if line.is_empty() || line.starts_with("//") { continue }
+        if line.starts_with("pub fn k_") {
+            names = Map.new<str, str>()
+            in_function = true
+        }
+        if in_function { line = local_names(line, mut names)? }
+        code.rows.push(move line)
+    }
+    if !begins(code, "namespace unit_") { fail reject("expected translation unit namespace") }
+    code.at += 1
+    let lib = library(mut layout, mut code)?
+    if begins(code, "@derive(Copy)") {
+        expect(mut code, "@derive(Copy)")?
+        expect(mut code, "pub enum Fill { zero, undefined, poison }")?
+    }
+    let out = ""
+    while layout.at < layout.rows.len() {
+        let line = next(mut layout)?
+        if line.starts_with("@M\t") {
+            let text = assembly(mut code, line[3..line.len()])?
+            out.push("module asm \"$text\"\n")
+        } else if line.starts_with("@T\t") {
+            let target = line[3..line.len()]
+            out.push("module asm($target)\n")
+            if !begins(layout, "@L\t") { fail reject("empty assembly group") }
+            while begins(layout, "@L\t") {
+                let item = next(mut layout)?
+                let text = assembly(mut code, item[3..item.len()])?
+                out.push("    \"$text\"\n")
+            }
+        } else if line.starts_with("@G\t") {
+            global_data(line[3..line.len()], mut code, mut layout, mut out)?
+        } else if line.starts_with("@F\t") {
+            let sig = line.split("\t")
+            if sig.len() < 4 { fail reject("invalid function header") }
+            function(mut code, mut layout, lib, sig, mut out)?
+        } else {
+            if line.starts_with("@I\t") || line == "@E" || line.starts_with("@L\t") {
+                fail reject("misplaced instruction annotation")
+            }
+            if line.starts_with("module asm") { fail reject("assembly outside Blood source") }
+            out.push(line)
+            out.push("\n")
+        }
+    }
+    if code.at != code.rows.len() { fail reject("unexpected source at line ${code.at + 1}") }
+    move out
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        if args.len() != 3 {
+            std.sys.Stdio.eprintln("usage: lower unit.blood unit.abi output.ll")
+            return 2
+        }
+        try {
+            let source = std.sys.Fs.read_text(args[0])?
+            let abi = std.sys.Fs.read_text(args[1])?
+            let result = compile(source, abi)?
+            std.sys.write_text(args[2], result)?
+            0
+        } catch {
+            Invalid { reason } => { std.sys.Stdio.eprintln("${args[0]}: $reason"); 1 }
+            std.sys.IoError { kind, path } => { std.sys.Stdio.eprintln("$path: ${std.sys.IoKind.message(kind)}"); 1 }
+            std.Malformed { .. } => { std.sys.Stdio.eprintln("expected UTF-8 input"); 1 }
+        }
+    }
+}

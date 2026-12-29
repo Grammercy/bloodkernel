@@ -1,0 +1,889 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// ****************************************************************************
+//
+// 	(C)Copyright 1998,1999 SysKonnect,
+// 	a business unit of Schneider & Koch & Co. Datensysteme GmbH.
+//
+// 	See the file "skfddi.c" for further information.
+//
+// 	The information in this file is provided "AS IS" without warranty.
+//
+// ****************************************************************************
+// drivers/net/fddi/skfp/rmt.c
+
+namespace unit_ab2193e9a96c2ebf
+
+extern service Kernel {
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn write_i16(a0: u16, a1: u64) = "bk_write_i16"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+    fn write_i8_2(a0: u8, a1: u64) = "bk_write_i8_2"
+    fn write_i32(a0: u32, a1: u64) = "bk_write_i32"
+    fn write_i8_3(a0: u8, a1: u64) = "bk_write_i8_3"
+    fn read_i16(a0: u64) -> u16 = "bk_read_i16"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn read_i8_2(a0: u64) -> u8 = "bk_read_i8_2"
+    fn call_ring_status_indication(a0: u64, a1: u64) = "bk_call_ring_status_indication"
+    fn call_rmt_indication(a0: u64, a1: u32) = "bk_call_rmt_indication"
+    fn call_smt_timer_stop(a0: u64, a1: u64) = "bk_call_smt_timer_stop"
+    fn call_sm_ma_control(a0: u64, a1: u32) = "bk_call_sm_ma_control"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn write_i8_4(a0: u8, a1: u64) = "bk_write_i8_4"
+    fn call_smt_timer_start(a0: u64, a1: u64, a2: u64, a3: u64) = "bk_call_smt_timer_start"
+    fn op_zext_i8(a0: bool) -> u8 = "bk_op_zext_i8"
+    fn call_smt_stat_counter(a0: u64, a1: u32) = "bk_call_smt_stat_counter"
+    fn call_sm_mac_check_beacon_claim(a0: u64) = "bk_call_sm_mac_check_beacon_claim"
+    fn call_sm_mac_get_tx_state(a0: u64) -> u32 = "bk_call_sm_mac_get_tx_state"
+    fn call_rmt_new_dup_actions(a0: u64) = "bk_call_rmt_new_dup_actions"
+    fn read_i8_3(a0: u64) -> u8 = "bk_read_i8_3"
+    fn addr_str() -> u64 = "bk_addr_str"
+    fn addr_str_5() -> u64 = "bk_addr_str_5"
+    fn call_printk(a0: u64, a1: u32, a2: u64) -> u32 = "bk_call_printk"
+    fn call_queue_event(a0: u64, a1: u32, a2: u32) = "bk_call_queue_event"
+    fn addr_str_8() -> u64 = "bk_addr_str_8"
+    fn write_i64(a0: u64, a1: u64) = "bk_write_i64"
+    fn addr_str_3() -> u64 = "bk_addr_str_3"
+    fn call_rmt_state_change(a0: u64, a1: u32) = "bk_call_rmt_state_change"
+}
+
+pub const init_rmt_fsm_entry: (str, str, str, u32, u64, u64) = (".str", ".str.1", ".str.2", 512, 0, 0)
+pub const init_str: str = "\x016SMT PANIC: code: %d\x2C msg: %s\x0A\x00"
+pub const init_str_1: str = "rmt_fsm\x00"
+pub const init_str_2: str = "drivers/net/fddi/skfp/rmt.c\x00"
+pub const init_rmt_fsm_entry_ptr: str = "rmt_fsm._entry"
+pub const init_str_3: str = "RMT : invalid state\x00"
+pub const init_rmt_new_dup_actions_entry: (str, str, str, u32, u64, u64) = (".str", ".str.4", ".str.2", 561, 0, 0)
+pub const init_str_4: str = "rmt_new_dup_actions\x00"
+pub const init_rmt_new_dup_actions_entry_ptr: str = "rmt_new_dup_actions._entry"
+pub const init_str_5: str = "RMT: duplicate MAC address detected. Ring NOT left!\x00"
+pub const init_rmt_new_dup_actions_entry_6: (str, str, str, u32, u64, u64) = (".str", ".str.4", ".str.2", 565, 0, 0)
+pub const init_rmt_new_dup_actions_entry_ptr_7: str = "rmt_new_dup_actions._entry.6"
+pub const init_str_8: str = "RMT: duplicate MAC address detected. Ring left!\x00"
+pub const init_rmt_dup_actions_entry: (str, str, str, u32, u64, u64) = (".str", ".str.9", ".str.2", 527, 0, 0)
+pub const init_str_9: str = "rmt_dup_actions\x00"
+pub const init_rmt_dup_actions_entry_ptr: str = "rmt_dup_actions._entry"
+pub const init_rmt_dup_actions_entry_10: (str, str, str, u32, u64, u64) = (".str", ".str.9", ".str.2", 531, 0, 0)
+pub const init_rmt_dup_actions_entry_ptr_11: str = "rmt_dup_actions._entry.10"
+
+@overflow(wrap)
+pub fn k_rmt_init(v0_smc: u64) needs { Kernel } {
+    let v2: u64 = Kernel.offset_i8(v0_smc, 7056u64)
+    Kernel.write_i16(16u16, v2)
+    let v3: u64 = Kernel.offset_i8(v0_smc, 4848u64)
+    let v4: u64 = Kernel.offset_i8(v0_smc, 7062u64)
+    Kernel.write_i8(0u8, v4)
+    let v5: u64 = Kernel.offset_i8(v0_smc, 4853u64)
+    Kernel.write_i8_2(0u8, v5)
+    let v6: u64 = Kernel.offset_i8(v0_smc, 4854u64)
+    Kernel.write_i8(0u8, v6)
+    let v7: u64 = Kernel.offset_i8(v0_smc, 4852u64)
+    Kernel.write_i32(0u32, v3)
+    Kernel.write_i8_3(1u8, v7)
+    return
+}
+
+@overflow(wrap)
+pub fn k_rmt(v0_smc: u64, v1_event: u32) needs { Kernel } {
+    let v3: u64 = 0
+    let v4: u64 = 0
+    let v5: u64 = 0
+    let v6: u64 = 0
+    let v7: u64 = 0
+    let v8: u64 = 0
+    let v9: u64 = 0
+    let v10: u64 = 0
+    let v11: u64 = 0
+    let v12: u64 = 0
+    let v13: u64 = 0
+    let v14: u64 = 0
+    let v15: u64 = 0
+    let v16: u64 = 0
+    let v17: u64 = 0
+    let v18: u64 = 0
+    let v19: u64 = 0
+    let v20: u64 = 0
+    let v21: u64 = 0
+    let v22: u64 = 0
+    let v23: u64 = 0
+    let v24: u64 = 0
+    let v25: u64 = 0
+    let v26: u64 = 0
+    let v27: u64 = 0
+    let v28: u64 = 0
+    let v29: u64 = 0
+    let v30: u64 = 0
+    let v31: u64 = 0
+    let v32: u64 = 0
+    let v33: u16 = 0
+    let v35: u16 = 0
+    let v36_event: u32 = 0
+    let v38: bool = false
+    let v302: u16 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                v3 = Kernel.offset_i8(v0_smc, 7056u64)
+                v4 = Kernel.offset_i8(v0_smc, 4848u64)
+                v5 = Kernel.offset_i8(v0_smc, 4855u64)
+                v6 = Kernel.offset_i8(v0_smc, 4856u64)
+                v7 = Kernel.offset_i8(v0_smc, 4904u64)
+                v8 = Kernel.offset_i8(v0_smc, 4872u64)
+                v9 = Kernel.offset_i8(v0_smc, 4944u64)
+                v10 = Kernel.offset_i8(v0_smc, 4912u64)
+                v11 = Kernel.offset_i8(v0_smc, 4984u64)
+                v12 = Kernel.offset_i8(v0_smc, 4952u64)
+                v13 = Kernel.offset_i8(v0_smc, 4792u64)
+                v14 = Kernel.offset_i8(v0_smc, 4849u64)
+                v15 = Kernel.offset_i8(v0_smc, 4853u64)
+                v16 = Kernel.offset_i8(v0_smc, 4584u64)
+                v17 = Kernel.offset_i8(v0_smc, 4994u64)
+                v18 = Kernel.offset_i8(v0_smc, 4560u64)
+                v19 = Kernel.offset_i8(v0_smc, 4992u64)
+                v20 = Kernel.offset_i8(v0_smc, 6168u64)
+                v21 = Kernel.offset_i8(v0_smc, 4854u64)
+                v22 = Kernel.offset_i8(v0_smc, 4852u64)
+                v23 = Kernel.offset_i8(v0_smc, 4592u64)
+                v24 = Kernel.offset_i8(v0_smc, 4552u64)
+                v25 = Kernel.offset_i8(v0_smc, 4993u64)
+                v26 = Kernel.offset_i8(v0_smc, 4576u64)
+                v27 = Kernel.offset_i8(v0_smc, 4600u64)
+                v28 = Kernel.offset_i8(v0_smc, 7064u64)
+                v29 = Kernel.offset_i8(v0_smc, 7062u64)
+                v30 = Kernel.offset_i8(v0_smc, 4850u64)
+                v31 = Kernel.offset_i8(v0_smc, 4851u64)
+                v32 = Kernel.offset_i8(v0_smc, 4544u64)
+                v33 = Kernel.read_i16(v3)
+                continue(34, 2)
+            }
+            34 => {
+                let t35: u16 = match prev { 2 => v33, 301 => v302, _ => 0 }
+                let t36: u32 = match prev { 2 => v1_event, 301 => 0u32, _ => 0 }
+                v35 = t35
+                v36_event = t36
+                let v37: u8 = Kernel.read_i8(v5)
+                v38 = v37 == 0u8
+                if v38 { continue(39, 34) } else { continue(47, 34) }
+            }
+            39 => {
+                let v40: u8 = Kernel.read_i8_2(v6)
+                let v41: bool = v40 == 0u8
+                if v41 { continue(42, 39) } else { continue(47, 39) }
+            }
+            42 => {
+                match v35 {
+                    16 => continue(48, 42)
+                    0 => continue(301, 42)
+                    _ => continue(43, 42)
+                }
+            }
+            43 => {
+                let v44: u16 = Kernel.read_i16(v20)
+                let v45: u16 = v44 | 32u16
+                Kernel.write_i16(v45, v20)
+                let v46: u64 = v45.to_u64()
+                Kernel.call_ring_status_indication(v0_smc, v46)
+                Kernel.call_rmt_indication(v0_smc, 0u32)
+                Kernel.write_i16(16u16, v3)
+                continue(301, 43)
+            }
+            47 => {
+                match v35 {
+                    16 => continue(48, 47)
+                    0 => continue(63, 47)
+                    17 => continue(68, 47)
+                    1 => continue(83, 47)
+                    18 => continue(89, 47)
+                    2 => continue(121, 47)
+                    19 => continue(135, 47)
+                    3 => continue(142, 47)
+                    20 => continue(181, 47)
+                    4 => continue(187, 47)
+                    21 => continue(233, 47)
+                    5 => continue(248, 47)
+                    22 => continue(255, 47)
+                    6 => continue(267, 47)
+                    23 => continue(282, 47)
+                    7 => continue(301, 47)
+                    _ => continue(299, 47)
+                }
+            }
+            48 => {
+                let v49: u16 = Kernel.read_i16(v7)
+                let v50: bool = v49 == 0u16
+                if v50 { continue(52, 48) } else { continue(51, 48) }
+            }
+            51 => {
+                Kernel.call_smt_timer_stop(v0_smc, v8)
+                continue(52, 51)
+            }
+            52 => {
+                let v53: u16 = Kernel.read_i16(v9)
+                let v54: bool = v53 == 0u16
+                if v54 { continue(56, 52) } else { continue(55, 52) }
+            }
+            55 => {
+                Kernel.call_smt_timer_stop(v0_smc, v10)
+                continue(56, 55)
+            }
+            56 => {
+                let v57: u16 = Kernel.read_i16(v11)
+                let v58: bool = v57 == 0u16
+                if v58 { continue(60, 56) } else { continue(59, 56) }
+            }
+            59 => {
+                Kernel.call_smt_timer_stop(v0_smc, v12)
+                continue(60, 59)
+            }
+            60 => {
+                Kernel.call_sm_ma_control(v0_smc, 5u32)
+                Kernel.write_i8(0u8, v29)
+                Kernel.write_i8(0u8, v30)
+                Kernel.write_i8_2(0u8, v31)
+                Kernel.write_i8_3(1u8, v22)
+                let v61: u16 = Kernel.read_i16(v3)
+                let v62: u16 = v61 & 65519u16
+                Kernel.write_i16(v62, v3)
+                continue(301, 60)
+            }
+            63 => {
+                if v38 { continue(64, 63) } else { continue(67, 63) }
+            }
+            64 => {
+                let v65: u8 = Kernel.read_i8_2(v6)
+                let v66: bool = v65 == 0u8
+                if v66 { continue(301, 64) } else { continue(67, 64) }
+            }
+            67 => {
+                Kernel.call_sm_ma_control(v0_smc, 0u32)
+                Kernel.write_i16(17u16, v3)
+                continue(301, 67)
+            }
+            68 => {
+                let v69: u64 = Kernel.read_i64(v32)
+                Kernel.write_i8_4(0u8, v19)
+                Kernel.call_smt_timer_start(v0_smc, v8, v69, 196620u64)
+                let v70: u16 = Kernel.read_i16(v9)
+                let v71: bool = v70 == 0u16
+                if v71 { continue(73, 68) } else { continue(72, 68) }
+            }
+            72 => {
+                Kernel.call_smt_timer_stop(v0_smc, v10)
+                continue(73, 72)
+            }
+            73 => {
+                let v74: u16 = Kernel.read_i16(v11)
+                let v75: bool = v74 == 0u16
+                if v75 { continue(77, 73) } else { continue(76, 73) }
+            }
+            76 => {
+                Kernel.call_smt_timer_stop(v0_smc, v12)
+                continue(77, 76)
+            }
+            77 => {
+                Kernel.call_sm_ma_control(v0_smc, 1u32)
+                let v78: u16 = Kernel.read_i16(v20)
+                let v79: u16 = v78 | 32u16
+                Kernel.write_i16(v79, v20)
+                let v80: u64 = v79.to_u64()
+                Kernel.call_ring_status_indication(v0_smc, v80)
+                Kernel.write_i8_2(0u8, v31)
+                Kernel.call_rmt_indication(v0_smc, 0u32)
+                let v81: u16 = Kernel.read_i16(v3)
+                let v82: u16 = v81 & 65519u16
+                Kernel.write_i16(v82, v3)
+                continue(301, 77)
+            }
+            83 => {
+                match v36_event {
+                    1 => continue(84, 83)
+                    12 => continue(88, 83)
+                    _ => continue(301, 83)
+                }
+            }
+            84 => {
+                let v85: u16 = Kernel.read_i16(v20)
+                let v86: u16 = v85 | 2u16
+                Kernel.write_i16(v86, v20)
+                let v87: u64 = v86.to_u64()
+                Kernel.call_ring_status_indication(v0_smc, v87)
+                Kernel.write_i16(18u16, v3)
+                continue(301, 84)
+            }
+            88 => {
+                Kernel.write_i8_2(0u8, v15)
+                Kernel.write_i8_3(1u8, v22)
+                Kernel.write_i16(19u16, v3)
+                continue(301, 88)
+            }
+            89 => {
+                let v90: u16 = Kernel.read_i16(v7)
+                let v91: bool = v90 == 0u16
+                if v91 { continue(93, 89) } else { continue(92, 89) }
+            }
+            92 => {
+                Kernel.call_smt_timer_stop(v0_smc, v8)
+                continue(93, 92)
+            }
+            93 => {
+                let v94: u16 = Kernel.read_i16(v9)
+                let v95: bool = v94 == 0u16
+                if v95 { continue(97, 93) } else { continue(96, 93) }
+            }
+            96 => {
+                Kernel.call_smt_timer_stop(v0_smc, v10)
+                continue(97, 96)
+            }
+            97 => {
+                let v98: u16 = Kernel.read_i16(v11)
+                let v99: bool = v98 == 0u16
+                if v99 { continue(101, 97) } else { continue(100, 97) }
+            }
+            100 => {
+                Kernel.call_smt_timer_stop(v0_smc, v12)
+                continue(101, 100)
+            }
+            101 => {
+                Kernel.write_i8_3(0u8, v22)
+                let v102: u8 = Kernel.read_i8_2(v6)
+                let v103: bool = v102 == 0u8
+                if v103 { continue(105, 101) } else { continue(104, 101) }
+            }
+            104 => {
+                Kernel.write_i8(1u8, v30)
+                continue(105, 104)
+            }
+            105 => {
+                let v106: u8 = Kernel.read_i8(v5)
+                let v107: bool = v106 == 0u8
+                if v107 { continue(112, 105) } else { continue(108, 105) }
+            }
+            108 => {
+                Kernel.write_i8_2(1u8, v31)
+                let v109: u8 = Kernel.read_i8_2(v28)
+                let v110: bool = v109 != 0u8
+                let v111: u8 = Kernel.op_zext_i8(v110)
+                Kernel.write_i8(v111, v29)
+                continue(112, 108)
+            }
+            112 => {
+                let v113: u16 = Kernel.read_i16(v20)
+                let v114: u16 = v113 & 65503u16
+                Kernel.write_i16(v114, v20)
+                let v115: u64 = v114.to_u64()
+                Kernel.call_ring_status_indication(v0_smc, v115)
+                let v116: u16 = Kernel.read_i16(v20)
+                let v117: u16 = v116 | 2u16
+                Kernel.write_i16(v117, v20)
+                let v118: u64 = v117.to_u64()
+                Kernel.call_ring_status_indication(v0_smc, v118)
+                Kernel.call_rmt_indication(v0_smc, 1u32)
+                Kernel.call_smt_stat_counter(v0_smc, 0u32)
+                let v119: u16 = Kernel.read_i16(v3)
+                let v120: u16 = v119 & 65519u16
+                Kernel.write_i16(v120, v3)
+                continue(301, 112)
+            }
+            121 => {
+                match v36_event {
+                    2 => continue(122, 121)
+                    11 => continue(126, 121)
+                    _ => continue(131, 121)
+                }
+            }
+            122 => {
+                Kernel.write_i8(0u8, v29)
+                Kernel.write_i8(0u8, v30)
+                let v123: u16 = Kernel.read_i16(v20)
+                let v124: u16 = v123 | 2u16
+                Kernel.write_i16(v124, v20)
+                let v125: u64 = v124.to_u64()
+                Kernel.call_ring_status_indication(v0_smc, v125)
+                Kernel.write_i16(17u16, v3)
+                continue(301, 122)
+            }
+            126 => {
+                let v127: u8 = Kernel.read_i8_2(v28)
+                let v128: bool = v127 == 0u8
+                if v128 { continue(130, 126) } else { continue(129, 126) }
+            }
+            129 => {
+                Kernel.write_i8(1u8, v29)
+                continue(301, 129)
+            }
+            130 => {
+                Kernel.write_i8(0u8, v29)
+                continue(301, 130)
+            }
+            131 => {
+                let v132: u8 = Kernel.read_i8_2(v4)
+                let v133: bool = v132 == 2u8
+                if v133 { continue(134, 131) } else { continue(301, 131) }
+            }
+            134 => {
+                Kernel.write_i8(0u8, v29)
+                Kernel.write_i8(0u8, v30)
+                Kernel.write_i8_2(1u8, v14)
+                Kernel.write_i16(21u16, v3)
+                continue(301, 134)
+            }
+            135 => {
+                let v136: u64 = Kernel.read_i64(v27)
+                let v137: u64 = v136 << 1u64
+                Kernel.write_i8_4(0u8, v19)
+                Kernel.call_smt_timer_start(v0_smc, v8, v137, 196624u64)
+                let v138: u64 = Kernel.read_i64(v24)
+                Kernel.write_i8_2(0u8, v25)
+                Kernel.call_smt_timer_start(v0_smc, v10, v138, 196621u64)
+                let v139: u64 = Kernel.read_i64(v16)
+                Kernel.write_i8(0u8, v17)
+                Kernel.call_smt_timer_start(v0_smc, v12, v139, 196625u64)
+                Kernel.call_sm_mac_check_beacon_claim(v0_smc)
+                let v140: u16 = Kernel.read_i16(v3)
+                let v141: u16 = v140 & 65519u16
+                Kernel.write_i16(v141, v3)
+                continue(301, 135)
+            }
+            142 => {
+                match v36_event {
+                    17 => continue(143, 142)
+                    16 => continue(145, 142)
+                    18 => continue(146, 142)
+                    1 => continue(149, 142)
+                    _ => continue(150, 142)
+                }
+            }
+            143 => {
+                let v144: u64 = Kernel.read_i64(v16)
+                Kernel.write_i8(0u8, v17)
+                Kernel.call_smt_timer_start(v0_smc, v12, v144, 196625u64)
+                Kernel.call_sm_mac_check_beacon_claim(v0_smc)
+                continue(301, 143)
+            }
+            145 => {
+                Kernel.write_i8_4(1u8, v19)
+                continue(301, 145)
+            }
+            146 => {
+                let v147: u64 = Kernel.read_i64(v27)
+                let v148: u64 = v147 << 1u64
+                Kernel.write_i8_4(0u8, v19)
+                Kernel.call_smt_timer_start(v0_smc, v8, v148, 196624u64)
+                continue(301, 146)
+            }
+            149 => {
+                Kernel.write_i16(18u16, v3)
+                continue(301, 149)
+            }
+            150 => {
+                let v151: u32 = v36_event + 4294967293u32
+                let v152: bool = v151 < 2u32
+                if v152 { continue(153, 150) } else { continue(157, 150) }
+            }
+            153 => {
+                let v154: u8 = Kernel.read_i8(v15)
+                let v155: bool = v154 == 0u8
+                if v155 { continue(157, 153) } else { continue(156, 153) }
+            }
+            156 => {
+                Kernel.write_i8_2(0u8, v15)
+                continue(301, 156)
+            }
+            157 => {
+                match v36_event {
+                    6 => continue(158, 157)
+                    5 => continue(167, 157)
+                    3 => continue(171, 157)
+                    7 => continue(175, 157)
+                    13 => continue(176, 157)
+                    _ => continue(301, 157)
+                }
+            }
+            158 => {
+                let v159: u8 = Kernel.read_i8(v15)
+                let v160: bool = v159 == 0u8
+                if v160 { continue(161, 158) } else { continue(301, 158) }
+            }
+            161 => {
+                let v162: u32 = Kernel.call_sm_mac_get_tx_state(v0_smc)
+                let v163: u32 = v162 & 4294967294u32
+                let v164: bool = v163 == 4u32
+                if v164 { continue(165, 161) } else { continue(301, 161) }
+            }
+            165 => {
+                Kernel.write_i8_2(1u8, v15)
+                let v166: u64 = Kernel.read_i64(v24)
+                Kernel.write_i8_2(0u8, v25)
+                Kernel.call_smt_timer_start(v0_smc, v10, v166, 196621u64)
+                continue(301, 165)
+            }
+            167 => {
+                let v168: u8 = Kernel.read_i8_2(v19)
+                let v169: bool = v168 == 0u8
+                if v169 { continue(301, 167) } else { continue(170, 167) }
+            }
+            170 => {
+                Kernel.call_rmt_new_dup_actions(v0_smc)
+                Kernel.write_i16(20u16, v3)
+                continue(301, 170)
+            }
+            171 => {
+                let v172: u8 = Kernel.read_i8_2(v19)
+                let v173: bool = v172 == 0u8
+                if v173 { continue(301, 171) } else { continue(174, 171) }
+            }
+            174 => {
+                Kernel.call_rmt_new_dup_actions(v0_smc)
+                Kernel.write_i16(20u16, v3)
+                continue(301, 174)
+            }
+            175 => {
+                Kernel.call_rmt_new_dup_actions(v0_smc)
+                Kernel.write_i16(20u16, v3)
+                continue(301, 175)
+            }
+            176 => {
+                if v38 { continue(301, 176) } else { continue(177, 176) }
+            }
+            177 => {
+                let v178: u8 = Kernel.read_i8(v15)
+                let v179: bool = v178 == 0u8
+                if v179 { continue(301, 177) } else { continue(180, 177) }
+            }
+            180 => {
+                Kernel.write_i16(22u16, v3)
+                continue(301, 180)
+            }
+            181 => {
+                let v182: u64 = Kernel.read_i64(v26)
+                Kernel.write_i8_4(0u8, v19)
+                Kernel.call_smt_timer_start(v0_smc, v8, v182, 196622u64)
+                let v183: u64 = Kernel.read_i64(v24)
+                Kernel.write_i8_2(0u8, v25)
+                Kernel.call_smt_timer_start(v0_smc, v10, v183, 196621u64)
+                let v184: u64 = Kernel.read_i64(v16)
+                Kernel.write_i8(0u8, v17)
+                Kernel.call_smt_timer_start(v0_smc, v12, v184, 196625u64)
+                Kernel.call_sm_mac_check_beacon_claim(v0_smc)
+                let v185: u16 = Kernel.read_i16(v3)
+                let v186: u16 = v185 & 65519u16
+                Kernel.write_i16(v186, v3)
+                continue(301, 181)
+            }
+            187 => {
+                let v188: bool = v36_event == 17u32
+                if v188 { continue(189, 187) } else { continue(191, 187) }
+            }
+            189 => {
+                let v190: u64 = Kernel.read_i64(v16)
+                Kernel.write_i8(0u8, v17)
+                Kernel.call_smt_timer_start(v0_smc, v12, v190, 196625u64)
+                Kernel.call_sm_mac_check_beacon_claim(v0_smc)
+                continue(301, 189)
+            }
+            191 => {
+                let v192: u8 = Kernel.read_i8(v14)
+                let v193: bool = v192 == 0u8
+                if v193 { continue(194, 191) } else { continue(195, 191) }
+            }
+            194 => {
+                Kernel.write_i16(17u16, v3)
+                continue(301, 194)
+            }
+            195 => {
+                let v196: u32 = v36_event + 4294967293u32
+                let v197: bool = v196 < 2u32
+                if v197 { continue(198, 195) } else { continue(202, 195) }
+            }
+            198 => {
+                let v199: u8 = Kernel.read_i8(v15)
+                let v200: bool = v199 == 0u8
+                if v200 { continue(202, 198) } else { continue(201, 198) }
+            }
+            201 => {
+                Kernel.write_i8_2(0u8, v15)
+                continue(301, 201)
+            }
+            202 => {
+                match v36_event {
+                    6 => continue(203, 202)
+                    14 => continue(212, 202)
+                    1 => continue(227, 202)
+                    13 => continue(228, 202)
+                    _ => continue(301, 202)
+                }
+            }
+            203 => {
+                let v204: u8 = Kernel.read_i8(v15)
+                let v205: bool = v204 == 0u8
+                if v205 { continue(206, 203) } else { continue(301, 203) }
+            }
+            206 => {
+                let v207: u32 = Kernel.call_sm_mac_get_tx_state(v0_smc)
+                let v208: u32 = v207 & 4294967294u32
+                let v209: bool = v208 == 4u32
+                if v209 { continue(210, 206) } else { continue(301, 206) }
+            }
+            210 => {
+                Kernel.write_i8_2(1u8, v15)
+                let v211: u64 = Kernel.read_i64(v24)
+                Kernel.write_i8_2(0u8, v25)
+                Kernel.call_smt_timer_start(v0_smc, v10, v211, 196621u64)
+                continue(301, 210)
+            }
+            212 => {
+                let v213: u8 = Kernel.read_i8(v15)
+                let v214: bool = v213 == 0u8
+                if v214 { continue(215, 212) } else { continue(301, 212) }
+            }
+            215 => {
+                let v216: u8 = Kernel.read_i8_3(v21)
+                let v217: bool = v216 == 0u8
+                if v217 { continue(218, 215) } else { continue(301, 215) }
+            }
+            218 => {
+                let v219: u64 = Kernel.read_i64(v23)
+                let v220: bool = v219 == 0u64
+                if v220 { continue(223, 218) } else { continue(221, 218) }
+            }
+            221 => {
+                let v222: u32 = Kernel.call_printk(Kernel.addr_str(), 138u32, Kernel.addr_str_5())
+                Kernel.call_queue_event(v0_smc, 1u32, 2u32)
+                continue(225, 221)
+            }
+            223 => {
+                let v224: u32 = Kernel.call_printk(Kernel.addr_str(), 135u32, Kernel.addr_str_8())
+                continue(225, 223)
+            }
+            225 => {
+                let t226: u32 = match prev { 221 => 1u32, 223 => 2u32, _ => 0 }
+                let v226: u32 = t226
+                Kernel.call_queue_event(v0_smc, 1u32, v226)
+                continue(301, 225)
+            }
+            227 => {
+                Kernel.write_i8_3(0u8, v22)
+                Kernel.write_i16(21u16, v3)
+                continue(301, 227)
+            }
+            228 => {
+                if v38 { continue(301, 228) } else { continue(229, 228) }
+            }
+            229 => {
+                let v230: u8 = Kernel.read_i8(v15)
+                let v231: bool = v230 == 0u8
+                if v231 { continue(301, 229) } else { continue(232, 229) }
+            }
+            232 => {
+                Kernel.write_i16(22u16, v3)
+                continue(301, 232)
+            }
+            233 => {
+                let v234: u16 = Kernel.read_i16(v7)
+                let v235: bool = v234 == 0u16
+                if v235 { continue(237, 233) } else { continue(236, 233) }
+            }
+            236 => {
+                Kernel.call_smt_timer_stop(v0_smc, v8)
+                continue(237, 236)
+            }
+            237 => {
+                let v238: u16 = Kernel.read_i16(v9)
+                let v239: bool = v238 == 0u16
+                if v239 { continue(241, 237) } else { continue(240, 237) }
+            }
+            240 => {
+                Kernel.call_smt_timer_stop(v0_smc, v10)
+                continue(241, 240)
+            }
+            241 => {
+                let v242: u16 = Kernel.read_i16(v11)
+                let v243: bool = v242 == 0u16
+                if v243 { continue(245, 241) } else { continue(244, 241) }
+            }
+            244 => {
+                Kernel.call_smt_timer_stop(v0_smc, v12)
+                continue(245, 244)
+            }
+            245 => {
+                let v246: u16 = Kernel.read_i16(v3)
+                let v247: u16 = v246 & 65519u16
+                Kernel.write_i16(v247, v3)
+                continue(301, 245)
+            }
+            248 => {
+                let v249: u8 = Kernel.read_i8_2(v4)
+                let v250: bool = v249 == 1u8
+                if v250 { continue(251, 248) } else { continue(252, 248) }
+            }
+            251 => {
+                Kernel.write_i8_2(0u8, v14)
+                Kernel.write_i16(18u16, v3)
+                continue(301, 251)
+            }
+            252 => {
+                let v253: bool = v36_event == 2u32
+                if v253 { continue(254, 252) } else { continue(301, 252) }
+            }
+            254 => {
+                Kernel.write_i8(0u8, v21)
+                Kernel.write_i8_2(0u8, v15)
+                Kernel.write_i16(20u16, v3)
+                continue(301, 254)
+            }
+            255 => {
+                let v256: u64 = Kernel.read_i64(v18)
+                Kernel.write_i8_4(0u8, v19)
+                Kernel.call_smt_timer_start(v0_smc, v8, v256, 196623u64)
+                let v257: u16 = Kernel.read_i16(v9)
+                let v258: bool = v257 == 0u16
+                if v258 { continue(260, 255) } else { continue(259, 255) }
+            }
+            259 => {
+                Kernel.call_smt_timer_stop(v0_smc, v10)
+                continue(260, 259)
+            }
+            260 => {
+                let v261: u64 = Kernel.read_i64(v16)
+                Kernel.write_i8(0u8, v17)
+                Kernel.call_smt_timer_start(v0_smc, v12, v261, 196625u64)
+                Kernel.call_sm_ma_control(v0_smc, 3u32)
+                let v262: u16 = Kernel.read_i16(v20)
+                let v263: u16 = v262 | 4096u16
+                Kernel.write_i16(v263, v20)
+                let v264: u64 = v263.to_u64()
+                Kernel.call_ring_status_indication(v0_smc, v264)
+                let v265: u16 = Kernel.read_i16(v3)
+                let v266: u16 = v265 & 65519u16
+                Kernel.write_i16(v266, v3)
+                continue(301, 260)
+            }
+            267 => {
+                let v268: bool = v36_event == 17u32
+                if v268 { continue(269, 267) } else { continue(271, 267) }
+            }
+            269 => {
+                let v270: u64 = Kernel.read_i64(v16)
+                Kernel.write_i8(0u8, v17)
+                Kernel.call_smt_timer_start(v0_smc, v12, v270, 196625u64)
+                Kernel.call_sm_mac_check_beacon_claim(v0_smc)
+                continue(301, 269)
+            }
+            271 => {
+                let v272: u32 = v36_event + 4294967293u32
+                let v273: bool = v272 < 2u32
+                if v273 { continue(274, 271) } else { continue(279, 271) }
+            }
+            274 => {
+                let v275: u8 = Kernel.read_i8(v14)
+                let v276: bool = v275 == 0u8
+                Kernel.write_i8_2(0u8, v15)
+                if v276 { continue(277, 274) } else { continue(278, 274) }
+            }
+            277 => {
+                Kernel.write_i16(19u16, v3)
+                continue(301, 277)
+            }
+            278 => {
+                Kernel.write_i16(20u16, v3)
+                continue(301, 278)
+            }
+            279 => {
+                let v280: bool = v36_event == 15u32
+                if v280 { continue(281, 279) } else { continue(301, 279) }
+            }
+            281 => {
+                Kernel.write_i16(23u16, v3)
+                continue(301, 281)
+            }
+            282 => {
+                let v283: u16 = Kernel.read_i16(v7)
+                let v284: bool = v283 == 0u16
+                if v284 { continue(286, 282) } else { continue(285, 282) }
+            }
+            285 => {
+                Kernel.call_smt_timer_stop(v0_smc, v8)
+                continue(286, 285)
+            }
+            286 => {
+                let v287: u16 = Kernel.read_i16(v9)
+                let v288: bool = v287 == 0u16
+                if v288 { continue(290, 286) } else { continue(289, 286) }
+            }
+            289 => {
+                Kernel.call_smt_timer_stop(v0_smc, v10)
+                continue(290, 289)
+            }
+            290 => {
+                let v291: u16 = Kernel.read_i16(v11)
+                let v292: bool = v291 == 0u16
+                if v292 { continue(294, 290) } else { continue(293, 290) }
+            }
+            293 => {
+                Kernel.call_smt_timer_stop(v0_smc, v12)
+                continue(294, 293)
+            }
+            294 => {
+                let v295: u64 = Kernel.read_i64(v13)
+                let v296: u64 = v295 | 4u64
+                Kernel.write_i64(v296, v13)
+                Kernel.call_queue_event(v0_smc, 1u32, 3u32)
+                let v297: u16 = Kernel.read_i16(v3)
+                let v298: u16 = v297 & 65519u16
+                Kernel.write_i16(v298, v3)
+                continue(301, 294)
+            }
+            299 => {
+                let v300: u32 = Kernel.call_printk(Kernel.addr_str(), 122u32, Kernel.addr_str_3())
+                continue(301, 299)
+            }
+            301 => {
+                v302 = Kernel.read_i16(v3)
+                let v303: bool = v35 == v302
+                if v303 { continue(304, 301) } else { continue(34, 301) }
+            }
+            304 => {
+                let v305: u32 = v35.to_u32()
+                Kernel.call_rmt_state_change(v0_smc, v305)
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_rmt_new_dup_actions(v0_smc: u64) needs { Kernel } {
+    loop (pc: u32 = 1, prev: u32 = 1) {
+        match pc {
+            1 => {
+                let v2: u64 = Kernel.offset_i8(v0_smc, 4849u64)
+                Kernel.write_i8_2(1u8, v2)
+                let v3: u64 = Kernel.offset_i8(v0_smc, 4853u64)
+                Kernel.write_i8_2(0u8, v3)
+                let v4: u64 = Kernel.offset_i8(v0_smc, 4854u64)
+                Kernel.write_i8(0u8, v4)
+                let v5: u64 = Kernel.offset_i8(v0_smc, 4592u64)
+                let v6: u64 = Kernel.read_i64(v5)
+                let v7: bool = v6 == 0u64
+                if v7 { continue(10, 1) } else { continue(8, 1) }
+            }
+            8 => {
+                let v9: u32 = Kernel.call_printk(Kernel.addr_str(), 138u32, Kernel.addr_str_5())
+                Kernel.call_queue_event(v0_smc, 1u32, 2u32)
+                continue(12, 8)
+            }
+            10 => {
+                let v11: u32 = Kernel.call_printk(Kernel.addr_str(), 135u32, Kernel.addr_str_8())
+                continue(12, 10)
+            }
+            12 => {
+                let t13: u32 = match prev { 10 => 2u32, 8 => 1u32, _ => 0 }
+                let v13: u32 = t13
+                Kernel.call_queue_event(v0_smc, 1u32, v13)
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+

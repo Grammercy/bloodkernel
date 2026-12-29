@@ -1,0 +1,289 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright 2002 H. Peter Anvin - All Rights Reserved
+//
+// RAID-6 data recovery in dual failure mode.  In single failure mode, use the
+// RAID-5 algorithm (or, in the case of Q failure, just reconstruct the
+// syndrome.)
+// lib/raid/raid6/recov.c
+
+namespace unit_2e49c6722f3b5100
+
+extern service Kernel {
+    fn op_sext_i64(a0: u32) -> u64 = "bk_op_sext_i64"
+    fn offset_ptr(a0: u64, a1: u64) -> u64 = "bk_offset_ptr"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn addr_zero_page() -> u64 = "bk_addr_zero_page"
+    fn addr_vmemmap_base() -> u64 = "bk_addr_vmemmap_base"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn op_ptrtoint_i64(a0: u64) -> u64 = "bk_op_ptrtoint_i64"
+    fn addr_page_offset_base() -> u64 = "bk_addr_page_offset_base"
+    fn op_inttoptr_ptr(a0: u64) -> u64 = "bk_op_inttoptr_ptr"
+    fn write_ptr(a0: u64, a1: u64) = "bk_write_ptr"
+    fn call_raid6_gen_syndrome(a0: u32, a1: u64, a2: u64) = "bk_call_raid6_gen_syndrome"
+    fn addr_raid6_gfexi() -> u64 = "bk_addr_raid6_gfexi"
+    fn offset_256_x_i8(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_256_x_i8"
+    fn read_i8(a0: u64) -> u8 = "bk_read_i8"
+    fn addr_raid6_gfmul() -> u64 = "bk_addr_raid6_gfmul"
+    fn offset_256_x_256_x_i8(a0: u64, a1: u64, a2: u64) -> u64 = "bk_offset_256_x_256_x_i8"
+    fn addr_raid6_gfexp() -> u64 = "bk_addr_raid6_gfexp"
+    fn addr_raid6_gfinv() -> u64 = "bk_addr_raid6_gfinv"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn write_i8(a0: u8, a1: u64) = "bk_write_i8"
+}
+
+pub const init_str: str = "intx1\x00"
+pub fn init_raid6_recov_intx1() -> Vec<str> { [".str", "raid6_2data_recov_intx1", "raid6_datap_recov_intx1"] }
+
+@overflow(wrap)
+pub fn k_raid6_2data_recov_intx1(v0_disks: u32, v1_bytes: u64, v2_faila: u32, v3_failb: u32, v4_ptrs: u64) needs { Kernel } {
+    let v9_p: u64 = 0
+    let v13_q: u64 = 0
+    let v16_dp: u64 = 0
+    let v27_dq: u64 = 0
+    let v41_pbmul: u64 = 0
+    let v51_qmul: u64 = 0
+    let v59_bytes: u64 = 0
+    let v73_dq: u64 = 0
+    let v75_dp: u64 = 0
+    let v76_p: u64 = 0
+    let v77_q: u64 = 0
+    loop (pc: u32 = 5, prev: u32 = 5) {
+        match pc {
+            5 => {
+                let v6: u32 = v0_disks + 4294967294u32
+                let v7: u64 = Kernel.op_sext_i64(v6)
+                let v8: u64 = Kernel.offset_ptr(v4_ptrs, v7)
+                v9_p = Kernel.read_ptr(v8)
+                let v10: u32 = v0_disks + 4294967295u32
+                let v11: u64 = Kernel.op_sext_i64(v10)
+                let v12: u64 = Kernel.offset_ptr(v4_ptrs, v11)
+                v13_q = Kernel.read_ptr(v12)
+                let v14: u64 = Kernel.op_sext_i64(v2_faila)
+                let v15: u64 = Kernel.offset_ptr(v4_ptrs, v14)
+                v16_dp = Kernel.read_ptr(v15)
+                let v17: u64 = Kernel.read_ptr(Kernel.addr_zero_page())
+                let v18: u64 = Kernel.read_i64(Kernel.addr_vmemmap_base())
+                let v19: u64 = Kernel.op_ptrtoint_i64(v17)
+                let v20: u64 = v19 - v18
+                let v21: u64 = v20 << 6u64
+                let v22: u64 = Kernel.read_i64(Kernel.addr_page_offset_base())
+                let v23: u64 = v21 + v22
+                let v24: u64 = Kernel.op_inttoptr_ptr(v23)
+                Kernel.write_ptr(v24, v15)
+                Kernel.write_ptr(v16_dp, v8)
+                let v25: u64 = Kernel.op_sext_i64(v3_failb)
+                let v26: u64 = Kernel.offset_ptr(v4_ptrs, v25)
+                v27_dq = Kernel.read_ptr(v26)
+                let v28: u64 = Kernel.read_ptr(Kernel.addr_zero_page())
+                let v29: u64 = Kernel.read_i64(Kernel.addr_vmemmap_base())
+                let v30: u64 = Kernel.op_ptrtoint_i64(v28)
+                let v31: u64 = v30 - v29
+                let v32: u64 = v31 << 6u64
+                let v33: u64 = Kernel.read_i64(Kernel.addr_page_offset_base())
+                let v34: u64 = v32 + v33
+                let v35: u64 = Kernel.op_inttoptr_ptr(v34)
+                Kernel.write_ptr(v35, v26)
+                Kernel.write_ptr(v27_dq, v12)
+                Kernel.call_raid6_gen_syndrome(v0_disks, v1_bytes, v4_ptrs)
+                Kernel.write_ptr(v16_dp, v15)
+                Kernel.write_ptr(v27_dq, v26)
+                Kernel.write_ptr(v9_p, v8)
+                Kernel.write_ptr(v13_q, v12)
+                let v36: u32 = v3_failb - v2_faila
+                let v37: u64 = Kernel.op_sext_i64(v36)
+                let v38: u64 = Kernel.offset_256_x_i8(Kernel.addr_raid6_gfexi(), 0u64, v37)
+                let v39: u8 = Kernel.read_i8(v38)
+                let v40: u64 = v39.to_u64()
+                v41_pbmul = Kernel.offset_256_x_256_x_i8(Kernel.addr_raid6_gfmul(), 0u64, v40)
+                let v42: u64 = Kernel.offset_256_x_i8(Kernel.addr_raid6_gfexp(), 0u64, v14)
+                let v43: u8 = Kernel.read_i8(v42)
+                let v44: u64 = Kernel.offset_256_x_i8(Kernel.addr_raid6_gfexp(), 0u64, v25)
+                let v45: u8 = Kernel.read_i8(v44)
+                let v46: u8 = v45 ^ v43
+                let v47: u64 = v46.to_u64()
+                let v48: u64 = Kernel.offset_256_x_i8(Kernel.addr_raid6_gfinv(), 0u64, v47)
+                let v49: u8 = Kernel.read_i8(v48)
+                let v50: u64 = v49.to_u64()
+                v51_qmul = Kernel.offset_256_x_256_x_i8(Kernel.addr_raid6_gfmul(), 0u64, v50)
+                let v52: bool = v1_bytes == 0u64
+                if v52 { continue(79, 5) } else { continue(53, 5) }
+            }
+            53 => {
+                let t54: u64 = match prev { 53 => v73_dq, 5 => v27_dq, _ => 0 }
+                let t55: u64 = match prev { 53 => v75_dp, 5 => v16_dp, _ => 0 }
+                let t56: u64 = match prev { 53 => v77_q, 5 => v13_q, _ => 0 }
+                let t57: u64 = match prev { 53 => v76_p, 5 => v9_p, _ => 0 }
+                let t58: u64 = match prev { 53 => v59_bytes, 5 => v1_bytes, _ => 0 }
+                let v54_dq: u64 = t54
+                let v55_dp: u64 = t55
+                let v56_q: u64 = t56
+                let v57_p: u64 = t57
+                let v58_bytes: u64 = t58
+                v59_bytes = v58_bytes + 18446744073709551615u64
+                let v60: u8 = Kernel.read_i8(v57_p)
+                let v61: u8 = Kernel.read_i8(v55_dp)
+                let v62_px: u8 = v61 ^ v60
+                let v63: u8 = Kernel.read_i8(v56_q)
+                let v64: u8 = Kernel.read_i8(v54_dq)
+                let v65: u8 = v64 ^ v63
+                let v66: u64 = v65.to_u64()
+                let v67: u64 = Kernel.offset_i8(v51_qmul, v66)
+                let v68_qx: u8 = Kernel.read_i8(v67)
+                let v69: u64 = v62_px.to_u64()
+                let v70: u64 = Kernel.offset_i8(v41_pbmul, v69)
+                let v71: u8 = Kernel.read_i8(v70)
+                let v72_db: u8 = v71 ^ v68_qx
+                v73_dq = Kernel.offset_i8(v54_dq, 1u64)
+                Kernel.write_i8(v72_db, v54_dq)
+                let v74: u8 = v72_db ^ v62_px
+                v75_dp = Kernel.offset_i8(v55_dp, 1u64)
+                Kernel.write_i8(v74, v55_dp)
+                v76_p = Kernel.offset_i8(v57_p, 1u64)
+                v77_q = Kernel.offset_i8(v56_q, 1u64)
+                let v78: bool = v59_bytes == 0u64
+                if v78 { continue(79, 53) } else { continue(53, 53) }
+            }
+            79 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_raid6_datap_recov_intx1(v0_disks: u32, v1_bytes: u64, v2_faila: u32, v3_ptrs: u64) needs { Kernel } {
+    let v8_p: u64 = 0
+    let v12_q: u64 = 0
+    let v15_dq: u64 = 0
+    let v30_qmul: u64 = 0
+    let v36_bytes: u64 = 0
+    let v43_p: u64 = 0
+    let v46_q: u64 = 0
+    let v47_dq: u64 = 0
+    let v49: u64 = 0
+    let v50: u64 = 0
+    let v51: u64 = 0
+    let v52: u64 = 0
+    let v70_bytes: u64 = 0
+    let v77_p: u64 = 0
+    let v80_q: u64 = 0
+    let v81_dq: u64 = 0
+    loop (pc: u32 = 4, prev: u32 = 4) {
+        match pc {
+            4 => {
+                let v5: u32 = v0_disks + 4294967294u32
+                let v6: u64 = Kernel.op_sext_i64(v5)
+                let v7: u64 = Kernel.offset_ptr(v3_ptrs, v6)
+                v8_p = Kernel.read_ptr(v7)
+                let v9: u32 = v0_disks + 4294967295u32
+                let v10: u64 = Kernel.op_sext_i64(v9)
+                let v11: u64 = Kernel.offset_ptr(v3_ptrs, v10)
+                v12_q = Kernel.read_ptr(v11)
+                let v13: u64 = Kernel.op_sext_i64(v2_faila)
+                let v14: u64 = Kernel.offset_ptr(v3_ptrs, v13)
+                v15_dq = Kernel.read_ptr(v14)
+                let v16: u64 = Kernel.read_ptr(Kernel.addr_zero_page())
+                let v17: u64 = Kernel.read_i64(Kernel.addr_vmemmap_base())
+                let v18: u64 = Kernel.op_ptrtoint_i64(v16)
+                let v19: u64 = v18 - v17
+                let v20: u64 = v19 << 6u64
+                let v21: u64 = Kernel.read_i64(Kernel.addr_page_offset_base())
+                let v22: u64 = v20 + v21
+                let v23: u64 = Kernel.op_inttoptr_ptr(v22)
+                Kernel.write_ptr(v23, v14)
+                Kernel.write_ptr(v15_dq, v11)
+                Kernel.call_raid6_gen_syndrome(v0_disks, v1_bytes, v3_ptrs)
+                Kernel.write_ptr(v15_dq, v14)
+                Kernel.write_ptr(v12_q, v11)
+                let v24: u64 = Kernel.offset_256_x_i8(Kernel.addr_raid6_gfexp(), 0u64, v13)
+                let v25: u8 = Kernel.read_i8(v24)
+                let v26: u64 = v25.to_u64()
+                let v27: u64 = Kernel.offset_256_x_i8(Kernel.addr_raid6_gfinv(), 0u64, v26)
+                let v28: u8 = Kernel.read_i8(v27)
+                let v29: u64 = v28.to_u64()
+                v30_qmul = Kernel.offset_256_x_256_x_i8(Kernel.addr_raid6_gfmul(), 0u64, v29)
+                let v31: bool = v1_bytes == 0u64
+                if v31 { continue(83, 4) } else { continue(32, 4) }
+            }
+            32 => {
+                let v33: u64 = v1_bytes & 1u64
+                let v34: bool = v33 == 0u64
+                if v34 { continue(48, 32) } else { continue(35, 32) }
+            }
+            35 => {
+                v36_bytes = v1_bytes + 18446744073709551615u64
+                let v37: u8 = Kernel.read_i8(v12_q)
+                let v38: u8 = Kernel.read_i8(v15_dq)
+                let v39: u8 = v38 ^ v37
+                let v40: u64 = v39.to_u64()
+                let v41: u64 = Kernel.offset_i8(v30_qmul, v40)
+                let v42: u8 = Kernel.read_i8(v41)
+                Kernel.write_i8(v42, v15_dq)
+                v43_p = Kernel.offset_i8(v8_p, 1u64)
+                let v44: u8 = Kernel.read_i8(v8_p)
+                let v45: u8 = v44 ^ v42
+                Kernel.write_i8(v45, v8_p)
+                v46_q = Kernel.offset_i8(v12_q, 1u64)
+                v47_dq = Kernel.offset_i8(v15_dq, 1u64)
+                continue(48, 35)
+            }
+            48 => {
+                let t49: u64 = match prev { 32 => v15_dq, 35 => v47_dq, _ => 0 }
+                let t50: u64 = match prev { 32 => v12_q, 35 => v46_q, _ => 0 }
+                let t51: u64 = match prev { 32 => v8_p, 35 => v43_p, _ => 0 }
+                let t52: u64 = match prev { 32 => v1_bytes, 35 => v36_bytes, _ => 0 }
+                v49 = t49
+                v50 = t50
+                v51 = t51
+                v52 = t52
+                let v53: bool = v1_bytes == 1u64
+                if v53 { continue(83, 48) } else { continue(54, 48) }
+            }
+            54 => {
+                let t55: u64 = match prev { 54 => v81_dq, 48 => v49, _ => 0 }
+                let t56: u64 = match prev { 54 => v80_q, 48 => v50, _ => 0 }
+                let t57: u64 = match prev { 54 => v77_p, 48 => v51, _ => 0 }
+                let t58: u64 = match prev { 54 => v70_bytes, 48 => v52, _ => 0 }
+                let v55_dq: u64 = t55
+                let v56_q: u64 = t56
+                let v57_p: u64 = t57
+                let v58_bytes: u64 = t58
+                let v59: u8 = Kernel.read_i8(v56_q)
+                let v60: u8 = Kernel.read_i8(v55_dq)
+                let v61: u8 = v60 ^ v59
+                let v62: u64 = v61.to_u64()
+                let v63: u64 = Kernel.offset_i8(v30_qmul, v62)
+                let v64: u8 = Kernel.read_i8(v63)
+                Kernel.write_i8(v64, v55_dq)
+                let v65_p: u64 = Kernel.offset_i8(v57_p, 1u64)
+                let v66: u8 = Kernel.read_i8(v57_p)
+                let v67: u8 = v66 ^ v64
+                Kernel.write_i8(v67, v57_p)
+                let v68_q: u64 = Kernel.offset_i8(v56_q, 1u64)
+                let v69_dq: u64 = Kernel.offset_i8(v55_dq, 1u64)
+                v70_bytes = v58_bytes + 18446744073709551614u64
+                let v71: u8 = Kernel.read_i8(v68_q)
+                let v72: u8 = Kernel.read_i8(v69_dq)
+                let v73: u8 = v72 ^ v71
+                let v74: u64 = v73.to_u64()
+                let v75: u64 = Kernel.offset_i8(v30_qmul, v74)
+                let v76: u8 = Kernel.read_i8(v75)
+                Kernel.write_i8(v76, v69_dq)
+                v77_p = Kernel.offset_i8(v57_p, 2u64)
+                let v78: u8 = Kernel.read_i8(v65_p)
+                let v79: u8 = v78 ^ v76
+                Kernel.write_i8(v79, v65_p)
+                v80_q = Kernel.offset_i8(v56_q, 2u64)
+                v81_dq = Kernel.offset_i8(v55_dq, 2u64)
+                let v82: bool = v70_bytes == 0u64
+                if v82 { continue(83, 54) } else { continue(54, 54) }
+            }
+            83 => {
+                return
+            }
+            _ => { assert false; return }
+        }
+    }
+}
+

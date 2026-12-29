@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: GPL-2.0
+// Copyright (c) 2019 Christoph Hellwig.
+// fs/xfs/xfs_bio_io.c
+
+namespace unit_108122aefd488af6
+
+extern service Kernel {
+    fn call_is_vmalloc_addr(a0: u64) -> bool = "bk_call_is_vmalloc_addr"
+    fn call_bdev_rw_virt(a0: u64, a1: u64, a2: u64, a3: u64, a4: u32) -> u32 = "bk_call_bdev_rw_virt"
+    fn call_llvm_umin_i32(a0: u32, a1: u32) -> u32 = "bk_call_llvm_umin_i32"
+    fn addr_fs_bio_set() -> u64 = "bk_addr_fs_bio_set"
+    fn call_bio_alloc_bioset(a0: u64, a1: u16, a2: u32, a3: u32, a4: u64) -> u64 = "bk_call_bio_alloc_bioset"
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn write_i64(a0: u64, a1: u64) = "bk_write_i64"
+    fn call_bio_add_vmalloc_chunk(a0: u64, a1: u64, a2: u32) -> u32 = "bk_call_bio_add_vmalloc_chunk"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn read_i32(a0: u64) -> u32 = "bk_read_i32"
+    fn read_i64(a0: u64) -> u64 = "bk_read_i64"
+    fn call_bio_chain(a0: u64, a1: u64) = "bk_call_bio_chain"
+    fn call_submit_bio(a0: u64) = "bk_call_submit_bio"
+    fn call_submit_bio_wait(a0: u64) -> u32 = "bk_call_submit_bio_wait"
+    fn call_bio_put(a0: u64) = "bk_call_bio_put"
+}
+
+@overflow(wrap)
+pub fn k_xfs_rw_bdev(v0_bdev: u64, v1_sector: u64, v2_count: u32, v3_data: u64, v4_op: u32) -> u32 needs { Kernel } {
+    let v6_op: u32 = 0
+    let v8: u64 = 0
+    let v10: u32 = 0
+    let v17_bio: u64 = 0
+    let v20_done: u32 = 0
+    let v21: u64 = 0
+    let v24: u32 = 0
+    let v25_added: u32 = 0
+    let v38_bio: u64 = 0
+    let v48_bio: u64 = 0
+    let v49_done: u32 = 0
+    let v52_error: u32 = 0
+    loop (pc: u32 = 5, prev: u32 = 5) {
+        match pc {
+            5 => {
+                v6_op = v4_op | 6144u32
+                let v7: bool = Kernel.call_is_vmalloc_addr(v3_data)
+                v8 = v2_count.to_u64()
+                if v7 { continue(11, 5) } else { continue(9, 5) }
+            }
+            9 => {
+                v10 = Kernel.call_bdev_rw_virt(v0_bdev, v1_sector, v3_data, v8, v6_op)
+                continue(53, 9)
+            }
+            11 => {
+                let v12: u64 = v8 + 4095u64
+                let v13: u64 = v12 >> 12u64
+                let v14: u32 = v13.to_u32()
+                let v15: u32 = Kernel.call_llvm_umin_i32(v14, 256u32)
+                let v16: u16 = v15.to_u16()
+                v17_bio = Kernel.call_bio_alloc_bioset(v0_bdev, v16, v6_op, 3264u32, Kernel.addr_fs_bio_set())
+                let v18: u64 = Kernel.offset_i8(v17_bio, 40u64)
+                Kernel.write_i64(v1_sector, v18)
+                continue(19, 11)
+            }
+            19 => {
+                let t20: u32 = match prev { 11 => 0u32, 47 => v49_done, _ => 0 }
+                let t21: u64 = match prev { 11 => v17_bio, 47 => v48_bio, _ => 0 }
+                v20_done = t20
+                v21 = t21
+                let v22: u64 = v20_done.to_u64()
+                let v23: u64 = Kernel.offset_i8(v3_data, v22)
+                v24 = v2_count - v20_done
+                v25_added = Kernel.call_bio_add_vmalloc_chunk(v21, v23, v24)
+                let v26: bool = v25_added == 0u32
+                if v26 { continue(27, 19) } else { continue(47, 19) }
+            }
+            27 => {
+                let v28: u64 = Kernel.offset_i8(v21, 8u64)
+                let v29: u64 = Kernel.read_ptr(v28)
+                let v30: u64 = v24.to_u64()
+                let v31: u64 = v30 + 4095u64
+                let v32: u64 = v31 >> 12u64
+                let v33: u32 = v32.to_u32()
+                let v34: u32 = Kernel.call_llvm_umin_i32(v33, 256u32)
+                let v35: u16 = v34.to_u16()
+                let v36: u64 = Kernel.offset_i8(v21, 16u64)
+                let v37: u32 = Kernel.read_i32(v36)
+                v38_bio = Kernel.call_bio_alloc_bioset(v29, v35, v37, 3264u32, Kernel.addr_fs_bio_set())
+                let v39: u64 = Kernel.offset_i8(v21, 40u64)
+                let v40: u64 = Kernel.read_i64(v39)
+                let v41: u64 = Kernel.offset_i8(v21, 48u64)
+                let v42: u32 = Kernel.read_i32(v41)
+                let v43: u32 = v42 >> 9u32
+                let v44: u64 = v43.to_u64()
+                let v45: u64 = v40 + v44
+                let v46: u64 = Kernel.offset_i8(v38_bio, 40u64)
+                Kernel.write_i64(v45, v46)
+                Kernel.call_bio_chain(v21, v38_bio)
+                Kernel.call_submit_bio(v21)
+                continue(47, 27)
+            }
+            47 => {
+                let t48: u64 = match prev { 19 => v21, 27 => v38_bio, _ => 0 }
+                v48_bio = t48
+                v49_done = v25_added + v20_done
+                let v50: bool = v49_done < v2_count
+                if v50 { continue(19, 47) } else { continue(51, 47) }
+            }
+            51 => {
+                v52_error = Kernel.call_submit_bio_wait(v48_bio)
+                Kernel.call_bio_put(v48_bio)
+                continue(53, 51)
+            }
+            53 => {
+                let t54: u32 = match prev { 51 => v52_error, 9 => v10, _ => 0 }
+                let v54: u32 = t54
+                return v54
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+

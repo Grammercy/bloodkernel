@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Copyright (C) 2017 James.Bottomley@HansenPartnership.com
+// drivers/char/tpm/tpmrm-dev.c
+
+namespace unit_971f5e18270c536c
+
+extern service Kernel {
+    fn offset_i8(a0: u64, a1: u64) -> u64 = "bk_offset_i8"
+    fn read_ptr(a0: u64) -> u64 = "bk_read_ptr"
+    fn const_getelementptr_inbounds_nuw_i8_ptr_kmallo() -> u64 = "bk_const_getelementptr_inbounds_nuw_i8_ptr_kmallo"
+    fn call_kmalloc_cache_noprof(a0: u64, a1: u32, a2: u64) -> u64 = "bk_call_kmalloc_cache_noprof"
+    fn const_null() -> u64 = "bk_const_null"
+    fn call_tpm2_init_space(a0: u64, a1: u32) -> u32 = "bk_call_tpm2_init_space"
+    fn call_kfree(a0: u64) = "bk_call_kfree"
+    fn call_tpm_common_open(a0: u64, a1: u64, a2: u64, a3: u64) = "bk_call_tpm_common_open"
+    fn call_nonseekable_open(a0: u64, a1: u64) -> u32 = "bk_call_nonseekable_open"
+    fn call_tpm_common_release(a0: u64, a1: u64) = "bk_call_tpm_common_release"
+    fn call_tpm2_del_space(a0: u64, a1: u64) = "bk_call_tpm2_del_space"
+    fn call_kfree_2(a0: u64) = "bk_call_kfree_2"
+}
+
+@derive(Copy)
+pub enum Fill { zero, undefined, poison }
+
+pub fn init_tpmrm_fops() -> (u64, u32, Fill, u64, str, str, u64, u64, u64, u64, str, u64, u64, u64, str, u64, str, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64, u64) { (0, 0, Fill.zero, 0, "tpm_common_read", "tpm_common_write", 0, 0, 0, 0, "tpm_common_poll", 0, 0, 0, "tpmrm_open", 0, "tpmrm_release", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) }
+pub fn init_tpmrm_fops_at_32() -> Vec<u64> { [0, 0, 0] }
+
+@overflow(wrap)
+pub fn k_tpmrm_open(v0_inode: u64, v1_file: u64) -> u32 needs { Kernel } {
+    let v5_chip: u64 = 0
+    let v7: u64 = 0
+    let v10: u64 = 0
+    let v15: u32 = 0
+    loop (pc: u32 = 2, prev: u32 = 2) {
+        match pc {
+            2 => {
+                let v3: u64 = Kernel.offset_i8(v0_inode, 528u64)
+                let v4: u64 = Kernel.read_ptr(v3)
+                v5_chip = Kernel.offset_i8(v4, 18446744073709549880u64)
+                let v6: u64 = Kernel.read_ptr(Kernel.const_getelementptr_inbounds_nuw_i8_ptr_kmallo())
+                v7 = Kernel.call_kmalloc_cache_noprof(v6, 3520u32, 4336u64)
+                let v8: bool = v7 == Kernel.const_null()
+                if v8 { continue(16, 2) } else { continue(9, 2) }
+            }
+            9 => {
+                v10 = Kernel.offset_i8(v7, 4280u64)
+                let v11_rc: u32 = Kernel.call_tpm2_init_space(v10, 16384u32)
+                let v12: bool = v11_rc == 0u32
+                if v12 { continue(14, 9) } else { continue(13, 9) }
+            }
+            13 => {
+                Kernel.call_kfree(v7)
+                continue(16, 13)
+            }
+            14 => {
+                Kernel.call_tpm_common_open(v1_file, v5_chip, v7, v10)
+                v15 = Kernel.call_nonseekable_open(v0_inode, v1_file)
+                continue(16, 14)
+            }
+            16 => {
+                let t17: u32 = match prev { 13 => 4294967284u32, 14 => v15, 2 => 4294967284u32, _ => 0 }
+                let v17: u32 = t17
+                return v17
+            }
+            _ => { assert false; return 0 }
+        }
+    }
+}
+
+@overflow(wrap)
+pub fn k_tpmrm_release(v0: u64, v1_file: u64) -> u32 needs { Kernel } {
+    let v3: u64 = Kernel.offset_i8(v1_file, 24u64)
+    let v4: u64 = Kernel.read_ptr(v3)
+    Kernel.call_tpm_common_release(v1_file, v4)
+    let v5: u64 = Kernel.read_ptr(v4)
+    let v6: u64 = Kernel.offset_i8(v4, 4280u64)
+    Kernel.call_tpm2_del_space(v5, v6)
+    Kernel.call_kfree_2(v4)
+    return 0u32
+}
+
